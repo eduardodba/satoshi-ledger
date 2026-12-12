@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 4.0.2
+**Versão alvo:** 4.0.3
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -151,6 +151,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-3.9.9-01 | P0 | Liquidação sem IRPF | Ciclo total sem reportar; conferir Vendas do mês/limite | Venda Aave fica fora (não soma R$1.051,32); com reportar=true entra uma vez; aviso de limite só com true |
 | R-4.0.0-01 | P1 | Fiscal investidor/clique | Nova compra fiscal com 2 investidores; apagar investidor e salvar; abrir Fiscal | Investidor real pré-selecionado; vazio mostra erro inline no campo; Fiscal abre no 1º clique; salva na 1ª tentativa |
 | R-4.0.2-01 | P0 | Primeira parcial e Total | Principal210, dívida213,15; parciais73,15+60 e total80 | 1ª principal≈72,07+juros1,08=73,15; 2ª59,11+0,89=60; Total78,82+1,18=80; restantes140/80/0; soma principal210, juros3,15, pago213,15 |
+| R-4.0.3-01 | P0 | Total grava liquidação final | Principal240, dívida244,80; parciais84,80+70 e total90 | Parciais gravadas83,14/1,66 e68,63/1,37; Total88,23/1,77/90; soma240/4,80/244,80; reabrir não muda |
 
 ---
 
