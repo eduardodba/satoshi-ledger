@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.0.7 · 12/12/2026 — Total antigo recalculado; zero vira legado
+
+- Ciclos antigos com Total zerado são recalculados por parciais + parcela final.
+- Sem dados para reconstruir, o Total recebe o selo “legado” em vez de 0 silencioso.
+- Nenhum cálculo de posição/caixa/PM alterado.
+
 ## 4.0.6 · 12/12/2026 — Sem meta transitória ao salvar Aave/BTC
 
 - Salvar/remover Aave, restaurar colateral e ajustar BTC usam loading até o refresh.

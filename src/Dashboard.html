@@ -1174,7 +1174,7 @@
     @media(min-width:1001px){#aaveHistoryModal .av-hist th:last-child,#aaveHistoryModal .av-hist td:last-child{position:sticky;right:0;z-index:2;background:var(--surface);box-shadow:-8px 0 10px -8px rgba(0,0,0,.45)}#aaveHistoryModal .av-hist thead th:last-child{z-index:3}}
     .av-partial-tag{display:inline-block;margin-left:5px;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--btc) 14%,transparent);border:1px solid color-mix(in srgb,var(--btc) 35%,transparent);color:var(--btc);font-size:6.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;vertical-align:1px}.av-hist-wrap{scroll-padding-right:14px}
     .av-row-current td{background:color-mix(in srgb,var(--btc) 9%,transparent)}
-    .av-current-tag{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:999px;background:var(--btc);color:#0b0f16;font-size:7px;font-weight:800;text-transform:uppercase;letter-spacing:.4px}
+    .av-legacy-tag{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:999px;background:var(--surface-3);border:1px solid var(--border-strong);color:var(--muted);font-size:7px;font-weight:800;text-transform:uppercase;letter-spacing:.4px}.av-current-tag{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:999px;background:var(--btc);color:#0b0f16;font-size:7px;font-weight:800;text-transform:uppercase;letter-spacing:.4px}
     .av-current-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:8px 11px;margin:0 0 10px;border:1px solid color-mix(in srgb,var(--btc) 38%,transparent);background:color-mix(in srgb,var(--btc) 8%,transparent);border-radius:9px;font-size:10px}
     .av-current-bar b{color:var(--btc)}
     .av-current-bar span{color:var(--muted)}
@@ -3353,7 +3353,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const calcParcela=function(h){
       const novoParcela=n(h.principal)>0&&Math.abs(n(h.principal)+n(h.juros)-n(h.valorPago))<0.02;
       if(novoParcela){
-        return {principalPago:n(h.principal),jurosPago:n(h.juros),pagoTotal:n(h.valorPago),restante:n(h.dividaRestante),
+        return {principalPago:n(h.principal),jurosPago:n(h.juros),pagoTotal:n(h.valorPago),pagoTotalBrl:n(h.valorPagoBrl),restante:n(h.dividaRestante),
           principalPagoBrl:n(h.principalBrl),jurosPagoBrl:n(h.jurosBrl),restanteBrl:n(h.dividaRestante)*n(h.fxLiq)};
       }
       const prevP=parcialAnterior(h);
@@ -3371,13 +3371,14 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         const tp=n(totalCiclo.principalBrl),tj=n(totalCiclo.jurosBrl),pv=n(h.valorPagoBrl);
         if(tp+tj>0){principalPagoBrl=pv*tp/(tp+tj);jurosPagoBrl=pv-principalPagoBrl}
       }
-      return {principalPago:principalPago,jurosPago:jurosPago,pagoTotal:pagoTotal,restante:n(h.dividaRestante),
+      return {principalPago:principalPago,jurosPago:jurosPago,pagoTotal:pagoTotal,pagoTotalBrl:n(h.valorPagoBrl),restante:n(h.dividaRestante),
         principalPagoBrl:principalPagoBrl,jurosPagoBrl:jurosPagoBrl,restanteBrl:n(h.dividaRestante)*n(h.fxLiq)};
     };
     const parciaisValores={};
     list.filter(function(x){return String(x.tipo||'')==='Parcial'}).forEach(function(x){parciaisValores[x.row]=calcParcela(x)});
     const linhas=list.map(function(h){
       const isPartial=String(h.tipo||'')==='Parcial';
+      let legado=false;
       const partialTag=isPartial?'<span class="av-partial-tag" title="Resultado parcial; o ciclo continua aberto até a liquidação total">parcial</span>':'';
       let principalPago,jurosPago,pagoTotal,restante,principalPagoBrl,jurosPagoBrl,restanteBrl;
       if(isPartial){
@@ -3385,8 +3386,28 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         principalPago=pv.principalPago;jurosPago=pv.jurosPago;pagoTotal=pv.pagoTotal;restante=pv.restante;
         principalPagoBrl=pv.principalPagoBrl;jurosPagoBrl=pv.jurosPagoBrl;restanteBrl=pv.restanteBrl;
       }else{
-        const totalNovo=n(h.divida)>0&&n(h.divida)<n(h.valorPago)-0.01;
-        if(totalNovo){
+        const totalZero=n(h.principal)<=0&&n(h.juros)<=0&&n(h.valorPago)<=0;
+        const totalNovo=!totalZero&&n(h.divida)>0&&n(h.divida)<n(h.valorPago)-0.01;
+        if(totalZero){
+          const irmas=list.filter(function(x){return String(x.tipo||'')==='Parcial'&&String(x.investor||'')===String(h.investor||'')&&String(x.abertoEm||'')===String(h.abertoEm||'')}).sort(function(a,b){return String(a.liquidadoEm||'').localeCompare(String(b.liquidadoEm||''))||n(a.row)-n(b.row)});
+          const soma=irmas.reduce(function(acc,x){const pv=parciaisValores[x.row]||calcParcela(x);acc.p+=n(pv.principalPago);acc.j+=n(pv.jurosPago);acc.paid+=n(pv.pagoTotal);acc.pBrl+=n(pv.principalPagoBrl);acc.jBrl+=n(pv.jurosPagoBrl);acc.paidBrl+=n(pv.pagoTotalBrl);return acc},{p:0,j:0,paid:0,pBrl:0,jBrl:0,paidBrl:0});
+          if(irmas.length){
+            const last=irmas[irmas.length-1],pv=parciaisValores[last.row]||calcParcela(last);
+            const finalPaid=n(last.dividaRestante)||0;
+            const ratio=n(pv.pagoTotal)>0?n(pv.principalPago)/n(pv.pagoTotal):0;
+            const finalPrincipal=finalPaid*ratio;
+            const finalBrl=finalPaid*n(last.fxLiq);
+            const ratioBrl=n(pv.pagoTotalBrl)>0?n(pv.principalPagoBrl)/n(pv.pagoTotalBrl):ratio;
+            principalPago=soma.p+finalPrincipal;
+            jurosPago=soma.j+(finalPaid-finalPrincipal);
+            pagoTotal=soma.paid+finalPaid;
+            principalPagoBrl=soma.pBrl+finalBrl*ratioBrl;
+            jurosPagoBrl=soma.jBrl+finalBrl*(1-ratioBrl);
+            restante=0;restanteBrl=0;
+          }else{
+            legado=true;principalPago=0;jurosPago=0;pagoTotal=0;principalPagoBrl=0;jurosPagoBrl=0;restante=0;restanteBrl=0;
+          }
+        }else if(totalNovo){
           // Servidor novo: Total já é a parcela final; exibe como gravado.
           principalPago=n(h.principal);jurosPago=n(h.juros);pagoTotal=n(h.divida);restante=0;
           principalPagoBrl=n(h.principalBrl);jurosPagoBrl=n(h.jurosBrl);restanteBrl=0;
@@ -3415,7 +3436,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const recente=!!(recenteRow!==null&&n(h.row)===n(recenteRow));
       const tag=atual?'atual':(recente?'recente':'');
       return '<tr'+((atual||recente)?' class="av-row-current"':'')+'>'+
-        td('Tipo',esc(h.tipo||'Total')+(isPartial?partialTag:'')+(tag?' <span class="av-current-tag">'+tag+'</span>':''))+
+        td('Tipo',esc(h.tipo||'Total')+(isPartial?partialTag:'')+(legado?' <span class="av-legacy-tag">legado</span>':'')+(tag?' <span class="av-current-tag">'+tag+'</span>':''))+
         td('Liquidado',esc(h.liquidadoEm?fmtDate(h.liquidadoEm):''))+
         td('Aberto',esc(h.abertoEm?fmtDate(h.abertoEm):'—'))+
         td('Investidor',esc(h.investor||'Principal'))+
@@ -5749,6 +5770,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.0.7',d:'12/12',t:'Total antigo recalculado; zero vira legado',b:[
+      'Ciclos antigos com Total zerado são recalculados por parciais + parcela final.',
+      'Sem dados para reconstruir, o Total recebe o selo legado em vez de 0 silencioso.']},
     {v:'4.0.6',d:'12/12',t:'Sem meta transitória ao salvar Aave/BTC',b:[
       'Salvar/remover Aave, restaurar colateral e ajustar BTC usam loading até o refresh.',
       'Nenhum render com empréstimo novo e posição antiga; meta aparece já assentada.']},
