@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.8.5 · 12/12/2026 — Toast pós-salvar aponta o filtro certo
+
+- Mensagem diz se a causa é operação, investidor ou período (e qual operação).
+- Filtro de operação não vira “Tudo” quando a linha já aparecia no filtro atual.
+- Nenhum cálculo alterado.
+
 ## 3.8.4 · 12/12/2026 — Grid começa em Comuns (sem Aave)
 
 - Filtro padrão “Comuns (sem Aave)” no histórico de movimentações.

@@ -5464,20 +5464,32 @@ function filterTradeRange(rows){
       if(res&&res.warning)toast(res.warning,'error');
       toast(res.message);closeModal('tradeModal');
       await refreshData(false);
-      // Garante que a linha recém-salva apareça: se um dos filtros atuais
-      // (investidor, operação ou data) a esconderia, abre para Todos/Tudo.
-      let mudouInvestidor=false,mudouFiltro=false;
-      if(state.investor!=='all'&&state.investor!==payload.investor){
+      // Garante que a linha recém-salva apareça, mas só mexe no filtro que
+      // realmente a esconderia. Filtro de operação não pode virar "Tudo" à toa.
+      const todas=state.data&&state.data.contributions||[];
+      const salva=payload.row?(todas.find(function(t){return n(t.row)===n(payload.row)})||null):(todas.reduce(function(a,b){return (n(b.row)>n(a&&a.row)?b:a)},null));
+      const dataSalva=String((salva&&salva.date)||payload.date||'').slice(0,10);
+      const invSalvo=String((salva&&salva.investor)||payload.investor||'');
+      let mudouInvestidor=false,mudouOperacao=false,mudouPeriodo=false;
+      if(state.investor!=='all'&&state.investor!==invSalvo){
         state.investor='all';const sel=$('investorFilter');if(sel)sel.value='all';mudouInvestidor=true;
       }
-      if(state.tradeOp!=='all'){
-        state.tradeOp='all';const op=$('tradeOpFilter');if(op)op.value='all';mudouFiltro=true;
+      const opVisivel=!salva||state.tradeOp==='all'||filterTradeOp([salva]).length>0;
+      if(!opVisivel){
+        state.tradeOp='all';const op=$('tradeOpFilter');if(op)op.value='all';mudouOperacao=true;
       }
-      if(!tradeRangeIncludes(String(payload.date||'').slice(0,10))){
-        state.tradeRange='all';setActive('tradeRangeFilter','all');mudouFiltro=true;
+      if(!tradeRangeIncludes(dataSalva)){
+        state.tradeRange='all';setActive('tradeRangeFilter','all');mudouPeriodo=true;
       }
-      if(mudouInvestidor)render();else if(mudouFiltro)renderTrades();
-      if(mudouInvestidor||mudouFiltro)toast('A movimentação salva ficaria fora dos filtros atuais; mostrando Todos/Tudo para você vê-la.');
+      if(mudouInvestidor)render();else if(mudouOperacao||mudouPeriodo)renderTrades();
+      if(mudouInvestidor||mudouOperacao||mudouPeriodo){
+        const tipo=payload.type==='sell'?'venda':(payload.special?'compra com caixa especial':(payload.origin==='Caixa'?'compra com caixa':'compra'));
+        const partes=[],acoes=[];
+        if(mudouInvestidor){partes.push('investidor');acoes.push('investidor para Todos');}
+        if(mudouOperacao){partes.push('operação ('+tipo+')');acoes.push('operação para Todas as operações');}
+        if(mudouPeriodo){partes.push('período');acoes.push('período para Tudo');}
+        toast('A movimentação salva ficaria fora do filtro de '+partes.join(' / ')+'; ajustei '+acoes.join(' e ')+' para você vê-la.');
+      }
     }catch(e){toast(e.message,'error')}
     finally{btn.disabled=false;btn.textContent='Salvar'}
   }
@@ -5587,6 +5599,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.8.5',d:'12/12',t:'Toast pós-salvar aponta o filtro certo',b:[
+      'Causa dita: operação, investidor ou período.',
+      'Filtro de operação não vira Tudo quando a linha já aparecia.']},
     {v:'3.8.4',d:'12/12',t:'Grid começa em Comuns, sem dominar por Aave',b:[
       'Filtro padrão “Comuns (sem Aave)” mostra compras/vendas primeiro.',
       'Todas as operações continua disponível; contador avisa Aave oculto.']},
