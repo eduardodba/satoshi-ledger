@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.9.1 · 12/12/2026 — Patrimônio suave, sem pico final
+
+- Diferença entre caixa atual e caixa acumulado é distribuída nos últimos dias.
+- Último ponto continua igual ao card; curva monotônea.
+- Eixo do Tudo legível (log quando necessário).
+- Nenhum cálculo de posição/caixa alterado.
+
 ## 3.9.0 · 12/12/2026 — Grid padrão Todas e bases sem sobrepor
 
 - Movimentações abrem em “Todas as operações”.
