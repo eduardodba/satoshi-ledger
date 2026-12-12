@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '3.8.2',
+  VERSION: '3.8.3',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -3000,7 +3000,7 @@ function lerHistoricoAave_() {
         tipo: String(r[21] || 'Total'), valorPago: cleanNumber_(r[22]), btcVendido: cleanNumber_(r[23]), custoSold: cleanNumber_(r[24]), colateralRestante: cleanNumber_(r[25]), dividaRestante: cleanNumber_(r[26]), custoSoldBrl: cleanNumber_(r[27]), valorPagoBrl: cleanNumber_(r[28]), custoTotalBrl: cleanNumber_(r[29]), custoProprioBrl: cleanNumber_(r[30]), custoNovoBrl: cleanNumber_(r[31]), principalBrl: cleanNumber_(r[32]), jurosBrl: cleanNumber_(r[33]), equityBrl: cleanNumber_(r[34]), lucroBrl: cleanNumber_(r[35]), precoMedioBrl: cleanNumber_(r[36]), fxCusto: cleanNumber_(r[37]), fxLiq: cleanNumber_(r[38]), row: i + 2
       };
       return normalizeAaveHistoryRow_(h);
-    }).filter(Boolean).sort(function (a, b) { return String(b.liquidadoEm).localeCompare(String(a.liquidadoEm)); });
+    }).filter(Boolean).sort(function (a, b) { return String(b.liquidadoEm).localeCompare(String(a.liquidadoEm)) || (b.row || 0) - (a.row || 0); });
   } catch (e) { console.warn('Histórico Aave: ' + e.message); return []; }
 }
 

@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.8.3 · 12/12/2026 — Histórico Aave: recente no topo e busca imediata
+
+- Mesma data ordena por criação (linha maior = mais nova).
+- Recente ganha selo “recente” e destaque.
+- Busca filtra ao digitar; aceita 1,615.26 / 1.615,26.
+- Nenhum cálculo alterado.
+
 ## 3.8.2 · 12/12/2026 — Histórico Aave ordenado, atual e busca
 
 - Linhas mais recentes primeiro.

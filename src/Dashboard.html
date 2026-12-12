@@ -3254,8 +3254,15 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       });
     }
   }
-  function renderAaveHistory(){
+  function renderAaveHistory(keepFocus){
     const box=$('aaveHistoryBody'); if(!box)return;
+    const restaurarBusca=function(){
+      if(!keepFocus)return;
+      const inp=$('aaveHistorySearch');
+      if(!inp)return;
+      inp.focus();
+      try{inp.setSelectionRange(inp.value.length,inp.value.length)}catch(e){}
+    };
     const todos=((state.data&&state.data.aaveHistory)||[]).filter(function(h){return state.investor==='all'||h.investor===state.investor;});
     const busca=String(state.aaveHistoryQuery||'').trim().toLowerCase();
     const loanAtual=aaveLoanForInvestor_();
@@ -3272,17 +3279,29 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const d=(h.abertoEm||h.liquidadoEm||'');
       return d>=ciclo.start&&d<ciclo.end;
     }):todos;
-    const list=base.slice().sort(function(a,b){
-      return String(b.liquidadoEm||b.abertoEm||'').localeCompare(String(a.liquidadoEm||a.abertoEm||''));
-    }).filter(function(h){
+    const ordenada=base.slice().sort(function(a,b){
+      // createdAt não é gravado no histórico; a ordem de append (row) é o proxy
+      // de criação: linha maior = evento mais recente dentro da mesma data.
+      return String(b.liquidadoEm||b.abertoEm||'').localeCompare(String(a.liquidadoEm||a.abertoEm||'')) || (n(b.row)-n(a.row));
+    });
+    const recenteRow=ordenada.length?ordenada[0].row:null;
+    const buscaDig=busca.replace(/\D/g,'');
+    const list=ordenada.filter(function(h){
       if(!busca)return true;
-      return [h.tipo,h.investor,h.abertoEm,h.liquidadoEm,fmtDate(h.abertoEm),fmtDate(h.liquidadoEm),h.id,String(n(h.custoTotal).toFixed(2)),String(n(h.btcTotal).toFixed(8))].join(' ').toLowerCase().indexOf(busca)>=0;
+      const txt=[h.tipo,h.investor,h.abertoEm,h.liquidadoEm,fmtDate(h.abertoEm),fmtDate(h.liquidadoEm),h.id,
+        String(n(h.custoTotal)),n(h.custoTotal).toFixed(2),n(h.custoTotal).toFixed(2).replace('.',','),
+        directMoney(n(h.custoTotal),'USD'),directMoney(n(h.custoTotal),'BRL'),
+        String(n(h.btcTotal)),n(h.btcTotal).toFixed(8),n(h.btcTotal).toFixed(8).replace('.',',')].join(' ').toLowerCase();
+      if(txt.indexOf(busca)>=0)return true;
+      if(!buscaDig)return false;
+      const nums=[n(h.custoTotal),n(h.custoTotalBrl),n(h.btcTotal),n(h.equityUsd),n(h.valorPago)].map(function(v){return String(Math.round(n(v)*1e8))});
+      return nums.some(function(v){return v.indexOf(buscaDig)>=0});
     });
     const sel='<div class="av-hist-tools"><span>'+(usados.length?'Filtrar por ciclo Bitcoin':'Fiscal Aave')+'</span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+
-      '<input id="aaveHistorySearch" class="select-compact" type="search" placeholder="Buscar data/investidor/aporte" value="'+esc(state.aaveHistoryQuery||'')+'" onchange="state.aaveHistoryQuery=this.value;renderAaveHistory()" onkeydown="if(event.key===\'Enter\'){state.aaveHistoryQuery=this.value;renderAaveHistory()}" style="min-width:180px">'+(usados.length?'<select id="aaveHistoryCycle" onchange="state.aaveHistoryCycle=this.value;renderAaveHistory()"><option value="all"'+(state.aaveHistoryCycle==='all'?' selected':'')+'>Todos os ciclos</option>'+
+      '<input id="aaveHistorySearch" class="select-compact" type="search" placeholder="Buscar data/investidor/aporte" value="'+esc(state.aaveHistoryQuery||'')+'" oninput="state.aaveHistoryQuery=this.value;renderAaveHistory(true)" style="min-width:180px">'+(usados.length?'<select id="aaveHistoryCycle" onchange="state.aaveHistoryCycle=this.value;renderAaveHistory()"><option value="all"'+(state.aaveHistoryCycle==='all'?' selected':'')+'>Todos os ciclos</option>'+
       usados.map(function(c){return '<option value="'+c.key+'"'+(state.aaveHistoryCycle===c.key?' selected':'')+'>'+esc(c.label)+'</option>'}).join('')+'</select>':'')+'<button class="soft-btn" type="button" onclick="migrarParciaisAntigas()" title="Reclassificar parciais antigas para Aave parcial">Migrar parciais antigas</button></span></div>';
     if(state.aaveHistoryLoading&&!todos.length){box.innerHTML='<div class="av-hist-empty">Carregando histórico…</div>';return;}
-    if(!list.length){box.innerHTML=sel+'<div class="av-hist-empty">Nenhum ciclo encerrado'+(ciclo?' neste período':' ainda')+'. O histórico é gravado quando você liquida um empréstimo.</div>';return;}
+    if(!list.length){box.innerHTML=sel+'<div class="av-hist-empty">Nenhum ciclo encerrado'+(ciclo?' neste período':' ainda')+'. O histórico é gravado quando você liquida um empréstimo.</div>';restaurarBusca();return;}
     const cur=aaveCur_();
     const td=(label,value,cls)=>'<td data-label="'+label+'"'+(cls?' class="'+cls+'"':'')+'>'+value+'</td>';
     const moedaMain=cur==='BRL'?'R$':'US$';
@@ -3318,8 +3337,10 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const lucroReady=readyBoth&&temLucroFonte&&!equityPending&&!pagoPending&&!custoPending&&n(h.custoTotalBrl)>0;
       const lucro=(cur==='BRL'?n(h.lucroBrl):n(h.lucroUsd))>=0?'pos':'neg';
       const atual=!!(abertoAtual&&String(h.abertoEm||'').slice(0,10)===abertoAtual&&String(h.tipo||'')==='Parcial');
-      return '<tr'+(atual?' class="av-row-current"':'')+'>'+
-        td('Tipo',esc(h.tipo||'Total')+(atual?' <span class="av-current-tag">atual</span>':''))+
+      const recente=!!(recenteRow!==null&&n(h.row)===n(recenteRow));
+      const tag=atual?'atual':(recente?'recente':'');
+      return '<tr'+((atual||recente)?' class="av-row-current"':'')+'>'+
+        td('Tipo',esc(h.tipo||'Total')+(tag?' <span class="av-current-tag">'+tag+'</span>':''))+
         td('Liquidado',esc(h.liquidadoEm?fmtDate(h.liquidadoEm):''))+
         td('Aberto',esc(h.abertoEm?fmtDate(h.abertoEm):'—'))+
         td('Investidor',esc(h.investor||'Principal'))+
@@ -3368,6 +3389,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       fiscalHtml='<details class="av-fiscal" style="margin-top:16px"><summary><b>Fiscal Aave — parciais</b> · fora do R$ 35 mil comum <span>abrir</span></summary><div class="form-help" style="margin:8px 0">Resultado <b>parcial</b>; o ciclo continua aberto até a liquidação total. Estes valores não são o fechamento final.</div>'+fallbackWarn+'<div class="av-hist-wrap"><table class="av-hist"><thead><tr><th>Data</th><th>Investidor</th><th>BTC vendido</th><th>Pago '+moedaFiscal+'</th><th>Custo vendido '+moedaFiscal+'</th><th>Lucro '+moedaFiscal+'</th><th>ROI</th></tr></thead><tbody>'+frows+'</tbody></table></div></details>';
     }
     box.innerHTML=sel+atualBar+fallbackMainWarn+'<div class="form-help" style="margin:0 0 8px">Lucro R$ = equity final R$ + pago R$ − custo próprio R$. Cada parcela usa o câmbio gravado do evento; por isso o sinal em R$ pode diferir do US$.</div>'+'<div class="av-hist-hint">↔ Role para o lado para ver Lucro e ROI</div>'+'<table class="av-hist"><thead><tr><th>Tipo</th><th>Liquidado</th><th>Aberto</th><th>Investidor</th><th>BTC saldo existente</th><th>BTC novo</th><th>Aporte saldo existente '+moedaMain+'</th><th>Aporte total '+moedaMain+'</th><th>Principal '+moedaMain+'</th><th>Juros '+moedaMain+'</th><th>Pago '+moedaMain+'</th><th>BTC vendido</th><th>PM retorno '+moedaMain+'</th><th>Equity final '+moedaMain+'</th><th>Lucro '+moedaMain+'</th><th>Lucro BTC</th><th>ROI</th></tr></thead><tbody>'+linhas+'</tbody></table>'+fiscalHtml;
+    restaurarBusca();
   }
 
   function openAavePayModal(){
@@ -5564,6 +5586,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.8.3',d:'12/12',t:'Histórico Aave: recente no topo e busca imediata',b:[
+      'Mesma data ordena por criação (linha mais nova primeiro).',
+      'Recente ganha selo; busca filtra ao digitar e aceita 1,615.26.']},
     {v:'3.8.2',d:'12/12',t:'Histórico Aave ordenado, atual e busca',b:[
       'Mais recente primeiro; ciclo atual destacado.',
       'Busca por data, investidor e aporte.']},
