@@ -5194,7 +5194,7 @@ function filterTradeRange(rows){
     }
     updateEstimate();
   }
-  function openTradeModal(){if(!state.data)return;$('tradeModalTitle').textContent='Nova movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=false;$('tradeRow').value='';$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();$('tradeType').value='buy';$('tradeCurrency').value=state.currency==='BRL'?'BRL':'USD';$('tradeInvestor').value=state.investor==='all'?'':state.investor;const brl=$('tradeCurrency').value==='BRL';const fxIni=n(fxDaData_(todayIso()))||n(state.data.market.usdBrl)||0;$('tradeFx').value=fxIni>0?fxIni.toFixed(4):'';$('tradeFx').dataset.source='today';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=todayIso();$('tradePrice').value=(brl?state.data.market.btcBrl:state.data.market.btcUsd).toFixed(2);$('tradeAmount').value='';setTradeOrigin('Novo');$('tradePriceLabel').textContent='Cotação do BTC ('+(brl?'R$':'US$')+')';$('tradeAmountLabel').textContent='Valor da movimentação ('+(brl?'R$':'US$')+')';$('tradePrice').placeholder=brl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=brl?'Ex.: 2500':'Ex.: 500';state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;updateEstimate();openModal('tradeModal')}
+  function openTradeModal(){if(!state.data)return;$('tradeModalTitle').textContent='Nova movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=false;$('tradeRow').value='';$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();$('tradeType').value='buy';$('tradeCurrency').value=state.currency==='BRL'?'BRL':'USD';const invs=[...new Set((state.data.contributions||[]).map(t=>String(t.investor||'Principal')).filter(Boolean))];$('tradeInvestor').value=state.investor==='all'?(invs.length===1?invs[0]:''):state.investor;const brl=$('tradeCurrency').value==='BRL';const fxIni=n(fxDaData_(todayIso()))||n(state.data.market.usdBrl)||0;$('tradeFx').value=fxIni>0?fxIni.toFixed(4):'';$('tradeFx').dataset.source='today';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=todayIso();$('tradePrice').value=(brl?state.data.market.btcBrl:state.data.market.btcUsd).toFixed(2);$('tradeAmount').value='';setTradeOrigin('Novo');$('tradePriceLabel').textContent='Cotação do BTC ('+(brl?'R$':'US$')+')';$('tradeAmountLabel').textContent='Valor da movimentação ('+(brl?'R$':'US$')+')';$('tradePrice').placeholder=brl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=brl?'Ex.: 2500':'Ex.: 500';state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;updateEstimate();openModal('tradeModal')}
   function editTrade(row){const t=state.data.contributions.find(x=>x.row===row);if(!t)return;
     // Linhas de ajuste de caixa não são editáveis pelo modal de movimentação.
     if(isAdjustment(t)){toast('Ajustes de caixa são gerenciados pelo botão de caixa.','error');return}
@@ -5294,7 +5294,8 @@ function filterTradeRange(rows){
   }
   function saveTrade(){
     if(state.tradePreviewStale){toast('Atualize a prévia antes de salvar.','error');return}
-    const btn=$('saveTradeBtn'),isSell=$('tradeType').value==='sell',rawOrigin=$('tradeOrigin').value,special=(!isSell&&rawOrigin==='CaixaEspecial'),origin=isSell?'Novo':(rawOrigin==='CaixaEspecial'?'Caixa':rawOrigin),payload={row:n($('tradeRow').value)||undefined,date:$('tradeDate').value,type:$('tradeType').value,currency:$('tradeCurrency').value,price:0,amount:0,investor:$('tradeInvestor').value.trim()||'Principal',irpf:!!($('tradeIrpf')&&$('tradeIrpf').checked),origin:origin,special:special,requestId:state.tradeRequestId||undefined};
+    const btn=$('saveTradeBtn'),isSell=$('tradeType').value==='sell',rawOrigin=$('tradeOrigin').value,special=(!isSell&&rawOrigin==='CaixaEspecial'),origin=isSell?'Novo':(rawOrigin==='CaixaEspecial'?'Caixa':rawOrigin),payload={row:n($('tradeRow').value)||undefined,date:$('tradeDate').value,type:$('tradeType').value,currency:$('tradeCurrency').value,price:0,amount:0,investor:$('tradeInvestor').value.trim(),irpf:!!($('tradeIrpf')&&$('tradeIrpf').checked),origin:origin,special:special,requestId:state.tradeRequestId||undefined};
+    if(!payload.investor){toast('Informe o investidor da movimentação.','error');return}
     const priceP=parseNum_($('tradePrice').value),amountP=parseNum_($('tradeAmount').value),fxP=parseNum_($('tradeFx').value);
     if(!priceP.ok){toast('Cotação: '+priceP.error,'error');return}
     if(!amountP.ok){toast('Valor: '+amountP.error,'error');return}
@@ -5368,12 +5369,20 @@ function filterTradeRange(rows){
       if(res&&res.warning)toast(res.warning,'error');
       toast(res.message);closeModal('tradeModal');
       await refreshData(false);
-      // Compra/venda retroativa pode cair fora do filtro de data do grid.
-      // Mostra a linha recém-salva em vez de escondê-la silenciosamente.
-      if(!tradeRangeIncludes(String(payload.date||'').slice(0,10))){
-        state.tradeRange='all';setActive('tradeRangeFilter','all');renderTrades();
-        toast('A movimentação é anterior ao filtro de data; mostrando Tudo para você vê-la.');
+      // Garante que a linha recém-salva apareça: se um dos filtros atuais
+      // (investidor, operação ou data) a esconderia, abre para Todos/Tudo.
+      let mudouInvestidor=false,mudouFiltro=false;
+      if(state.investor!=='all'&&state.investor!==payload.investor){
+        state.investor='all';const sel=$('investorFilter');if(sel)sel.value='all';mudouInvestidor=true;
       }
+      if(state.tradeOp!=='all'){
+        state.tradeOp='all';const op=$('tradeOpFilter');if(op)op.value='all';mudouFiltro=true;
+      }
+      if(!tradeRangeIncludes(String(payload.date||'').slice(0,10))){
+        state.tradeRange='all';setActive('tradeRangeFilter','all');mudouFiltro=true;
+      }
+      if(mudouInvestidor)render();else if(mudouFiltro)renderTrades();
+      if(mudouInvestidor||mudouFiltro)toast('A movimentação salva ficaria fora dos filtros atuais; mostrando Todos/Tudo para você vê-la.');
     }catch(e){toast(e.message,'error')}
     finally{btn.disabled=false;btn.textContent='Salvar'}
   }
@@ -5483,6 +5492,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.7.0',d:'12/12',t:'Retroativa visível no grid e investidor consistente',b:[
+      'Investidor padrão usa o único investidor existente, não Principal.',
+      'Após salvar, grid abre Todos/Tudo se o filtro esconderia a linha.',
+      'Campo investidor vazio é bloqueado com mensagem clara.']},
     {v:'3.6.9',d:'12/12',t:'Ajustes de layout PC',b:[
       'Fiscal Aave em seção recolhível, sem linhas duplicadas.',
       'Caixa especial do ciclo vs disponível diferenciados.',

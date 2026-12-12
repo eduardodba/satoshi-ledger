@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.7.0 · 12/12/2026 — Grid: retroativa e investidor
+
+- Modal usa o único investidor existente como padrão, não Principal.
+- Investidor vazio é bloqueado com mensagem clara.
+- Após salvar, se investidor/operação/data esconderiam a linha, grid abre Todos/Tudo.
+- Nenhum cálculo alterado.
+
 ## 3.6.9 · 12/12/2026 — Ajustes de layout PC
 
 - Fiscal Aave em seção recolhível, sem linhas duplicadas.
