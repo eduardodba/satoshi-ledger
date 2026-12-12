@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 3.7.9
+**Versão alvo:** 3.8.0
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -129,6 +129,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-3.7.7-01 | P1 | DCA filtrado no fullscreen | Filtrar Teste B, abrir gráfico do DCA em tela cheia | Curva e pontos do ciclo filtrado aparecem; último ponto = card; não zera |
 | R-3.7.8-01 | P1 | DCA filtrado escala | Teste B US$14; olhar gráfico pequeno | Eixo Y no valor do ciclo (não consolidado); pontos/curva visíveis; tooltip 14 |
 | R-3.7.9-01 | P1 | DCA filtrado eixo/pontos | Teste B 1 aporte US$14; olhar gráfico pequeno | Eixo Y visível 0–20; Aportado losango e Valor círculo distintos; ponto não na borda; área legível |
+| R-3.8.0-01 | P1 | Vendas no mês maior × todos | Vendas de Dez com 2 investidores; abrir tooltip do card | Card = maior investidor; tooltip mostra IRPF/Aave do maior e o total de todos; parcelas explicadas |
 
 ---
 
