@@ -1,6 +1,6 @@
 # Roteiro de testes — Design/Layout PC e celular
 
-**Versão alvo:** 3.7.3 · **Atualizado em:** 12/12/2026
+**Versão alvo:** 3.7.4 · **Atualizado em:** 12/12/2026
 **Uso:** ambiente de teste, somente dados fictícios. Este arquivo é um roteiro; marcar um item não substitui a evidência da execução.
 **Detalhamento dos mesmos cenários:** `TESTES.md`, seção 11.
 
@@ -8,7 +8,7 @@
 
 ### Header e estrutura
 - [ ] **Header não corta título/card**: rolar o dashboard para baixo e para cima; clicar em cada seção do menu; conferir Meu DCA, Performance, Aave e Movimentações.
-  - Esperado: ao descer, o header recolhe; ao subir/voltar ao topo, reaparece. Títulos e primeiros valores não ficam escondidos sob o header. Seções têm margem de 110px para âncoras.
+  - Esperado: o header fica no topo e recolhe ao rolar; não cobre o DCA. Seções têm margem de 110px para âncoras.
 - [ ] **Cards alinhados e sem corte**: percorrer Resumo, Performance, DCA, Aave, Mensal e Análise com valores grandes (Fixture G).
   - Esperado: nenhum valor invade outro campo; card não estoura.
 - [ ] **Capital alocado**: conferir o card com valores em USD e BRL.
@@ -32,7 +32,7 @@
 - [ ] **Grid USD**: cabeçalho e valores em US$.
 - [ ] **Grid BRL**: alternar BRL; conferir cabeçalho R$, valor e preço convertidos pelo câmbio gravado de cada linha; linha sem câmbio mostra “—”.
 - [ ] **Histórico Aave**: abrir e reabrir o modal; rolar; abrir o Fiscal.
-  - Esperado: abre no topo (ciclos), não na seção fiscal; ROI inteiro/sticky; Fiscal recolhido, sem duplicar linhas; “Role para o lado” visível quando houver rolagem.
+  - Esperado: abre no topo (ciclos); tabela cabe na largura, ROI inteiro sem rolagem lateral; Fiscal recolhido, sem duplicar linhas.
 - [ ] **Tabelas**: rolagem horizontal/vertical sem esconder informação útil; primeira e última colunas legíveis.
 - [ ] **Parcial no Histórico**: linha Parcial deve ter selo “parcial” no lucro/ROI; o ciclo continua aberto; fechamento só na linha Total.
 
