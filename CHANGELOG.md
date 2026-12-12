@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.7.6 · 12/12/2026 — DCA2024 gráfico fecha no card
+
+- Último ponto do gráfico é forçado ao valor do card (BTC × spot) em qualquer caminho.
+- Legenda e card continuam iguais; a curva não cai para zero.
+- Nenhum outro cálculo alterado.
+
 ## 3.7.5 · 12/12/2026 — Aave lucro/ROI sobre aporte total
 
 - Lucro/ROI do ciclo usa equity + pago − aporte total (próprio + novo).

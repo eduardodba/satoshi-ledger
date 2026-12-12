@@ -4581,6 +4581,16 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       if(pts.length&&spot>0){pts[pts.length-1].value=btc*spot;pts[pts.length-1].price=spot}
       serie=pts;
     }
+    // Garantia final: o último ponto do gráfico é o MESMO valor do card
+    // (BTC do ciclo × spot atual), em qualquer caminho de render.
+    if(dca.currentValueUsd>0&&dca.investedUsd>0&&serie.length){
+      const spotFinal=n(state.data.market&&state.data.market.btcUsd)||0;
+      const hoje=todayIso();
+      const ponto={date:hoje,invested:n(dca.investedUsd),value:n(dca.currentValueUsd),btc:n(dca.btcInCycle),price:spotFinal,pm:n(dca.btcInCycle)>0?n(dca.investedUsd)/n(dca.btcInCycle):null,invNovo:n(dca.investedNovo),invCaixa:n(dca.investedCaixa),invEspecial:n(dca.investedEspecial)};
+      const ult=serie[serie.length-1];
+      if(String(ult.date).slice(0,10)===hoje)serie[serie.length-1]=Object.assign({},ult,ponto);
+      else serie.push(ponto);
+    }
     const hist=target?rangeRows(serie):serie;
     const labels=hist.map(p=>fmtDate(p.date));
     const invested=hist.map(p=>p.invested*mult);
@@ -5509,6 +5519,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.7.6',d:'12/12',t:'DCA2024: gráfico fecha no valor do card',b:[
+      'Último ponto do gráfico é forçado ao valor do card (BTC do ciclo × spot).',
+      'Curva e legenda não divergem mais do card no ciclo encerrado.']},
     {v:'3.7.5',d:'12/12',t:'Aave: lucro e ROI sobre aporte total',b:[
       'Lucro/ROI do ciclo usa próprio + novo, consistente com equity e pago.',
       'Nova coluna Aporte total no histórico.']},
