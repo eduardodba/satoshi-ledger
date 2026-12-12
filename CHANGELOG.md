@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.0.4 · 12/12/2026 — Patrimônio linear; log opcional
+
+- Escala linear por padrão no período; Y mínimo perto do menor valor, com 10% de folga.
+- Queda recente visível no celular; último ponto = card.
+- Log só quando o usuário escolhe no seletor do card.
+- Nenhum cálculo alterado.
+
 ## 4.0.3 · 12/12/2026 — Total Aave grava a liquidação final
 
 - Parciais gravam principal/juros da parcela atual (não acumulado).
