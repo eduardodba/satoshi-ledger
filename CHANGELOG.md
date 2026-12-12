@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.8.8 · 12/12/2026 — Gráfico legível em Tudo e rótulos LTH/SPOT
+
+- Patrimônio×custo usa eixo log no Tudo quando a amplitude é grande.
+- Eixo Y com no máximo 6 ticks; X com 8.
+- Rótulos on-chain ganham mais separação (18px + 3ª fileira).
+- Nenhum cálculo alterado.
+
 ## 3.8.7 · 12/12/2026 — Venda acima do saldo: um erro e câmbio auto
 
 - Saldo insuficiente aparece só no modal (sem toast duplicado).

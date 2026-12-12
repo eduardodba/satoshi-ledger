@@ -100,8 +100,8 @@
 .cr-mk .val{font-size:13.5px;font-weight:800;letter-spacing:-.3px;font-variant-numeric:tabular-nums;color:var(--text)}
 .cr-mk .lab{margin-top:2px;font-size:8px;font-weight:750;letter-spacing:.75px;text-transform:uppercase;color:var(--muted)}
 .cr-mk .delta{margin-top:1px;font-size:8.5px;color:var(--soft)}
-.cr-mk.up{top:70.5px;transform:translate(-50%,-100%);flex-direction:column-reverse}
-.cr-mk.up .lbl{padding-top:0;padding-bottom:4px}.cr-mk.row2 .stem{height:54px}.cr-mk.row2 .lbl{padding-top:6px}
+.cr-mk.up{top:56px;transform:translate(-50%,-100%);flex-direction:column-reverse}
+.cr-mk.up .lbl{padding-top:0;padding-bottom:8px}.cr-mk.row2 .stem{height:64px}.cr-mk.row2 .lbl{padding-top:8px}.cr-mk.row3 .stem{height:78px}.cr-mk.row3 .lbl{padding-top:10px}
 .cr-mk.mine .lab{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue);padding:1px 6px;border-radius:5px;margin-top:2px}
 .cr-mk.mine .dot{border-color:var(--blue);background:var(--blue)}
 .cr-mk.mine .stem{opacity:.85}
@@ -3708,7 +3708,24 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       return pos+cashHoje;
     });
   }
-  function renderWealthChart(target){const key=target?'full':'wealth';destroyChart(key);const h=state.view.history,c=chartColors(),opts=baseChartOptions(),curr=state.currency,wealth=wealthSeries_(h,curr),cost=h.map(d=>{const usd=n(d.costBasis)||n(d.quantityBtc)*n(d.averagePrice);if(curr==='BTC')return n(d.btcPrice)?usd/n(d.btcPrice):0;if(curr==='BRL'){const fx=n(d.balanceUsd)>0?n(d.balanceBrl)/n(d.balanceUsd):state.data.market.usdBrl;return usd*fx}return usd});opts.scales.y.ticks.callback=v=>compactDirect(v,curr);opts.scales.x.ticks.callback=function(v,index){const raw=String(v==null?'':v);const parts=raw.split('/');if(parts.length===3)return parts[1].padStart(2,'0')+'/'+parts[2];const d=h[index]||h[Math.round(Number(v))];if(d){const dt=parseDate(d.date);if(dt&&!isNaN(dt))return String(dt.getMonth()+1).padStart(2,'0')+'/'+dt.getFullYear()}return raw};opts.plugins.tooltip.callbacks={label:ctx=>ctx.dataset.label+': '+directMoney(ctx.parsed.y,curr)};state.charts[key]=new Chart($(target||'wealthChart'),{type:'line',data:{labels:h.map(d=>fmtDate(d.date)),datasets:[{label:'Patrimônio',data:wealth,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.1)',fill:true,borderWidth:2.5,pointRadius:h.length<=1?4:0,pointHoverRadius:5,tension:.28},{label:'Custo',data:cost,borderColor:'#a78bfa',borderDash:[6,5],borderWidth:1.8,pointRadius:h.length<=1?4:0,pointHoverRadius:5,tension:.15}]},plugins:target?[RULER_PLUGIN]:[],options:opts});
+  function renderWealthChart(target){const key=target?'full':'wealth';destroyChart(key);const h=state.view.history,c=chartColors(),opts=baseChartOptions(),curr=state.currency,wealth=wealthSeries_(h,curr),cost=h.map(d=>{const usd=n(d.costBasis)||n(d.quantityBtc)*n(d.averagePrice);if(curr==='BTC')return n(d.btcPrice)?usd/n(d.btcPrice):0;if(curr==='BRL'){const fx=n(d.balanceUsd)>0?n(d.balanceBrl)/n(d.balanceUsd):state.data.market.usdBrl;return usd*fx}return usd});opts.scales.y.ticks.callback=v=>compactDirect(v,curr);
+    const allVals=wealth.concat(cost).filter(function(v){return isFinite(v)});
+    const positivo=allVals.length&&allVals.every(function(v){return v>0});
+    const razao=positivo?Math.max.apply(null,allVals)/Math.min.apply(null,allVals):1;
+    const usarLog=state.period==='all'&&positivo&&razao>12;
+    if(usarLog){
+      // Em "Tudo" o patrimônio atual pode ser dezenas de vezes o início; log
+      // evita comprimir os primeiros anos num risco no chão.
+      opts.scales.y={type:'logarithmic',beginAtZero:false,grid:{color:c.grid},border:{display:false},ticks:{color:c.text,font:{size:9},maxTicksLimit:6,padding:6,callback:v=>compactDirect(v,curr)}};
+    }else{
+      opts.scales.y.grace='10%';
+      opts.scales.y.ticks.maxTicksLimit=6;
+      opts.scales.y.ticks.font={size:9};
+      opts.scales.y.ticks.padding=6;
+    }
+    opts.scales.x.ticks.maxTicksLimit=(window.innerWidth<=520?4:8);
+    opts.scales.x.ticks.maxRotation=0;
+    opts.scales.x.ticks.callback=function(v,index){const raw=String(v==null?'':v);const parts=raw.split('/');if(parts.length===3)return parts[1].padStart(2,'0')+'/'+parts[2];const d=h[index]||h[Math.round(Number(v))];if(d){const dt=parseDate(d.date);if(dt&&!isNaN(dt))return String(dt.getMonth()+1).padStart(2,'0')+'/'+dt.getFullYear()}return raw};opts.plugins.tooltip.callbacks={label:ctx=>ctx.dataset.label+': '+directMoney(ctx.parsed.y,curr)};state.charts[key]=new Chart($(target||'wealthChart'),{type:'line',data:{labels:h.map(d=>fmtDate(d.date)),datasets:[{label:'Patrimônio',data:wealth,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.1)',fill:true,borderWidth:2.5,pointRadius:h.length<=1?4:0,pointHoverRadius:5,tension:.28},{label:'Custo',data:cost,borderColor:'#a78bfa',borderDash:[6,5],borderWidth:1.8,pointRadius:h.length<=1?4:0,pointHoverRadius:5,tension:.15}]},plugins:target?[RULER_PLUGIN]:[],options:opts});
     if(target){const ch=state.charts[key];ch.$dates=h.map(d=>fmtDate(d.date));ch.$tipo='valor';ligarRegua_(ch);if(state.ruler.on){opts.plugins.tooltip.enabled=false;ch.options.plugins.tooltip.enabled=false;ch.update('none');}}}
   // ---- Bolhas por volume: raio proporcional à raiz do volume (área ~ volume)
   // Referência = mediana das movimentações: o aporte típico fica no tamanho
@@ -3828,16 +3845,17 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
           const lbl=el.querySelector('.lbl');
           return {el:el,x:parseFloat(el.style.left)/100*w,w:lbl?lbl.offsetWidth:0};
         }).sort((a,b)=>a.x-b.x);
-        const rowEnd=[-1e9,-1e9,-1e9];
+        const rowEnd=[-1e9,-1e9,-1e9,-1e9];
         info.forEach(function(it){
           const left=it.x-it.w/2,right=it.x+it.w/2;
           let row=0;
-          while(row<2&&left<rowEnd[row]+10)row++;
+          while(row<3&&left<rowEnd[row]+18)row++;
           it.row=row;rowEnd[row]=right;
         });
         info.forEach(function(it){
           if(it.row===1)it.el.classList.add('up');
           else if(it.row===2)it.el.classList.add('row2');
+          else if(it.row===3)it.el.classList.add('row3');
         });
       }
     }
@@ -5606,6 +5624,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.8.8',d:'12/12',t:'Gráfico legível em Tudo e rótulos LTH/SPOT',b:[
+      'Patrimônio×custo usa eixo log no período Tudo quando há grande amplitude.',
+      'Eixo Y com ticks limitados; LTH/SPOT ganham mais separação vertical.']},
     {v:'3.8.7',d:'12/12',t:'Venda acima do saldo: um erro e câmbio auto',b:[
       'Saldo insuficiente aparece só no modal, sem toast duplicado.',
       'Câmbio preenchido automaticamente é rotulado como automático.']},
