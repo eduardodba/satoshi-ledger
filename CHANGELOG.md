@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.0.5 · 12/12/2026 — DCA filtrado respeita a janela do ciclo
+
+- Aporte fora da janela do ciclo não entra no DCA filtrado.
+- Filtrado e consolidado usam a mesma janela; semana/aporte não inflam.
+- Nenhum outro cálculo alterado.
+
 ## 4.0.4 · 12/12/2026 — Patrimônio linear; log opcional
 
 - Escala linear por padrão no período; Y mínimo perto do menor valor, com 10% de folga.

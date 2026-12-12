@@ -4686,8 +4686,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     // DCA filtrado: um aporte do investidor já precisa aparecer no card.
     // buildDca exige 2 aportes/2 semanas para declarar o ciclo "DCA"; aqui a
     // visão filtrada usa o ciclo selecionado do próprio investidor.
-    if(sel.current&&!(dca&&dca.active)&&sel.hasBuy&&sel.buys.length){
-      const buys=sel.buys.slice().sort(function(a,b){return String(a.date).localeCompare(String(b.date))});
+    const buysNaJanela=(sel.buys||[]).filter(function(b){return String(b.date)>=String(sel.buyStart)&&String(b.date)<=String(sel.buyEnd)});
+    if(sel.current&&!(dca&&dca.active)&&buysNaJanela.length){
+      const buys=buysNaJanela.slice().sort(function(a,b){return String(a.date).localeCompare(String(b.date))});
       const invested=buys.reduce(function(x,b){return x+n(b.amountUsd)},0);
       const btc=buys.reduce(function(x,b){return x+n(b.quantity)},0);
       const novo=buys.filter(function(b){return !['Caixa','Especial'].includes(normOrigin(b.origin||b.origem))}).reduce(function(x,b){return x+n(b.amountUsd)},0);
@@ -5752,6 +5753,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.0.5',d:'12/12',t:'DCA filtrado respeita a janela do ciclo',b:[
+      'Aporte fora da janela (ex.: dez/2026 com janela até 27/11) não entra no DCA filtrado.',
+      'Filtrado e consolidado usam a mesma janela; semana/aporte não inflam.']},
     {v:'4.0.4',d:'12/12',t:'Patrimônio linear no celular; log opcional',b:[
       'Escala linear por padrão, Y perto do mínimo com 10% de folga.',
       'Queda recente fica visível; último ponto = card.',
