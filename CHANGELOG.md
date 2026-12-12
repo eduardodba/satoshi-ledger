@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.0.6 · 12/12/2026 — Sem meta transitória ao salvar Aave/BTC
+
+- Salvar/remover Aave, restaurar colateral e ajustar BTC usam loading até o refresh.
+- Nenhum render com empréstimo novo e posição antiga; meta aparece já assentada.
+- Nenhum cálculo alterado.
+
 ## 4.0.5 · 12/12/2026 — DCA filtrado respeita a janela do ciclo
 
 - Aporte fora da janela do ciclo não entra no DCA filtrado.

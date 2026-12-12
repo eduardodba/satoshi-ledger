@@ -2698,7 +2698,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         acabou=true;clearTimeout(hardTimer);
         toast(r.message||'Pares restaurados.');
         closeModal('confirmModal');
-        await refreshData(false);
+        await refreshData(true);
       }catch(e){if(!acabou){acabou=true;clearTimeout(hardTimer);toast(e.message,'error')}}
       finally{if(!acabou&&btn){btn.disabled=false;btn.textContent='Restaurar'}}
     };
@@ -2867,7 +2867,6 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       closeModal('confirmModal');
       closeModal('aaveModal');
       toast('Aporte removido do empréstimo.');
-      render();
       try{
         let res;
         if(!restantes.length) res=await gas('clearAaveLoan');
@@ -2876,13 +2875,11 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
           rate:loan.rate,borrowedUsd:loan.borrowedUsd,
           rateSource:loan.rateSource,rateUpdatedAt:loan.rateUpdatedAt,openedAt:loan.openedAt});
         if(res&&res.aaveLoan) state.data.aaveLoan=res.aaveLoan;
-        render();
       }catch(e){
         state.data.aaveLoan=antes;
-        render();
         toast('Não foi possível remover: '+e.message,'error');
       }finally{btn.disabled=false;btn.textContent='Excluir'}
-      await refreshData(false);
+      await refreshData(true);
     };
   }
 
@@ -3205,8 +3202,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       toast(res.message||'Empréstimo salvo.');
       if(res&&res.aaveLoan)state.data.aaveLoan=res.aaveLoan;
       closeModal('aaveModal');
-      render();
-      await refreshData(false);
+      await refreshData(true);
     }
     catch(e){toast(e.message,'error')}finally{btn.disabled=false;btn.textContent=old}
   }
@@ -5732,7 +5728,7 @@ function filterTradeRange(rows){
     btn.disabled=true;btn.textContent='Salvando…';
     try{
       const res=await gas('adjustCoin',{targetQty:parsed.value,investor:state.investor,note:$('coinNote').value.trim()});
-      toast(res.message);closeModal('coinModal');await refreshData(false);
+      toast(res.message);closeModal('coinModal');await refreshData(true);
     }catch(e){toast(e.message,'error')}
     finally{btn.disabled=false;btn.textContent='Salvar ajuste'}
   }
@@ -5753,6 +5749,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.0.6',d:'12/12',t:'Sem meta transitória ao salvar Aave/BTC',b:[
+      'Salvar/remover Aave, restaurar colateral e ajustar BTC usam loading até o refresh.',
+      'Nenhum render com empréstimo novo e posição antiga; meta aparece já assentada.']},
     {v:'4.0.5',d:'12/12',t:'DCA filtrado respeita a janela do ciclo',b:[
       'Aporte fora da janela (ex.: dez/2026 com janela até 27/11) não entra no DCA filtrado.',
       'Filtrado e consolidado usam a mesma janela; semana/aporte não inflam.']},
