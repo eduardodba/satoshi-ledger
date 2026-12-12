@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.7.8 · 12/12/2026 — DCA filtrado com escala do ciclo
+
+- Eixo Y do gráfico pequeno usa o valor do ciclo filtrado (US$14), não escala consolidada.
+- Séries curtas mostram pontos visíveis.
+- Nenhum outro cálculo alterado.
+
 ## 3.7.7 · 12/12/2026 — DCA filtrado no gráfico expandido
 
 - Gráfico em tela cheia mantém a série do ciclo filtrado/histórico.

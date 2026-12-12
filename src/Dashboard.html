@@ -4630,8 +4630,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       let pmSerie=hist.map(p=>n(p.pm)>0?n(p.pm):null);
       if(!pmSerie.some(v=>v!==null))pmSerie=null;
       const sets=[
-        {label:'Aportado',data:invested,borderColor:'#a78bfa',borderWidth:1.2,borderDash:[4,4],pointRadius:0,tension:.15,fill:false},
-        {label:'Valor atual',data:value,borderColor:'#f59e0b',borderWidth:1.8,pointRadius:0,tension:.2,fill:false},
+        {label:'Aportado',data:invested,borderColor:'#a78bfa',borderWidth:1.2,borderDash:[4,4],pointRadius:hist.length<=10?3:0,pointHoverRadius:5,tension:.15,fill:false},
+        {label:'Valor atual',data:value,borderColor:'#f59e0b',borderWidth:1.8,pointRadius:hist.length<=10?3:0,pointHoverRadius:5,tension:.2,fill:false},
         Object.assign({label:'_posInv',data:posInv},escondido),
         Object.assign({label:'_posVal',data:posVal,fill:{target:2},backgroundColor:banda('rgba(32,201,151,ALPHA)')},escondido,{fill:{target:2}}),
         Object.assign({label:'_negInv',data:negInv},escondido),
@@ -4701,7 +4701,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
             }}}
         },
         scales:(function(){
-          const sc={x:{display:false},y:{display:false,beginAtZero:true,grace:'12%'}};
+          const vals=invested.concat(value).filter(function(v){return v!==null&&v!==undefined&&isFinite(v)});
+          const maxY=vals.length?Math.max.apply(null,vals):1;
+          const sc={x:{display:false},y:{display:false,beginAtZero:true,suggestedMin:0,suggestedMax:Math.max(1,maxY*1.12),grace:'6%'}};
           if(pmSuave&&pmFaixa)sc.y1={display:false,suggestedMin:pmFaixa.min,suggestedMax:pmFaixa.max};
           return sc;
         })()}});
@@ -5520,6 +5522,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.7.8',d:'12/12',t:'DCA filtrado com escala e pontos do ciclo',b:[
+      'Eixo Y do gráfico pequeno usa o valor do ciclo filtrado.',
+      'Séries curtas mostram pontos visíveis; nada de área vazia.']},
     {v:'3.7.7',d:'12/12',t:'DCA filtrado no gráfico expandido',b:[
       'Gráfico em tela cheia mantém a série do ciclo filtrado/histórico.',
       'Curva e pontos aparecem ao expandir, sem zerar.']},
