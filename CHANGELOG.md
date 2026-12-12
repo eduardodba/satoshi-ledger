@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.1.2 · 12/12/2026 — Eixo X do patrimônio termina no mês atual
+
+- Patrimônio×custo usa eixo linear, como o BTC×PM.
+- Último rótulo do eixo acompanha o último ponto (mês atual), não para em 05/2026.
+- Nenhum cálculo alterado.
+
 ## 4.1.1 · 12/12/2026 — Eixo X dos gráficos em mm/aaaa
 
 - Patrimônio×custo e BTC×PM usam o mesmo formatador mês/ano.

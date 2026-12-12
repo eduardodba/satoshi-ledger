@@ -3858,7 +3858,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     opts.scales.y.ticks.padding=6;
     opts.scales.x.ticks.maxTicksLimit=(window.innerWidth<=520?4:8);
     opts.scales.x.ticks.maxRotation=0;
-    opts.scales.x.ticks.callback=function(v,index){return monthYearTick_(v,index,h)};opts.plugins.tooltip.callbacks={label:ctx=>ctx.dataset.label+': '+directMoney(ctx.parsed.y,curr)};state.charts[key]=new Chart($(target||'wealthChart'),{type:'line',data:{labels:h.map(d=>fmtDate(d.date)),datasets:[{label:'Patrimônio',data:wealthPlot,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.1)',fill:true,borderWidth:2.5,pointRadius:h.length<=1?4:0,pointHoverRadius:5,tension:.34,cubicInterpolationMode:'monotone'},{label:'Custo',data:costPlot,borderColor:'#a78bfa',borderDash:[6,5],borderWidth:1.8,pointRadius:h.length<=1?4:0,pointHoverRadius:5,tension:.18,cubicInterpolationMode:'monotone'}]},plugins:target?[RULER_PLUGIN]:[],options:opts});
+    opts.scales.x.ticks.callback=function(v,index){return monthYearTick_(v,index,h)};opts.scales.x={type:'linear',min:0,max:Math.max(0,h.length-1),grid:{display:false},ticks:{color:c.text,font:{size:9},maxTicksLimit:(window.innerWidth<=520?4:8),maxRotation:0,autoSkip:true,callback:v=>monthYearTick_(v,0,h)}};
+    opts.plugins.tooltip.callbacks={title:function(items){const d=h[Math.round(items[0].parsed.x)];return d?fmtDate(d.date):''},label:ctx=>ctx.dataset.label+': '+directMoney(ctx.parsed.y,curr)};state.charts[key]=new Chart($(target||'wealthChart'),{type:'line',data:{labels:h.map(d=>fmtDate(d.date)),datasets:[{label:'Patrimônio',data:wealthPlot.map(function(y,i){return {x:i,y:y}}),borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.1)',fill:true,borderWidth:2.5,pointRadius:h.length<=1?4:0,pointHoverRadius:5,tension:.34,cubicInterpolationMode:'monotone'},{label:'Custo',data:costPlot.map(function(y,i){return {x:i,y:y}}),borderColor:'#a78bfa',borderDash:[6,5],borderWidth:1.8,pointRadius:h.length<=1?4:0,pointHoverRadius:5,tension:.18,cubicInterpolationMode:'monotone'}]},plugins:target?[RULER_PLUGIN]:[],options:opts});
     if(target){const ch=state.charts[key];ch.$dates=h.map(d=>fmtDate(d.date));ch.$tipo='valor';ligarRegua_(ch);if(state.ruler.on){opts.plugins.tooltip.enabled=false;ch.options.plugins.tooltip.enabled=false;ch.update('none');}}}
   // ---- Bolhas por volume: raio proporcional à raiz do volume (área ~ volume)
   // Referência = mediana das movimentações: o aporte típico fica no tamanho
@@ -5770,6 +5771,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.1.2',d:'12/12',t:'Eixo X do patrimônio termina no mês atual',b:[
+      'Patrimônio×custo usa eixo linear, como o BTC×PM.',
+      'Último rótulo do eixo acompanha o último ponto (mês atual), não para em 05/2026.']},
     {v:'4.1.1',d:'12/12',t:'Eixo X dos gráficos em mm/aaaa',b:[
       'Patrimônio×custo e BTC×PM usam o mesmo formatador mês/ano.',
       'Vale no gráfico inline e na tela cheia.']},
