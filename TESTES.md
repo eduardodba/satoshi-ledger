@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 3.9.9
+**Versão alvo:** 4.0.0
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -149,6 +149,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-3.9.7-01 | P0 | Sincronização Aave/BTC | Cadastrar, remover lote, restaurar colateral e ajuste BTC; conferir meta/cards na hora | Cards/meta refletem a resposta sem reload; equity do lote removido some; posição restaurada/ajustada aparece imediatamente |
 | R-3.9.8-01 | P1 | Parciais Aave principal/juros | Dívida253,75, parciais101,50 e52,25; abrir histórico | Principal pago100 e51,48; juros1,50 e0,77; pago total101,50 e52,25; restante152,25 e100; cada linha fecha |
 | R-3.9.9-01 | P0 | Liquidação sem IRPF | Ciclo total sem reportar; conferir Vendas do mês/limite | Venda Aave fica fora (não soma R$1.051,32); com reportar=true entra uma vez; aviso de limite só com true |
+| R-4.0.0-01 | P1 | Fiscal investidor/clique | Nova compra fiscal com 2 investidores; apagar investidor e salvar; abrir Fiscal | Investidor real pré-selecionado; vazio mostra erro inline no campo; Fiscal abre no 1º clique; salva na 1ª tentativa |
 
 ---
 
