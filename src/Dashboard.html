@@ -1872,7 +1872,7 @@
     const primeiraVenda=vendas.filter(d=>parseDate(d)>=cycleBuys[0].date)[0];
     if(primeiraVenda){
       cicloEncerradoEm=primeiraVenda;
-      cycleBuys=cycleBuys.filter(b=>b.date<parseDate(primeiraVenda));
+      cycleBuys=cycleBuys.filter(b=>b.date<=parseDate(primeiraVenda));
       if(!cycleBuys.length)return{active:false,reason:'closed-by-sale',closedBySaleIso:primeiraVenda};
     }
 
@@ -4228,7 +4228,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const inCyc=all.filter(t=>t.date>=buyStart&&t.date<=sellEnd);
       const sales=inCyc.filter(t=>n(t.amountUsd)<0||n(t.quantity)<0).sort((a,b)=>a.date.localeCompare(b.date));
       const firstSale=sales[0];
-      const buys=inCyc.filter(t=>n(t.amountUsd)>0&&n(t.quantity)>0&&(!firstSale||t.date<firstSale.date));
+      const buys=inCyc.filter(t=>n(t.amountUsd)>0&&n(t.quantity)>0&&(!firstSale||t.date<=firstSale.date));
       const sells=sales.filter(t=>t.date>=sellStart&&t.date<=sellEnd);
       return {year:Number(y),halvingIso:hs,buyStart,buyEnd,sellStart,sellEnd,hasBuy:buys.length>0,hasSell:sells.length>0,contains:today>=buyStart&&today<=sellEnd,txs:inCyc,buys:buys,sells:sells,current:false};
     });
@@ -5501,6 +5501,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.7.2',d:'12/12',t:'DCA filtrado com compra e venda',b:[
+      'Venda no mesmo dia não zera o aporte do ciclo.',
+      'DCA filtrado mostra o aporte e a semana; excluir a venda não muda o DCA.']},
     {v:'3.7.1',d:'12/12',t:'Grid 30D pela data da operação',b:[
       'Janela local inclusiva mostra a operação de 11/11 no 30D.',
       'Contagem e linha saem das mesmas linhas filtradas.',

@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.7.2 · 12/12/2026 — DCA filtrado com compra e venda
+
+- Venda no mesmo dia não zera o aporte do ciclo no DCA filtrado.
+- Compra e venda do mesmo dia mantêm o aporte, valor/PM e semana.
+- Nenhum outro cálculo alterado.
+
 ## 3.7.1 · 12/12/2026 — Grid 30D pela data da operação
 
 - Janela do grid usa a data da operação e é inclusiva.
