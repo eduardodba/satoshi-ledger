@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 3.9.7
+**Versão alvo:** 3.9.8
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -147,6 +147,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-3.9.5-01 | P1 | DCA contínuo/Tudo/PARCIAL | DCA2024; Performance Tudo com zeros; parcial no histórico | Série do DCA sem queda vertical, último=card; log no Tudo; selo PARCIAL no Tipo e ROI inteiro |
 | R-3.9.6-01 | P1 | DCA2024 só ciclo/eixo | Ciclo 2024 no Meu DCA; conferir série e eixo | Último=card (US$1.810,56), sem ponto fora do ciclo, eixo ~4.040 (não 10k), sem queda vertical |
 | R-3.9.7-01 | P0 | Sincronização Aave/BTC | Cadastrar, remover lote, restaurar colateral e ajuste BTC; conferir meta/cards na hora | Cards/meta refletem a resposta sem reload; equity do lote removido some; posição restaurada/ajustada aparece imediatamente |
+| R-3.9.8-01 | P1 | Parciais Aave principal/juros | Dívida253,75, parciais101,50 e52,25; abrir histórico | Principal pago100 e51,48; juros1,50 e0,77; pago total101,50 e52,25; restante152,25 e100; cada linha fecha |
 
 ---
 
