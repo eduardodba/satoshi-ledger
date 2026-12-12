@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.9.5 · 12/12/2026 — DCA contínuo, Tudo legível e PARCIAL no Tipo
+
+- DCA histórico preenche o vão até hoje com preço diário (ou transição suave).
+- Último ponto = card; sem queda vertical no fim.
+- Patrimônio no Tudo usa log mesmo com zeros iniciais; bolhas com mais jitter.
+- Selo PARCIAL fica na coluna Tipo; ROI com largura garantida.
+- Nenhum cálculo alterado.
+
 ## 3.9.4 · 12/12/2026 — Seis ajustes de leitura e escala
 
 - Bases de custo: rótulos sem invadir o título; menos vazio inferior.
