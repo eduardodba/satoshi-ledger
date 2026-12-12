@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.8.7 · 12/12/2026 — Venda acima do saldo: um erro e câmbio auto
+
+- Saldo insuficiente aparece só no modal (sem toast duplicado).
+- Câmbio automático é rotulado “automático”, não “manual”.
+- Nenhum cálculo alterado.
+
 ## 3.8.6 · 12/12/2026 — Fiscal: investidor, aviso e lixeira coerentes
 
 - Nova compra fiscal usa o investidor existente; placeholder Investidor.
