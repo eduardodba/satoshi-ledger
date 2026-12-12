@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '3.9.3',
+  VERSION: '3.9.4',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',

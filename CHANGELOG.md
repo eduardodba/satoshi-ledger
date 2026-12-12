@@ -19,6 +19,16 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.9.4 · 12/12/2026 — Seis ajustes de leitura e escala
+
+- Bases de custo: rótulos sem invadir o título; menos vazio inferior.
+- DCA filtrado: eixo Y pelo valor do ciclo + 25% de folga.
+- DCA histórico: último ponto = card, sem queda no fim.
+- Performance Tudo: eixo log quando a amplitude exige; bolhas com jitter.
+- Histórico Aave: coluna ROI com largura garantida.
+- Ajuda do empréstimo inteira, sem corte.
+- Nenhum cálculo alterado.
+
 ## 3.9.3 · 12/12/2026 — Seletor à direita e bases mais justas
 
 - Seletor de ciclo do DCA no canto direito; legenda explicativa removida.
