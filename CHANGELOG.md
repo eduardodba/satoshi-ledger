@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.8.2 · 12/12/2026 — Histórico Aave ordenado, atual e busca
+
+- Linhas mais recentes primeiro.
+- Ciclo atual destacado (tag “atual” + barra quando ainda sem parcial).
+- Busca por data, investidor, tipo e aporte.
+- Nenhum cálculo alterado.
+
 ## 3.8.1 · 12/12/2026 — Clique na movimentação abre edição
 
 - Clicar na linha do histórico de aportes/resgates abre o modal de edição.
