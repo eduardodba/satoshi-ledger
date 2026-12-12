@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 4.0.7
+**Versão alvo:** 4.0.8
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -156,6 +156,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.0.5-01 | P1 | DCA filtrado fora da janela | Teste E compra hoje63, venda29; filtrar | Filtrado não conta aporte fora da janela (16/04–27/11); consolidado igual; semana0/— |
 | R-4.0.6-01 | P1 | Meta sem transitório | Salvar empréstimo existente0,021+novo0,011 | Loading até refresh; meta/posição aparecem já assentadas (0,8953/0,869998), sem 0,9163/0,890998 intermediário |
 | R-4.0.7-01 | P1 | Total antigo zerado | Abrir ciclo antigo antes de4.0.3 com Total0 e parciais | Total recalculado por parciais+parcela final (≈240/4,80/244,80); sem dados, selo legado |
+| R-4.0.8-01 | P2 | Patrimônio linear sem piso | Performance 390/1440 com período positivo | Y mínimo ≥0 (sem -9,8k), só seletor Linear, último=card |
 
 ---
 
