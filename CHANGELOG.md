@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.9.0 · 12/12/2026 — Grid padrão Todas e bases sem sobrepor
+
+- Movimentações abrem em “Todas as operações”.
+- Removidos o contador/range do grid e o texto “Δ acima do spot”.
+- Bases de custo com margem acima; rótulos não cobrem o título.
+- Ícones do header voltam a ficar só com ícone/tooltip.
+- Nenhum cálculo alterado.
+
 ## 3.8.9 · 12/12/2026 — Header com rótulos e ciclo DCA explicado
 
 - Privacidade, Tema e Fiscal com rótulo visível no PC; no celular só o ícone.
