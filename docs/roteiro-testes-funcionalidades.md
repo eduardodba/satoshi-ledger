@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 3.8.6 · **Atualizado em:** 12/12/2026
+**Versão alvo:** 3.8.7 · **Atualizado em:** 12/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação
@@ -13,7 +13,7 @@
 - [ ] **Venda USD** — conferir caixa, realizado, posição e custo removido.
 - [ ] **Compra BRL** — converter pelo câmbio gravado; conferir grid BRL.
 - [ ] **Venda BRL** — receita, lucro, caixa e isenção pelo câmbio da data.
-- [ ] **Venda acima do saldo** — bloquear com “disponível X BTC / pedido Y BTC” antes da isenção; investidor vazio pede o investidor; nada gravar.
+- [ ] **Venda acima do saldo** — bloquear com “disponível X BTC / pedido Y BTC” uma única vez no modal (sem toast duplicado); investidor vazio pede o investidor; câmbio automático rotulado automático; nada gravar.
 - [ ] **Valores inválidos** — BTC a US$ 1, zero, negativo, texto, vírgula/ponto; bloquear ou corrigir sem gravar errado.
 - [ ] **Retroativa** — data passada sem usar câmbio de hoje; histórico recalculado; 30D usa a data da operação e mostra 11/11 em 12/12 (10/11 fora); investidor padrão = único existente.
 - [ ] **Câmbio manual** — valor digitado prevalece.

@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 3.8.6
+**Versão alvo:** 3.8.7
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -136,6 +136,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-3.8.4-01 | P1 | Grid sem dominar Aave | Abrir 30D com muitos supply/loan Aave | Filtro padrão Comuns mostra compra/venda comum; contador avisa Aave oculto; Todas traz Aave |
 | R-3.8.5-01 | P1 | Toast pós-salvar | Compra caixa especial com filtro de operação “Saldo novo”; salvar | Toast diz filtro de operação (caixa especial), não Tudo/Todos; período 30D intacto; linha visível |
 | R-3.8.6-01 | P1 | Fiscal placeholder/aviso | Nova compra fiscal US$50 com 1 investidor; salvar; lixeira | Investidor preenchido; aviso fiscal não altera grid/cards/saldo/PM; lixeira fiscal-only diz Excluir; ledger diz Ocultar |
+| R-3.8.7-01 | P1 | Venda acima do saldo | Venda US$100.000 com saldo pequeno; salvar | Um erro só no modal (sem toast duplicado); câmbio automático rotulado automático; nada gravado |
 
 ---
 
