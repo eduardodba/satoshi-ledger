@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.7.9 · 12/12/2026 — DCA filtrado com eixo e pontos legíveis
+
+- Eixo Y visível na escala do ciclo (0–20 no filtrado).
+- Aportado em losango e Valor em círculo, distintos.
+- Ponto não encosta na borda; um único aporte ganha origem em zero para curva/área.
+- Nenhum outro cálculo alterado.
+
 ## 3.7.8 · 12/12/2026 — DCA filtrado com escala do ciclo
 
 - Eixo Y do gráfico pequeno usa o valor do ciclo filtrado (US$14), não escala consolidada.

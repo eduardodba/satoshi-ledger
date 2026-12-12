@@ -4582,6 +4582,13 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       if(pts.length&&spot>0){pts[pts.length-1].value=btc*spot;pts[pts.length-1].price=spot}
       serie=pts;
     }
+    // Um único aporte ainda precisa de curva/área: cria a origem em zero.
+    if(serie.length===1){
+      const unico=serie[0];
+      const d0=parseDate(String(unico.date).slice(0,10));
+      const iso0=dcaIso(new Date(d0.getTime()-86400000));
+      serie.unshift({date:iso0,invested:0,value:0,btc:0,price:n(unico.price)||0,pm:null,invNovo:0,invCaixa:0,invEspecial:0});
+    }
     // Garantia final: o último ponto do gráfico é o MESMO valor do card
     // (BTC do ciclo × spot atual), em qualquer caminho de render.
     if(dca.currentValueUsd>0&&dca.investedUsd>0&&serie.length){
@@ -4630,8 +4637,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       let pmSerie=hist.map(p=>n(p.pm)>0?n(p.pm):null);
       if(!pmSerie.some(v=>v!==null))pmSerie=null;
       const sets=[
-        {label:'Aportado',data:invested,borderColor:'#a78bfa',borderWidth:1.2,borderDash:[4,4],pointRadius:hist.length<=10?3:0,pointHoverRadius:5,tension:.15,fill:false},
-        {label:'Valor atual',data:value,borderColor:'#f59e0b',borderWidth:1.8,pointRadius:hist.length<=10?3:0,pointHoverRadius:5,tension:.2,fill:false},
+        {label:'Aportado',data:invested,borderColor:'#a78bfa',borderWidth:1.2,borderDash:[4,4],pointRadius:hist.length<=10?4:0,pointHoverRadius:6,pointStyle:'rectRot',pointBackgroundColor:'#a78bfa',pointBorderColor:state.theme==='light'?'#fff':'#0b0f16',pointBorderWidth:2,tension:.15,fill:false},
+        {label:'Valor atual',data:value,borderColor:'#f59e0b',borderWidth:1.8,pointRadius:hist.length<=10?3:0,pointHoverRadius:5,pointStyle:'circle',pointBackgroundColor:'#f59e0b',pointBorderColor:state.theme==='light'?'#fff':'#0b0f16',pointBorderWidth:1.5,tension:.2,fill:false},
         Object.assign({label:'_posInv',data:posInv},escondido),
         Object.assign({label:'_posVal',data:posVal,fill:{target:2},backgroundColor:banda('rgba(32,201,151,ALPHA)')},escondido,{fill:{target:2}}),
         Object.assign({label:'_negInv',data:negInv},escondido),
@@ -4700,10 +4707,13 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
               return linhas;
             }}}
         },
+        layout:{padding:{left:10,right:16,top:6,bottom:6}},
         scales:(function(){
           const vals=invested.concat(value).filter(function(v){return v!==null&&v!==undefined&&isFinite(v)});
           const maxY=vals.length?Math.max.apply(null,vals):1;
-          const sc={x:{display:false},y:{display:false,beginAtZero:true,suggestedMin:0,suggestedMax:Math.max(1,maxY*1.12),grace:'6%'}};
+          const niceMax=maxY<=20?20:Math.ceil(maxY*1.15/10)*10;
+          const cc=chartColors();
+          const sc={x:{display:false},y:{display:true,beginAtZero:true,suggestedMin:0,suggestedMax:niceMax,grid:{display:false},border:{display:false},ticks:{display:true,color:cc.text,font:{size:8},maxTicksLimit:3,callback:v=>compactDirect(v,curr)}}};
           if(pmSuave&&pmFaixa)sc.y1={display:false,suggestedMin:pmFaixa.min,suggestedMax:pmFaixa.max};
           return sc;
         })()}});
@@ -5522,6 +5532,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.7.9',d:'12/12',t:'DCA filtrado com eixo e pontos legíveis',b:[
+      'Eixo Y visível na escala do ciclo (0–20 no filtrado).',
+      'Aportado em losango e Valor em círculo, distintos; ponto não encosta na borda.']},
     {v:'3.7.8',d:'12/12',t:'DCA filtrado com escala e pontos do ciclo',b:[
       'Eixo Y do gráfico pequeno usa o valor do ciclo filtrado.',
       'Séries curtas mostram pontos visíveis; nada de área vazia.']},
