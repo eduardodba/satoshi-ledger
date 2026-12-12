@@ -3355,6 +3355,11 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     };
     const totalCicloDe=function(h){return list.filter(function(x){return String(x.tipo||'')==='Total'&&String(x.investor||'')===String(h.investor||'')&&String(x.abertoEm||'')===String(h.abertoEm||'')})[0]||null};
     const calcParcela=function(h){
+      const novoParcela=n(h.principal)>0&&Math.abs(n(h.principal)+n(h.juros)-n(h.valorPago))<0.02;
+      if(novoParcela){
+        return {principalPago:n(h.principal),jurosPago:n(h.juros),pagoTotal:n(h.valorPago),restante:n(h.dividaRestante),
+          principalPagoBrl:n(h.principalBrl),jurosPagoBrl:n(h.jurosBrl),restanteBrl:n(h.dividaRestante)*n(h.fxLiq)};
+      }
       const prevP=parcialAnterior(h);
       let principalPago=Math.max(0,n(h.principal)-n(prevP&&prevP.principal));
       let jurosPago=Math.max(0,n(h.juros)-n(prevP&&prevP.juros));
@@ -3384,15 +3389,23 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         principalPago=pv.principalPago;jurosPago=pv.jurosPago;pagoTotal=pv.pagoTotal;restante=pv.restante;
         principalPagoBrl=pv.principalPagoBrl;jurosPagoBrl=pv.jurosPagoBrl;restanteBrl=pv.restanteBrl;
       }else{
-        const irmas=list.filter(function(x){return String(x.tipo||'')==='Parcial'&&String(x.investor||'')===String(h.investor||'')&&String(x.abertoEm||'')===String(h.abertoEm||'')});
-        const soma=irmas.reduce(function(acc,x){const pv=parciaisValores[x.row]||calcParcela(x);acc.p+=n(pv.principalPago);acc.j+=n(pv.jurosPago);acc.paid+=n(pv.pagoTotal);acc.pBrl+=n(pv.principalPagoBrl);acc.jBrl+=n(pv.jurosPagoBrl);return acc},{p:0,j:0,paid:0,pBrl:0,jBrl:0});
-        principalPago=Math.max(0,n(h.principal)-soma.p);
-        jurosPago=Math.max(0,n(h.juros)-soma.j);
-        pagoTotal=Math.max(0,n(h.valorPago)-soma.paid);
-        restante=0;
-        principalPagoBrl=Math.max(0,n(h.principalBrl)-soma.pBrl);
-        jurosPagoBrl=Math.max(0,n(h.jurosBrl)-soma.jBrl);
-        restanteBrl=0;
+        const totalNovo=n(h.divida)>0&&n(h.divida)<n(h.valorPago)-0.01;
+        if(totalNovo){
+          // Servidor novo: Total já é a parcela final; exibe como gravado.
+          principalPago=n(h.principal);jurosPago=n(h.juros);pagoTotal=n(h.divida);restante=0;
+          principalPagoBrl=n(h.principalBrl);jurosPagoBrl=n(h.jurosBrl);restanteBrl=0;
+          restanteBrl=0;
+        }else{
+          const irmas=list.filter(function(x){return String(x.tipo||'')==='Parcial'&&String(x.investor||'')===String(h.investor||'')&&String(x.abertoEm||'')===String(h.abertoEm||'')});
+          const soma=irmas.reduce(function(acc,x){const pv=parciaisValores[x.row]||calcParcela(x);acc.p+=n(pv.principalPago);acc.j+=n(pv.jurosPago);acc.paid+=n(pv.pagoTotal);acc.pBrl+=n(pv.principalPagoBrl);acc.jBrl+=n(pv.jurosPagoBrl);return acc},{p:0,j:0,paid:0,pBrl:0,jBrl:0});
+          principalPago=Math.max(0,n(h.principal)-soma.p);
+          jurosPago=Math.max(0,n(h.juros)-soma.j);
+          pagoTotal=Math.max(0,n(h.valorPago)-soma.paid);
+          restante=0;
+          principalPagoBrl=Math.max(0,n(h.principalBrl)-soma.pBrl);
+          jurosPagoBrl=Math.max(0,n(h.jurosBrl)-soma.jBrl);
+          restanteBrl=0;
+        }
       }
       const readyCusto=n(h.fxCusto)>0, readyLiq=n(h.fxLiq)>0, readyBoth=readyCusto&&readyLiq;
       const rowHasData=n(h.btcTotal)>0||n(h.btcProprio)>0||n(h.btcNovo)>0||n(h.btcVendido)>0||n(h.principal)>0||n(h.divida)>0;
@@ -5717,6 +5730,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.0.3',d:'12/12',t:'Total Aave grava a liquidação final',b:[
+      'Linha Total grava principal/juros/pago da liquidação final.',
+      'Parciais gravam a parcela atual; reabrir não recalcula a divisão.',
+      'Soma parciais + Total = principal/juros/pago do ciclo.']},
     {v:'4.0.2',d:'12/12',t:'Primeira parcial e Total como parcela final',b:[
       '1ª parcial sem principal/juros usa a proporção do total do ciclo.',
       'O Total exibe a parcela final (total − parciais); a soma fecha principal+juros.']},

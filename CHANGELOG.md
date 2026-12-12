@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.0.3 · 12/12/2026 — Total Aave grava a liquidação final
+
+- Parciais gravam principal/juros da parcela atual (não acumulado).
+- Total grava principal/juros/pago da liquidação final.
+- Reabrir não recalcula a divisão das parciais.
+- Soma parciais + Total = principal/juros/pago do ciclo.
+- Nenhum cálculo de posição/caixa/PM alterado.
+
 ## 4.0.2 · 12/12/2026 — Primeira parcial Aave e Total como parcela final
 
 - 1ª parcial sem principal/juros usa a proporção do total do ciclo (principal/juros).

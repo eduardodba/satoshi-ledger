@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.0.2',
+  VERSION: '4.0.3',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -2970,7 +2970,8 @@ function normalizeAaveHistoryRow_(h) {
   }
   // Resultado do ciclo é sobre o APORTE TOTAL (próprio + novo), não só o supply.
   if (h.custoTotal > 0 && (h.equityUsd > 0 || h.valorPago > 0)) {
-    h.lucroUsd = h.equityUsd + h.valorPago - h.custoTotal;
+    var pagoBase = String(h.tipo || '') === 'Parcial' ? h.divida : h.valorPago;
+    h.lucroUsd = h.equityUsd + pagoBase - h.custoTotal;
     h.roi = (h.lucroUsd / h.custoTotal) * 100;
   }
   if (h.btcTotal > 0 && (h.equityBtc > 0 || h.btcVendido > 0)) {
@@ -3223,9 +3224,14 @@ function registrarCicloAave_(loan, ctx) {
     var propCustoI = g.propCusto + pPropCusto * share;
     var novoBtcI = g.novoBtc + pNovoBtc * share;
     var novoCustoI = g.novoCusto + pNovoCusto * share;
-    var principalI = totalPrincipalCiclo * share;
-    var jurosI = totalJurosCiclo * share;
-    var pagoI = totalPagoCiclo * share;
+    // A linha Total é a PARCELA FINAL: principal/juros/pago que fecharam o ciclo.
+    var principalFinalI = cleanNumber_(loan.borrowedUsd) * share;
+    var jurosFinalI = Math.max(0, debt - cleanNumber_(loan.borrowedUsd)) * share;
+    var pagoFinalI = debt * share;
+    var pagoTotalI = totalPagoCiclo * share;
+    var principalI = principalFinalI;
+    var jurosI = jurosFinalI;
+    var pagoI = pagoTotalI;
     var btcVendI = totalBtcVendCiclo * share;
     var equityI = price > 0 ? Math.max(0, g.btc - (debt * share) / price) : 0;
     var equityUsdI = equityI * price;
@@ -3252,7 +3258,7 @@ function registrarCicloAave_(loan, ctx) {
     appendAaveHistoryRow_([
       cycleId, fromIsoDate_(ctx.dateIso), abertura ? fromIsoDate_(abertura) : '', inv,
       btcI, propBtcI, novoBtcI, custoI, propCustoI, novoCustoI,
-      principalI, pagoI, jurosI, btcI > 0 ? custoI / btcI : 0, price,
+      principalI, pagoFinalI, jurosI, btcI > 0 ? custoI / btcI : 0, price,
       equityI, equityUsdI, lucroBtcI, lucroUsdI, roiI, cleanNumber_(loan.rate),
       'Total', pagoI, btcVendI, 0, 0, 0, pagoBrlI, 0,
       custoTotalBrlI, custoPropBrlI, custoNovoBrlI, principalBrlI, jurosBrlI, equityBrlI, lucroBrlI, pmBrlI, fxCostI, fxLiq
@@ -3338,8 +3344,9 @@ function registrarParcialAave_(loan, partial) {
     var custoTotalBrlI = custoCicloI * fxCostI;
     var custoPropBrlI = propCustoI * fxCostI;
     var custoNovoBrlI = novoCustoI * fxCostI;
-    var principalI = (prev.last ? cleanNumber_(prev.last.principal) : 0) + cleanNumber_(partial.principalUsd) * share;
-    var jurosI = (prev.last ? cleanNumber_(prev.last.juros) : 0) + cleanNumber_(partial.interestUsd) * share;
+    // Guarda a parcela ATUAL (não o acumulado): exibir e reabrir não recalcula.
+    var principalI = cleanNumber_(partial.principalUsd) * share;
+    var jurosI = cleanNumber_(partial.interestUsd) * share;
     var principalBrlI = principalI * fxAb;
     var jurosBrlI = jurosI * fxLiq;
     var equityBrlI = equityUsdI * fxLiq;
