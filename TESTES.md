@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 3.8.2
+**Versão alvo:** 3.8.3
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -132,6 +132,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-3.8.0-01 | P1 | Vendas no mês maior × todos | Vendas de Dez com 2 investidores; abrir tooltip do card | Card = maior investidor; tooltip mostra IRPF/Aave do maior e o total de todos; parcelas explicadas |
 | R-3.8.1-01 | P1 | Clique na movimentação | Clicar na linha de uma compra/venda no histórico | Abre o modal de edição com a linha certa; botões editar/excluir mantêm ação |
 | R-3.8.2-01 | P1 | Histórico Aave ordenado | Abrir histórico com vários ciclos; buscar data/investidor | Mais recente primeiro; ciclo atual com tag/destaque; busca filtra; atual sem parcial mostra barra |
+| R-3.8.3-01 | P1 | Histórico Aave recente/busca | 2 linhas em 12/12: 1.639,55 antes de 1.615,26; digitar 1,615.26 | Recente 1.615,26 no topo com selo; busca filtra no primeiro caractere e aceita vírgula |
 
 ---
 
