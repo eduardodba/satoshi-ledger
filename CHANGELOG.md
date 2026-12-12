@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.9.7 · 12/12/2026 — Meta/cards sincronizados após Aave e BTC
+
+- Salvar/remover lote do Aave atualiza meta e cards com `render()` imediato.
+- Restaurar colateral e ajuste de BTC aguardam `refreshData` e já mostram a posição nova.
+- Sem exigir reload nem reabrir modal.
+- Nenhum cálculo alterado.
+
 ## 3.9.6 · 12/12/2026 — DCA2024: série só do ciclo e eixo justo
 
 - Nenhum ponto fora do ciclo no gráfico histórico.
