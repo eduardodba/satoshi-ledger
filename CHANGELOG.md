@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.0.0 · 12/12/2026 — Fiscal: investidor padrão e erro inline
+
+- Nova compra fiscal já vem com o primeiro investidor real selecionado.
+- Investidor vazio bloqueia com erro inline no campo e foco.
+- Fiscal abre no primeiro clique; erro de render não impede o modal.
+- Nenhum cálculo alterado.
+
 ## 3.9.9 · 12/12/2026 — Liquidação sem IRPF fora das vendas do mês
 
 - Reportar=false: venda Aave não entra em Vendas do mês, isenção, fiscal nem avisos.
