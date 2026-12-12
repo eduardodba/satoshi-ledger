@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 3.7.2 · **Atualizado em:** 12/12/2026
+**Versão alvo:** 3.7.3 · **Atualizado em:** 12/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação
@@ -49,7 +49,7 @@
 - [ ] **Restaurar colateral** — primeira tentativa conclui ou erro em até 20s com botão “Tentar novamente”; nada duplica/apaga a mais.
 - [ ] **Histórico Aave** — abre no topo; ROI inteiro/sticky; Parcial identificada; filtro de ciclo.
 - [ ] **Histórico BRL** — linhas com câmbio mostram valores R$; sem câmbio mostram pendente; ROI coerente.
-- [ ] **Histórico próprio/novo** — aporte próprio mostra só saldo existente; saldo novo fica separado.
+- [ ] **Histórico próprio/novo** — colunas “BTC/Aporte saldo existente” mostram só o supply (0,02/US$1.000) e “BTC novo” o novo (0,01/US$500); linhas antigas normalizadas.
 
 ## Outros
 - [ ] **Caixa** — editar saldo e voltar exato.
