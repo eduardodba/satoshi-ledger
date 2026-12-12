@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.8.9 · 12/12/2026 — Header com rótulos e ciclo DCA explicado
+
+- Privacidade, Tema e Fiscal com rótulo visível no PC; no celular só o ícone.
+- Picker do DCA mostra “Ciclo 2028 · janela 26/04/2026–07/12/2026”.
+- Texto explica que o ciclo leva o nome do halving e os aportes são na janela anterior.
+- Nenhum cálculo alterado.
+
 ## 3.8.8 · 12/12/2026 — Gráfico legível em Tudo e rótulos LTH/SPOT
 
 - Patrimônio×custo usa eixo log no Tudo quando a amplitude é grande.
