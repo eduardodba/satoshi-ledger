@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 3.9.0 · **Atualizado em:** 12/12/2026
+**Versão alvo:** 3.9.1 · **Atualizado em:** 12/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação
@@ -33,7 +33,7 @@
 - [ ] **Datas** — conferir DD/MM/AAAA nos textos, grids, modal e Histórico; datas nativas não podem induzir 12/01 para 1º/dez.
 
 ## Patrimônio, DCA e fiscal
-- [ ] **Patrimônio × custo** — último ponto do gráfico = patrimônio do card (posição + caixa) e custo = capital alocado; com e sem Aave ativo.
+- [ ] **Patrimônio × custo** — último ponto = patrimônio do card; em Tudo, curva suave e sem pico vertical final; eixo legível; custo = capital alocado.
 - [ ] **Meu DCA atual** — janela, semanas, aporte, caixa especial; picker mostra “Ciclo 2028 · janela 2026–2027” e explica halving × aportes.
 - [ ] **DCA histórico** — ciclo anterior sem misturar dados atuais; card, legenda e último ponto do gráfico usam BTC do ciclo × spot atual; a curva termina no valor do card; origem caixa especial zero omitida.
 - [ ] **DCA filtrado** — filtrar um investidor com um aporte no ciclo: card mostra o aporte, valor/PM e semana 1; sem zero/0; venda no mesmo dia não zera o aporte. Gráfico em tela cheia mantém a série e os pontos. Gráfico pequeno usa eixo Y visível na escala do ciclo, Aportado losango e Valor círculo distintos; 1 aporte tem origem em zero e área legível.

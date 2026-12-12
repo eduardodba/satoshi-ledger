@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 3.9.0
+**Versão alvo:** 3.9.1
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -140,6 +140,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-3.8.8-01 | P1 | Gráfico Tudo/LTH-SPOT | Patrimônio×custo Tudo com grande amplitude; olhar bases on-chain | Eixo log/legível com ≤6 ticks; LTH/SPOT separados sem rótulos apertados |
 | R-3.8.9-01 | P2 | Header rótulos/ciclo | Header PC; abrir Meu DCA no ciclo 2028 | Privacidade/Tema/Fiscal com rótulo; picker mostra janela 2026–2027 e explica halving × aportes |
 | R-3.9.0-01 | P2 | Ajustes do header/grid/bases | Grid em Todas; header sem nomes; bases de custo | Grid abre em Todas; contador e “Δ acima do spot” ausentes; LTH/SPOT não cobrem o título; ícones só com tooltip |
+| R-3.9.1-01 | P1 | Patrimônio sem pico final | Período Tudo com caixa atual diferente do acumulado | Curva suave, último ponto = card, sem degrau vertical no fim; eixo legível |
 
 ---
 
