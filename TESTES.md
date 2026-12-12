@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 3.9.2
+**Versão alvo:** 3.9.3
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -142,6 +142,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-3.9.0-01 | P2 | Ajustes do header/grid/bases | Grid em Todas; header sem nomes; bases de custo | Grid abre em Todas; contador e “Δ acima do spot” ausentes; LTH/SPOT não cobrem o título; ícones só com tooltip |
 | R-3.9.1-01 | P1 | Patrimônio sem pico final | Período Tudo com caixa atual diferente do acumulado | Curva suave, último ponto = card, sem degrau vertical no fim; eixo legível |
 | R-3.9.2-01 | P2 | Caixas mais baixas | Card bases de custo e hero do topo no PC | Bases compactas, rótulos sem sobrepor o título; hero/meta um pouco mais baixos sem cortar valores |
+| R-3.9.3-01 | P2 | Ajustes finais do card | Caixa especial zerada; mês sem fluxo; card de bases | Sem traço verde no caixa especial; “Sem fluxo” ausente; seletor do DCA à direita; bases 202px e sem sobreposição |
 
 ---
 
