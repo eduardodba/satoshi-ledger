@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 4.0.0 · **Atualizado em:** 12/12/2026
+**Versão alvo:** 4.0.2 · **Atualizado em:** 12/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação
@@ -51,7 +51,7 @@
 - [ ] **Restaurar colateral** — primeira tentativa conclui ou erro em até 20s com botão “Tentar novamente”; nada duplica/apaga a mais.
 - [ ] **Histórico Aave** — abre no topo; recente primeiro (mesmo dia por criação) com selo; busca ao digitar aceita 1,615.26; ROI inteiro; Parcial identificada; filtro de ciclo.
 - [ ] **Histórico BRL** — linhas com câmbio mostram valores R$; sem câmbio mostram pendente; ROI coerente.
-- [ ] **Histórico próprio/novo** — colunas “BTC/Aporte saldo existente” mostram só o supply e “Aporte total” a soma; lucro/ROI usam o total; linhas antigas normalizadas. Parciais: Principal pago/Juros pago por parcela, Pago total e Restante; cada linha fecha com a dívida anterior.
+- [ ] **Histórico próprio/novo** — colunas “BTC/Aporte saldo existente” mostram só o supply e “Aporte total” a soma; lucro/ROI usam o total; linhas antigas normalizadas. Parciais: Principal pago/Juros pago por parcela, Pago total e Restante; 1ª parcial antiga usa proporção; Total exibe a parcela final; soma parciais+Total = ciclo.
 
 ## Outros
 - [ ] **Caixa** — editar saldo e voltar exato.
