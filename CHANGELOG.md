@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.9.9 · 12/12/2026 — Liquidação sem IRPF fora das vendas do mês
+
+- Reportar=false: venda Aave não entra em Vendas do mês, isenção, fiscal nem avisos.
+- Reportar=true: entra uma vez, com a linha marcada no modo fiscal.
+- Aviso de limite da liquidação só aparece quando reportar=true.
+- Nenhum cálculo de posição/caixa alterado.
+
 ## 3.9.8 · 12/12/2026 — Parciais Aave: principal/juros por parcela e restante
 
 - Principal pago e Juros pago mostram a parcela (não o acumulado).
