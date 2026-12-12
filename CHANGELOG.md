@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.8.4 · 12/12/2026 — Grid começa em Comuns (sem Aave)
+
+- Filtro padrão “Comuns (sem Aave)” no histórico de movimentações.
+- Compras/vendas comuns não ficam mais enterradas; “Todas” continua.
+- Contador avisa quando o Aave está oculto.
+- Nenhum cálculo alterado.
+
 ## 3.8.3 · 12/12/2026 — Histórico Aave: recente no topo e busca imediata
 
 - Mesma data ordena por criação (linha maior = mais nova).

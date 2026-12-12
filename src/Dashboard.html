@@ -1404,7 +1404,7 @@
 
       <section id="activity">
         <div class="section-head"><div><div class="section-kicker">Ledger</div><h2 class="section-title">Movimentações</h2></div><div class="section-note">Cadastro, edição e exclusão pelo dashboard</div></div>
-        <article class="card table-card"><div class="table-toolbar"><div><div class="card-title">Histórico de aportes e resgates</div><div class="card-sub" id="tradeCount">0 registros</div></div><div class="table-toolbar-actions"><select id="tradeOpFilter" class="select-compact" aria-label="Filtrar por operação"><option value="all">Todas as operações</option><option value="buy">Compra</option><option value="sell">Venda</option><option value="new">Compra · Saldo novo</option><option value="cash">Compra · Caixa</option><option value="special">Compra · Especial</option><option value="adjust">Ajuste de caixa</option><option value="coin">Ajuste de BTC</option><option value="supply">Saída para supply</option><option value="aave">Empréstimo Aave</option><option value="settlement">Liquidação Aave</option></select><div class="segmented" id="tradeRangeFilter"><button class="seg-btn" data-value="7">7D</button><button class="seg-btn active" data-value="30">30D</button><button class="seg-btn" data-value="180">6M</button><button class="seg-btn" data-value="365">1A</button><button class="seg-btn" data-value="all">Tudo</button><button class="seg-btn seg-custom" data-value="custom"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>Personalizado</span></button></div><button class="primary-btn" onclick="openTradeModal()">+ Nova movimentação</button></div></div><div class="table-scroll" id="tradeTable"></div></article>
+        <article class="card table-card"><div class="table-toolbar"><div><div class="card-title">Histórico de aportes e resgates</div><div class="card-sub" id="tradeCount">0 registros</div></div><div class="table-toolbar-actions"><select id="tradeOpFilter" class="select-compact" aria-label="Filtrar por operação"><option value="comum" selected>Comuns (sem Aave)</option><option value="all">Todas as operações</option><option value="buy">Compra</option><option value="sell">Venda</option><option value="new">Compra · Saldo novo</option><option value="cash">Compra · Caixa</option><option value="special">Compra · Especial</option><option value="adjust">Ajuste de caixa</option><option value="coin">Ajuste de BTC</option><option value="supply">Saída para supply</option><option value="aave">Empréstimo Aave</option><option value="settlement">Liquidação Aave</option></select><div class="segmented" id="tradeRangeFilter"><button class="seg-btn" data-value="7">7D</button><button class="seg-btn active" data-value="30">30D</button><button class="seg-btn" data-value="180">6M</button><button class="seg-btn" data-value="365">1A</button><button class="seg-btn" data-value="all">Tudo</button><button class="seg-btn seg-custom" data-value="custom"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span>Personalizado</span></button></div><button class="primary-btn" onclick="openTradeModal()">+ Nova movimentação</button></div></div><div class="table-scroll" id="tradeTable"></div></article>
       </section>
     </main>
     <footer class="footer">Satoshi Ledger v<span id="appVersion">—</span> · Dados informativos, não constituem recomendação financeira.</footer>
@@ -1661,7 +1661,7 @@
   })();
 </script>
 <script>
-  const state={data:null,currency:'USD',period:'all',rangeStart:null,rangeEnd:null,rangeTarget:'period',investor:'all',tradeRange:'30',tradeRangeStart:null,tradeRangeEnd:null,tradeOp:'all',privacy:false,theme:'dark',charts:{},view:null,goalBtc:0,fullChart:null,tradeRequestId:null,irpfRequestId:null,tradeLimit:120,dcaCycleYear:null,dcaCurrentYear:null,goalsBtc:{}};
+  const state={data:null,currency:'USD',period:'all',rangeStart:null,rangeEnd:null,rangeTarget:'period',investor:'all',tradeRange:'30',tradeRangeStart:null,tradeRangeEnd:null,tradeOp:'comum',privacy:false,theme:'dark',charts:{},view:null,goalBtc:0,fullChart:null,tradeRequestId:null,irpfRequestId:null,tradeLimit:120,dcaCycleYear:null,dcaCurrentYear:null,goalsBtc:{}};
   const $=id=>document.getElementById(id); const n=v=>Number(v)||0;
   /**
    * Parser único de números digitados: aceita pt-BR e en.
@@ -5035,6 +5035,7 @@ function filterTradeRange(rows){
     const op=state.tradeOp; if(!op||op==='all')return rows;
     return rows.filter(function(t){
       const supOut=isSupplyOut(t), supIn=isSupplyIn(t);
+      if(op==='comum') return !supOut&&!supIn&&!isAaveOrigin(normOrigin(t.origin));
       if(supOut) return op==='supply';
       if(supIn) return op==='aave';
       if(op==='supply'||op==='aave') return false;
@@ -5084,7 +5085,7 @@ function filterTradeRange(rows){
     const tradePrice=(v,t)=>brlMode?(n(t.priceBrl)>0?directMoney(n(t.priceBrl),'BRL'):(tradeFx(t)>0?directMoney(n(v)*tradeFx(t),'BRL'):'—')):money(n(v),'USD');
     let rangeLabel=TRADE_RANGE_LABEL[state.tradeRange]||'todo o histórico';
     if(['7','30','180','365'].includes(state.tradeRange)){const b=tradeRangeBounds();const f=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');rangeLabel+=' ('+f(b.cutoff)+'–'+f(b.today)+')';}
-    $('tradeCount').textContent=(all.length?all.length+' registro'+(all.length===1?'':'s'):'Nenhum registro')+' · '+rangeLabel+' · % = preço atual vs preço pago';
+    $('tradeCount').textContent=(all.length?all.length+' registro'+(all.length===1?'':'s'):'Nenhum registro')+' · '+rangeLabel+' · % = preço atual vs preço pago'+(state.tradeOp==='comum'?' · Aave oculto (filtro Comuns)':'');
     if(!all.length){$('tradeTable').innerHTML='<div class="empty">Nenhuma movimentação no período selecionado.</div>';return}
 
     const acoesCol=(t)=>state.investor!=='all'?'<span class="soft">—</span>':`<div class="row-actions"><button class="mini-btn" onclick="openAaveModal()" title="Editar no empréstimo" aria-label="Editar no empréstimo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button><button class="mini-btn delete-btn" onclick="askDeleteAaveLot(${t.lotIndex})" title="Remover do empréstimo" aria-label="Remover do empréstimo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"/></svg></button></div>`;
@@ -5586,6 +5587,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.8.4',d:'12/12',t:'Grid começa em Comuns, sem dominar por Aave',b:[
+      'Filtro padrão “Comuns (sem Aave)” mostra compras/vendas primeiro.',
+      'Todas as operações continua disponível; contador avisa Aave oculto.']},
     {v:'3.8.3',d:'12/12',t:'Histórico Aave: recente no topo e busca imediata',b:[
       'Mesma data ordena por criação (linha mais nova primeiro).',
       'Recente ganha selo; busca filtra ao digitar e aceita 1,615.26.']},
