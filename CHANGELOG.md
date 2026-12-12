@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.9.3 · 12/12/2026 — Seletor à direita e bases mais justas
+
+- Seletor de ciclo do DCA no canto direito; legenda explicativa removida.
+- Traço verde do caixa especial zerado removido.
+- “Fluxo de …: Sem fluxo” omitido quando não há fluxo.
+- Parte inferior vazia do card de bases reduzida.
+- Nenhum cálculo alterado.
+
 ## 3.9.2 · 12/12/2026 — Caixas mais baixas: bases e topo
 
 - Card das bases de custo compactado (régua 190px, margem 24px).
