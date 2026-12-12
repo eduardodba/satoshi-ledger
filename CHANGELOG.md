@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.7.1 · 12/12/2026 — Grid 30D pela data da operação
+
+- Janela do grid usa a data da operação e é inclusiva.
+- 11/11/2026 aparece no 30D de 12/12/2026; 10/11 fica fora.
+- Contagem sai das linhas filtradas; range exibido junto do contador.
+- Nenhum cálculo alterado.
+
 ## 3.7.0 · 12/12/2026 — Grid: retroativa e investidor
 
 - Modal usa o único investidor existente como padrão, não Principal.

@@ -4923,24 +4923,32 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   }
 
   // Filtro de range exclusivo da seção de aportes (7/30/180/365 dias ou tudo).
-  function tradeRangeIncludes(date){
+  function tradeRangeBounds(){
+  const days=Number(state.tradeRange)||30;
+  const today=new Date();today.setHours(0,0,0,0);
+  const extra=(days===30)?2:0;
+  const cutoff=new Date(today);cutoff.setDate(cutoff.getDate()-(days-1+extra));
+  return {today:today,cutoff:cutoff};
+}
+function tradeRangeIncludes(date){
   if(state.tradeRange==='all')return true;
   if(state.tradeRange==='custom'){
     if(!state.tradeRangeStart||!state.tradeRangeEnd)return true;
-    return date>=state.tradeRangeStart&&date<=state.tradeRangeEnd;
+    return String(date).slice(0,10)>=state.tradeRangeStart&&String(date).slice(0,10)<=state.tradeRangeEnd;
   }
-  const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-Number(state.tradeRange));
-  return parseDate(date)>=cutoff;
+  const b=tradeRangeBounds();
+  const d=parseDate(String(date).slice(0,10));d.setHours(0,0,0,0);
+  return d>=b.cutoff&&d<=b.today;
 }
 function filterTradeRange(rows){
   if(state.tradeRange==='all')return rows;
   if(state.tradeRange==='custom'){
     if(!state.tradeRangeStart||!state.tradeRangeEnd)return rows;
-    const a=parseDate(state.tradeRangeStart),b=parseDate(state.tradeRangeEnd);
-    return rows.filter(t=>{const d=parseDate(t.date);return d>=a&&d<=b});
+    const a=state.tradeRangeStart,b=state.tradeRangeEnd;
+    return rows.filter(t=>{const d=String(t.date).slice(0,10);return d>=a&&d<=b});
   }
-  const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-Number(state.tradeRange));
-  return rows.filter(t=>parseDate(t.date)>=cutoff);
+  const b=tradeRangeBounds();
+  return rows.filter(t=>{const d=parseDate(String(t.date).slice(0,10));d.setHours(0,0,0,0);return d>=b.cutoff&&d<=b.today});
 }
   // Filtro por tipo de operação da tabela de movimentações.
   function filterTradeOp(rows){
@@ -4994,7 +5002,8 @@ function filterTradeRange(rows){
     const tradeFx=(t)=>n(t.usdBrl)>0?n(t.usdBrl):(n(t.priceBrl)>0&&n(t.priceUsd)>0?n(t.priceBrl)/n(t.priceUsd):0);
     const tradeMoney=(v,t)=>brlMode?(tradeFx(t)>0?directMoney(n(v)*tradeFx(t),'BRL'):'—'):money(n(v),'USD');
     const tradePrice=(v,t)=>brlMode?(n(t.priceBrl)>0?directMoney(n(t.priceBrl),'BRL'):(tradeFx(t)>0?directMoney(n(v)*tradeFx(t),'BRL'):'—')):money(n(v),'USD');
-    const rangeLabel=TRADE_RANGE_LABEL[state.tradeRange]||'todo o histórico';
+    let rangeLabel=TRADE_RANGE_LABEL[state.tradeRange]||'todo o histórico';
+    if(['7','30','180','365'].includes(state.tradeRange)){const b=tradeRangeBounds();const f=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');rangeLabel+=' ('+f(b.cutoff)+'–'+f(b.today)+')';}
     $('tradeCount').textContent=(all.length?all.length+' registro'+(all.length===1?'':'s'):'Nenhum registro')+' · '+rangeLabel+' · % = preço atual vs preço pago';
     if(!all.length){$('tradeTable').innerHTML='<div class="empty">Nenhuma movimentação no período selecionado.</div>';return}
 
@@ -5492,6 +5501,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.7.1',d:'12/12',t:'Grid 30D pela data da operação',b:[
+      'Janela local inclusiva mostra a operação de 11/11 no 30D.',
+      'Contagem e linha saem das mesmas linhas filtradas.',
+      'Investidor e operação continuam abertos se esconderiam a linha salva.']},
     {v:'3.7.0',d:'12/12',t:'Retroativa visível no grid e investidor consistente',b:[
       'Investidor padrão usa o único investidor existente, não Principal.',
       'Após salvar, grid abre Todos/Tudo se o filtro esconderia a linha.',
