@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.7.5 · 12/12/2026 — Aave lucro/ROI sobre aporte total
+
+- Lucro/ROI do ciclo usa equity + pago − aporte total (próprio + novo).
+- Nova coluna Aporte total no histórico.
+- Linhas antigas normalizadas na leitura.
+- Nenhum outro cálculo alterado.
+
 ## 3.7.4 · 12/12/2026 — Aave sem duplicar e histórico sem rolagem
 
 - Empty da Aave sem título/?/Histórico duplicado.

@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '3.7.4',
+  VERSION: '3.7.5',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -2968,6 +2968,17 @@ function normalizeAaveHistoryRow_(h) {
     var maxOwnBrl = Math.max(0, h.custoTotalBrl - h.custoNovoBrl);
     if (h.custoProprioBrl > maxOwnBrl + 0.01) h.custoProprioBrl = maxOwnBrl;
   }
+  // Resultado do ciclo é sobre o APORTE TOTAL (próprio + novo), não só o supply.
+  if (h.custoTotal > 0 && (h.equityUsd > 0 || h.valorPago > 0)) {
+    h.lucroUsd = h.equityUsd + h.valorPago - h.custoTotal;
+    h.roi = (h.lucroUsd / h.custoTotal) * 100;
+  }
+  if (h.btcTotal > 0 && (h.equityBtc > 0 || h.btcVendido > 0)) {
+    h.lucroBtc = h.equityBtc + h.btcVendido - h.btcTotal;
+  }
+  if (h.custoTotalBrl > 0 && (h.equityBrl > 0 || h.valorPagoBrl > 0)) {
+    h.lucroBrl = h.equityBrl + h.valorPagoBrl - h.custoTotalBrl;
+  }
   return h;
 }
 function lerHistoricoAave_() {
@@ -3219,9 +3230,9 @@ function registrarCicloAave_(loan, ctx) {
     var equityI = price > 0 ? Math.max(0, g.btc - (debt * share) / price) : 0;
     var equityUsdI = equityI * price;
     // Lucro do ciclo = equity final + parciais recebidas − aporte próprio.
-    var lucroBtcI = equityI + prev.btc - propBtcI;
-    var lucroUsdI = equityUsdI + prev.pago - propCustoI;
-    var roiI = propCustoI > 0 ? (lucroUsdI / propCustoI) * 100 : 0;
+    var lucroBtcI = equityI + prev.btc - btcI;
+    var lucroUsdI = equityUsdI + prev.pago - custoI;
+    var roiI = custoI > 0 ? (lucroUsdI / custoI) * 100 : 0;
     var cycleUid = String(loan.uid || '').slice(0, 80) || lots.map(function (l) { return String(l.id || ''); }).filter(Boolean).sort().join(',');
     // Um total por cycleUid + investidor: retry/duas chamadas no mesmo dia não duplicam.
     var cycleId = 'cyc:' + (cycleUid || abertura || '') + ':' + inv;
@@ -3236,7 +3247,7 @@ function registrarCicloAave_(loan, ctx) {
     var jurosBrlI = jurosI * fxLiq;
     var pagoBrlI = pagoI * fxLiq;
     var equityBrlI = equityUsdI * fxLiq;
-    var lucroBrlI = equityBrlI + pagoBrlI - custoPropBrlI;
+    var lucroBrlI = equityBrlI + pagoBrlI - custoTotalBrlI;
     var pmBrlI = btcI > 0 ? custoTotalBrlI / btcI : 0;
     appendAaveHistoryRow_([
       cycleId, fromIsoDate_(ctx.dateIso), abertura ? fromIsoDate_(abertura) : '', inv,
@@ -3314,9 +3325,9 @@ function registrarParcialAave_(loan, partial) {
     var pagoAcumI = prev.pago + cleanNumber_(partial.amountUsd) * share;
     var equityI = price > 0 ? Math.max(0, g.btc - (debt * share) / price) : 0;
     var equityUsdI = equityI * price;
-    var lucroBtcI = equityI + btcVendAcumI - propBtcI;
-    var lucroUsdI = equityUsdI + pagoAcumI - propCustoI;
-    var roiI = propCustoI > 0 ? (lucroUsdI / propCustoI) * 100 : 0;
+    var lucroBtcI = equityI + btcVendAcumI - btcCicloI;
+    var lucroUsdI = equityUsdI + pagoAcumI - custoCicloI;
+    var roiI = custoCicloI > 0 ? (lucroUsdI / custoCicloI) * 100 : 0;
     var id = 'par:' + String(partial.id || '') + ':' + inv;
     escritos.push(id);
     if (existentes.some(function (h) { return h.id === id; })) return;
@@ -3332,7 +3343,7 @@ function registrarParcialAave_(loan, partial) {
     var principalBrlI = principalI * fxAb;
     var jurosBrlI = jurosI * fxLiq;
     var equityBrlI = equityUsdI * fxLiq;
-    var lucroBrlI = equityBrlI + pagoAcumI - custoPropBrlI;
+    var lucroBrlI = equityBrlI + pagoBrlI - custoTotalBrlI;
     var pmBrlI = btcCicloI > 0 ? custoTotalBrlI / btcCicloI : 0;
     appendAaveHistoryRow_([
       id, fromIsoDate_(partial.date), abertura ? fromIsoDate_(abertura) : '', inv,
