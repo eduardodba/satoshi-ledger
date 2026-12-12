@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.0.9 · 12/12/2026 — Gauges Health/LTV com números do mesmo tamanho
+
+- Health e LTV usam a mesma fonte (20–23px); o % do LTV fica menor.
+- Padding no centro evita encostar na borda do arco.
+- Nenhum cálculo alterado.
+
 ## 4.0.8 · 12/12/2026 — Patrimônio sempre linear, sem piso negativo
 
 - Y não começa em -9,8k quando todo o período é positivo; piso mínimo 0.
