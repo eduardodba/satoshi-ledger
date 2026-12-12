@@ -3330,9 +3330,30 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const curCalc=aaveCalc_();
     const atualSemParcial=!!(abertoAtual&&!list.some(function(h){return String(h.tipo||'')==='Parcial'&&String(h.abertoEm||'').slice(0,10)===abertoAtual}));
     const atualBar=atualSemParcial?'<div class="av-current-bar"><b>Ciclo atual em aberto</b><span>desde '+fmtDate(abertoAtual)+(curCalc?' · '+aaveQty_(curCalc.totalBtc,7)+' BTC · '+money(curCalc.costUsd,cur):'')+' · sem parcial registrada ainda</span></div>':'';
+    const parcialAnterior=function(h){
+      if(String(h.tipo||'')!=='Parcial')return null;
+      const vals=list.filter(function(x){
+        if(String(x.tipo||'')!=='Parcial')return false;
+        if(String(x.investor||'')!==String(h.investor||''))return false;
+        if(h.abertoEm&&x.abertoEm&&String(x.abertoEm)!==String(h.abertoEm))return false;
+        const xd=String(x.liquidadoEm||''),hd=String(h.liquidadoEm||'');
+        if(xd<hd)return true;
+        if(xd>hd)return false;
+        return n(x.row)<n(h.row);
+      }).sort(function(a,b){return String(a.liquidadoEm||'').localeCompare(String(b.liquidadoEm||''))||n(a.row)-n(b.row)});
+      return vals.length?vals[vals.length-1]:null;
+    };
     const linhas=list.map(function(h){
       const isPartial=String(h.tipo||'')==='Parcial';
       const partialTag=isPartial?'<span class="av-partial-tag" title="Resultado parcial; o ciclo continua aberto até a liquidação total">parcial</span>':'';
+      const prevP=parcialAnterior(h);
+      const principalPago=isPartial?Math.max(0,n(h.principal)-n(prevP&&prevP.principal)):n(h.principal);
+      const jurosPago=isPartial?Math.max(0,n(h.juros)-n(prevP&&prevP.juros)):n(h.juros);
+      const pagoTotal=n(h.valorPago);
+      const restante=isPartial?n(h.dividaRestante):0;
+      const principalPagoBrl=isPartial?Math.max(0,n(h.principalBrl)-n(prevP&&prevP.principalBrl)):n(h.principalBrl);
+      const jurosPagoBrl=isPartial?Math.max(0,n(h.jurosBrl)-n(prevP&&prevP.jurosBrl)):n(h.jurosBrl);
+      const restanteBrl=isPartial?n(h.dividaRestante)*n(h.fxLiq):0;
       const readyCusto=n(h.fxCusto)>0, readyLiq=n(h.fxLiq)>0, readyBoth=readyCusto&&readyLiq;
       const rowHasData=n(h.btcTotal)>0||n(h.btcProprio)>0||n(h.btcNovo)>0||n(h.btcVendido)>0||n(h.principal)>0||n(h.divida)>0;
       const temLucroFonte=n(h.valorPago)>0;
@@ -3353,9 +3374,10 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         td('BTC novo',aaveQty_(h.btcNovo,7))+
         td('Aporte saldo existente '+moedaMain,brlCell(h.custoProprioBrl,h.custoProprio,0,readyCusto,rowHasData))+
         td('Aporte total '+moedaMain,brlCell(h.custoTotalBrl,h.custoTotal,0,readyCusto,rowHasData))+
-        td('Principal '+moedaMain,brlCell(h.principalBrl,h.principal,0,readyCusto,rowHasData))+
-        td('Juros '+moedaMain,brlCell(h.jurosBrl,h.juros,0,readyLiq,rowHasData))+
-        td('Pago '+moedaMain,brlCell(h.valorPagoBrl,h.valorPago,0,readyLiq,rowHasData))+
+        td('Principal pago '+moedaMain,brlCell(principalPagoBrl,principalPago,0,readyCusto,rowHasData))+
+        td('Juros pago '+moedaMain,brlCell(jurosPagoBrl,jurosPago,0,readyLiq,rowHasData))+
+        td('Pago total '+moedaMain,brlCell(h.valorPagoBrl,pagoTotal,0,readyLiq,rowHasData))+
+        td('Restante '+moedaMain,brlCell(restanteBrl,restante,0,readyLiq,rowHasData))+
         td('BTC vendido',aaveQty_(h.btcVendido,7))+
         td('PM retorno '+moedaMain,brlCell(h.precoMedioBrl,h.precoMedio,0,readyCusto,rowHasData))+
         td('Equity final '+moedaMain,brlCell(h.equityBrl,h.equityUsd,h.equityBtc,readyLiq,rowHasData))+
@@ -3393,7 +3415,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const fallbackWarn=fallbackCount?'<div class="form-help tax-warn" style="margin:0 0 8px">⚠ '+fallbackCount+' linha(s) com câmbio pendente no servidor. Abra novamente após a PTAX ser gravada; não usamos o câmbio de hoje.</div>':'';
       fiscalHtml='<details class="av-fiscal" style="margin-top:16px"><summary><b>Fiscal Aave — parciais</b> · fora do R$ 35 mil comum <span>abrir</span></summary><div class="form-help" style="margin:8px 0">Resultado <b>parcial</b>; o ciclo continua aberto até a liquidação total. Estes valores não são o fechamento final.</div>'+fallbackWarn+'<div class="av-hist-wrap"><table class="av-hist"><thead><tr><th>Data</th><th>Investidor</th><th>BTC vendido</th><th>Pago '+moedaFiscal+'</th><th>Custo vendido '+moedaFiscal+'</th><th>Lucro '+moedaFiscal+'</th><th>ROI</th></tr></thead><tbody>'+frows+'</tbody></table></div></details>';
     }
-    box.innerHTML=sel+atualBar+fallbackMainWarn+'<div class="form-help" style="margin:0 0 8px">Lucro R$ = equity final R$ + pago R$ − custo próprio R$. Cada parcela usa o câmbio gravado do evento; por isso o sinal em R$ pode diferir do US$.</div>'+'<div class="av-hist-hint">↔ Role para o lado para ver Lucro e ROI</div>'+'<table class="av-hist"><thead><tr><th>Tipo</th><th>Liquidado</th><th>Aberto</th><th>Investidor</th><th>BTC saldo existente</th><th>BTC novo</th><th>Aporte saldo existente '+moedaMain+'</th><th>Aporte total '+moedaMain+'</th><th>Principal '+moedaMain+'</th><th>Juros '+moedaMain+'</th><th>Pago '+moedaMain+'</th><th>BTC vendido</th><th>PM retorno '+moedaMain+'</th><th>Equity final '+moedaMain+'</th><th>Lucro '+moedaMain+'</th><th>Lucro BTC</th><th>ROI</th></tr></thead><tbody>'+linhas+'</tbody></table>'+fiscalHtml;
+    box.innerHTML=sel+atualBar+fallbackMainWarn+'<div class="form-help" style="margin:0 0 8px">Lucro R$ = equity final R$ + pago R$ − custo próprio R$. Cada parcela usa o câmbio gravado do evento; por isso o sinal em R$ pode diferir do US$.</div>'+'<div class="av-hist-hint">↔ Role para o lado para ver Lucro e ROI</div>'+'<table class="av-hist"><thead><tr><th>Tipo</th><th>Liquidado</th><th>Aberto</th><th>Investidor</th><th>BTC saldo existente</th><th>BTC novo</th><th>Aporte saldo existente '+moedaMain+'</th><th>Aporte total '+moedaMain+'</th><th>Principal pago '+moedaMain+'</th><th>Juros pago '+moedaMain+'</th><th>Pago total '+moedaMain+'</th><th>Restante '+moedaMain+'</th><th>BTC vendido</th><th>PM retorno '+moedaMain+'</th><th>Equity final '+moedaMain+'</th><th>Lucro '+moedaMain+'</th><th>Lucro BTC</th><th>ROI</th></tr></thead><tbody>'+linhas+'</tbody></table>'+fiscalHtml;
     restaurarBusca();
   }
 
@@ -5651,6 +5673,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.9.8',d:'12/12',t:'Parciais Aave: principal/juros por parcela e restante',b:[
+      'Principal pago e juros pago mostram a parcela, não o acumulado.',
+      'Pago total e Restante explícitos; Total continua o fechamento do ciclo.',
+      'A soma de cada parcial + restante fecha o principal + juros.']},
     {v:'3.9.7',d:'12/12',t:'Meta/cards sincronizados após Aave e BTC',b:[
       'Salvar/remover lote do Aave recalcula meta e cards na hora.',
       'Restaurar colateral e ajuste BTC aguardam o refresh e já mostram a posição nova.',

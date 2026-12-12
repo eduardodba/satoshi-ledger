@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.9.8 · 12/12/2026 — Parciais Aave: principal/juros por parcela e restante
+
+- Principal pago e Juros pago mostram a parcela (não o acumulado).
+- Novas colunas Pago total e Restante.
+- Cada parcial fecha: principal pago + juros pago + restante = dívida anterior.
+- Total continua o fechamento do ciclo. Nenhum cálculo de caixa alterado.
+
 ## 3.9.7 · 12/12/2026 — Meta/cards sincronizados após Aave e BTC
 
 - Salvar/remover lote do Aave atualiza meta e cards com `render()` imediato.
