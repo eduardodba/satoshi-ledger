@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.9.2 · 12/12/2026 — Caixas mais baixas: bases e topo
+
+- Card das bases de custo compactado (régua 190px, margem 24px).
+- Hero do topo e card da meta um pouco mais baixos; valores sem sobrepor.
+- Nenhum cálculo alterado.
+
 ## 3.9.1 · 12/12/2026 — Patrimônio suave, sem pico final
 
 - Diferença entre caixa atual e caixa acumulado é distribuída nos últimos dias.
