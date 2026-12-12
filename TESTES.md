@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 3.7.0
+**Versão alvo:** 3.7.1
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -120,6 +120,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-3.6.8-01 | P1 | Edição na primeira tentativa | Editar compra Teste B de US$12 para US$14 e salvar | Modal fecha na primeira tentativa, valor 14 aparece, sem espera >30s; se lock ocupado, erro claro em 5s |
 | R-3.6.9-01 | P1 | Layout PC | Temas claro/escuro e moedas USD/BRL nas seções | Fiscal Aave recolhido sem duplicar; caixa especial rotulado (ciclo/disponível); subtextos inteiros; PM uma vez no hero; fluxo mensal e especial em R$ no BRL |
 | R-3.7.0-01 | P1 | Retroativa e investidor no grid | Compra BRL 11/11 R$3.000 câmbio 5; conferir grid30D, filtro e recarregar | Investidor padrão = único existente (não Principal); linha visível em Todos/Tudo; investidor vazio bloqueado |
+| R-3.7.1-01 | P1 | Grid 30D pela operação | Compra 11/11/2026; clicar 30D em 12/12/2026; testar 10/11 | 11/11 aparece no 30D; 10/11 fica fora; contador e linha coerentes; range exibido |
 
 ---
 
