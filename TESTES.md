@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 3.7.6
+**Versão alvo:** 3.7.7
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -126,6 +126,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-3.7.4-01 | P1 | Aave sem duplicar | Abrir Aave sem empréstimo e Histórico no PC | Título/?/Histórico aparecem uma vez; histórico sem rolagem lateral e ROI inteiro; header não cobre DCA ao rolar |
 | R-3.7.5-01 | P0 | Aave lucro/ROI total | Ciclo existente 0,02 + novo 0,01; conferir histórico | Lucro = equity + pago − aporte total; ROI sobre total; coluna Aporte total visível; consistente com equity |
 | R-3.7.6-01 | P1 | DCA2024 gráfico | Abrir ciclo 2024 encerrado; comparar card, legenda e último ponto | Último ponto = card (BTC × spot); legenda igual; curva não cai para zero |
+| R-3.7.7-01 | P1 | DCA filtrado no fullscreen | Filtrar Teste B, abrir gráfico do DCA em tela cheia | Curva e pontos do ciclo filtrado aparecem; último ponto = card; não zera |
 
 ---
 
