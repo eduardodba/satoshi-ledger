@@ -1161,6 +1161,13 @@
     #aaveHistoryModal .av-hist{font-size:10px;min-width:1180px}
     #aaveHistoryModal .av-hist th{font-size:7px;padding:7px 5px;letter-spacing:.25px}
     #aaveHistoryModal .av-hist td{padding:7px 5px}
+    @media(min-width:1001px){
+      #aaveHistoryModal .av-hist{width:100%;min-width:0;table-layout:fixed}
+      #aaveHistoryModal .av-hist th,#aaveHistoryModal .av-hist td{padding:6px 3px;white-space:normal;overflow-wrap:anywhere;font-size:8.5px;line-height:1.25}
+      #aaveHistoryModal .av-hist th{font-size:6.5px;letter-spacing:0}
+      #aaveHistoryModal .av-hist-wrap{overflow-x:hidden}
+      #aaveHistoryModal .av-hist-hint{display:none}
+    }
     .av-hist th:last-child,.av-hist td:last-child{padding-right:14px}
     @media(min-width:1001px){#aaveHistoryModal .av-hist th:last-child,#aaveHistoryModal .av-hist td:last-child{position:sticky;right:0;z-index:2;background:var(--surface);box-shadow:-8px 0 10px -8px rgba(0,0,0,.45)}#aaveHistoryModal .av-hist thead th:last-child{z-index:3}}
     .av-partial-tag{display:inline-block;margin-left:5px;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--btc) 14%,transparent);border:1px solid color-mix(in srgb,var(--btc) 35%,transparent);color:var(--btc);font-size:6.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;vertical-align:1px}.av-hist-wrap{scroll-padding-right:14px}
@@ -2705,7 +2712,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       }
       if(sec)sec.classList.remove('hidden');
       const orfaos=(state.data.contributions||[]).some(function(t){return t.isSupplyOut===true});
-      el.innerHTML='<article class="card av-empty"><div class="av-empty-tx"><strong>Empréstimo Aave <button type="button" class="aave-help-btn" onclick="openAaveHelp()" title="Como funciona o empréstimo" aria-label="Como funciona o empréstimo">?</button></strong><span>Tudo o que está na Aave é colateral. Informe cada aporte com data, BTC, valor em US$ e escolha a origem: Saldo novo ou Saldo existente. O resto é calculado.</span></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="soft-btn" onclick="openAaveModal()">Cadastrar empréstimo</button><button class="soft-btn" onclick="openAaveHistory()">Histórico</button>'+(orfaos?'<button class="soft-btn" onclick="restaurarSupplyOrfao()">Restaurar colateral de supply</button>':'')+'</div></article>';
+      el.innerHTML='<article class="card av-empty"><div class="av-empty-tx"><strong>Nenhum empréstimo ativo</strong><span>Tudo o que está na Aave é colateral. Informe cada aporte com data, BTC, valor em US$ e escolha a origem: Saldo novo ou Saldo existente. O resto é calculado.</span></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="soft-btn" onclick="openAaveModal()">Cadastrar empréstimo</button>'+(orfaos?'<button class="soft-btn" onclick="restaurarSupplyOrfao()">Restaurar colateral de supply</button>':'')+'</div></article>';
       return;
     }
     const q=t=>'<span class="av-q" data-tip="'+t+'" onclick="aaveTip(event,this)">?</span>';
@@ -3477,7 +3484,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     tip.style.top=(r.bottom+8)+'px';
   }
   document.addEventListener('click',e=>{const t=document.getElementById('avTip');if(!t)return;const q=e.target&&e.target.classList&&e.target.classList.contains('av-q');if(!q)t.classList.remove('open')});
-  (function(){let lastY=0;window.addEventListener('scroll',function(){const y=window.scrollY||0;const fab=document.querySelector('.mobile-add');if(fab){if(y>lastY+10&&y>120)fab.classList.add('fab-hidden');else if(y<lastY-10||y<80)fab.classList.remove('fab-hidden')}const top=document.querySelector('.topbar');if(top){if(y>lastY+8&&y>150)top.classList.add('is-hidden');else if(y<lastY-8||y<90)top.classList.remove('is-hidden')}lastY=y;},{passive:true})})();
+  (function(){let lastY=0;window.addEventListener('scroll',function(){const y=window.scrollY||0;const fab=document.querySelector('.mobile-add');if(fab){if(y>lastY+10&&y>120)fab.classList.add('fab-hidden');else if(y<lastY-10||y<80)fab.classList.remove('fab-hidden')}const top=document.querySelector('.topbar');if(top){if(y>90)top.classList.add('is-hidden');else top.classList.remove('is-hidden')}lastY=y;},{passive:true})})();
 
   function toggleToolbarPanel(){
     const tb=$('toolbar');if(!tb)return;
@@ -5501,6 +5508,13 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.7.4',d:'12/12',t:'Aave sem duplicar e histórico sem rolagem',b:[
+      'Empty da Aave sem título/?/Histórico duplicado.',
+      'Tabela do histórico cabe na largura; ROI inteiro sem rolagem lateral.',
+      'Header só no topo; não cobre o DCA ao rolar.']},
+    {v:'3.7.3',d:'12/12',t:'Aave histórico próprio separado',b:[
+      'Linhas antigas normalizadas: próprio não inclui o novo.',
+      'BTC/Aporte saldo existente separado do BTC novo.']},
     {v:'3.7.2',d:'12/12',t:'DCA filtrado com compra e venda',b:[
       'Venda no mesmo dia não zera o aporte do ciclo.',
       'DCA filtrado mostra o aporte e a semana; excluir a venda não muda o DCA.']},

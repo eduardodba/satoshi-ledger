@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.7.4 · 12/12/2026 — Aave sem duplicar e histórico sem rolagem
+
+- Empty da Aave sem título/?/Histórico duplicado.
+- Tabela do histórico cabe na largura; ROI inteiro sem rolagem lateral.
+- Header só no topo; não cobre o DCA ao rolar.
+- Nenhum cálculo alterado.
+
 ## 3.7.3 · 12/12/2026 — Aave histórico próprio separado
 
 - Linhas antigas normalizadas: próprio não inclui o novo.
