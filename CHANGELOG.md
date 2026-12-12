@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.1.0 · 12/12/2026 — Gauges alinhados e cards de Performance limpos
+
+- Health/LTV com altura fixa; valores alinhados na mesma linha no PC.
+- Removidos os subtextos “Posição + caixa…” e “Entradas e saídas…”.
+- Nenhum cálculo alterado.
+
 ## 4.0.9 · 12/12/2026 — Gauges Health/LTV com números do mesmo tamanho
 
 - Health e LTV usam a mesma fonte (20–23px); o % do LTV fica menor.
