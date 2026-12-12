@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 3.9.5
+**Versão alvo:** 3.9.6
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -145,6 +145,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-3.9.3-01 | P2 | Ajustes finais do card | Caixa especial zerada; mês sem fluxo; card de bases | Sem traço verde no caixa especial; “Sem fluxo” ausente; seletor do DCA à direita; bases 202px e sem sobreposição |
 | R-3.9.4-01 | P1 | Seis ajustes de leitura | Teste C US$41; DCA2024; Performance Tudo; histórico Aave; ajuda | Eixo do DCA ≥50 (card41), DCA2024 último=card; log no patrimônio e bolhas separadas; ROI inteiro; ajuda completa; bases sem sobreposição |
 | R-3.9.5-01 | P1 | DCA contínuo/Tudo/PARCIAL | DCA2024; Performance Tudo com zeros; parcial no histórico | Série do DCA sem queda vertical, último=card; log no Tudo; selo PARCIAL no Tipo e ROI inteiro |
+| R-3.9.6-01 | P1 | DCA2024 só ciclo/eixo | Ciclo 2024 no Meu DCA; conferir série e eixo | Último=card (US$1.810,56), sem ponto fora do ciclo, eixo ~4.040 (não 10k), sem queda vertical |
 
 ---
 
