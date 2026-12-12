@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.8.6 · 12/12/2026 — Fiscal: investidor, aviso e lixeira coerentes
+
+- Nova compra fiscal usa o investidor existente; placeholder Investidor.
+- Aviso fixo e no toast: fiscal não altera grid/cards/saldo/PM/patrimônio.
+- Lixeira: fiscal-only “Excluir”; linha do ledger “Ocultar”.
+- Nenhum cálculo de carteira alterado.
+
 ## 3.8.5 · 12/12/2026 — Toast pós-salvar aponta o filtro certo
 
 - Mensagem diz se a causa é operação, investidor ou período (e qual operação).

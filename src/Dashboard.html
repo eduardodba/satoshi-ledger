@@ -1557,7 +1557,7 @@
     <input type="hidden" id="irpfEditKey">
     <div class="form-grid">
       <div class="field"><label>Data</label><input type="date" id="irpfEditDate" onchange="updateIrpfHint()"></div>
-      <div class="field"><label>Investidor</label><input id="irpfEditInvestor" maxlength="50" placeholder="Principal"></div>
+      <div class="field"><label>Investidor</label><input id="irpfEditInvestor" maxlength="50" placeholder="Investidor"></div>
       <div class="field"><label>Cotação do BTC (US$)</label><input type="number" id="irpfEditPrice" step="any" min="0" oninput="updateIrpfHint()"></div>
       <div class="field full"><label>Quantidade comprada (BTC)</label><input type="number" id="irpfEditQty" step="0.00000001" min="0" oninput="updateIrpfHint()"></div>
       <div class="field full"><label>Observação</label><input id="irpfEditNote" maxlength="60" placeholder="Ex.: valor declarado na DARF"></div>
@@ -2307,11 +2307,12 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     $('banditSub').textContent=escopoFiscal+(it.length
       ? it.length+(it.length===1?' movimentação':' movimentações')+' · '+fmtDate(it[0].date)+' → '+fmtDate(it[it.length-1].date)+' · não entra em nenhum outro cálculo'
       : 'Controle separado do que você vai reportar · não afeta saldo, PM nem patrimônio');
-    const toolbar='<div class="bp-toolbar"><button type="button" class="bp-add" onclick="newIrpfItem()">+ Nova compra</button><span class="bp-hint">compras só do caderno fiscal</span></div>';
+    const toolbar='<div class="bp-toolbar"><button type="button" class="bp-add" onclick="newIrpfItem()">+ Nova compra</button><span class="bp-hint">compras só do caderno fiscal · sem grid/cards/saldo/PM</span></div>';
+    const fiscalNote='<div class="form-help" style="margin:0 0 8px">Compras com selo <b>FISCAL</b> entram só neste caderno e no custo fiscal; <b>não</b> alteram grid, cards, saldo, PM ou patrimônio.</div>';
     const missing=(state.data.irpfMissingDates||[]).length;
     const missingWarn=missing?'<div class="form-help tax-warn" style="margin:0 0 10px">⚠ '+missing+' linha(s) marcada(s) para IRPF sem data na planilha. Não entram no relatório; corrija a data na aba Aportes.</div>':'';
     if(!it.length){
-      $('banditBody').innerHTML=missingWarn+toolbar+'<div class="bp-empty"><div class="ico">'+BANDIT_ICON+'</div>'+
+      $('banditBody').innerHTML=missingWarn+fiscalNote+toolbar+'<div class="bp-empty"><div class="ico">'+BANDIT_ICON+'</div>'+
         '<b>Nenhuma compra marcada ainda</b>'+
         '<p>Cadastre aqui uma compra informativa ou marque<br>uma compra do ledger com “Reportar para a Receita”.</p>'+
         '<button type="button" onclick="closeModal(\'banditModal\');goToSection(\'activity\')">Ir para Movimentações</button></div>';
@@ -2332,9 +2333,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         '<td class="r fx private">R$ '+(n(t.usdBrl)||(n(t.priceBrl)&&n(t.priceUsd)?n(t.priceBrl)/n(t.priceUsd):fx)).toFixed(2).replace('.',',')+'</td>'+
         '<td class="r private">'+Math.abs(n(t.quantity)).toFixed(8)+'</td>'+
         '<td class="a"><div class="acts"><button type="button" class="ibtn" onclick="editIrpfItem(&quot;'+t.key+'&quot;)" title="Ajustar valores fiscais">'+PEN_ICON+'</button>'+
-        '<button type="button" class="ibtn del" onclick="removeFiscalItem(&quot;'+t.key+'&quot;)" title="Ocultar da visão fiscal">'+TRASH_ICON+'</button></div></td></tr>';
+        '<button type="button" class="ibtn del" onclick="removeFiscalItem(&quot;'+t.key+'&quot;)" title="'+(t.fiscalOnly?'Excluir compra fiscal':'Ocultar da visão fiscal')+'" aria-label="'+(t.fiscalOnly?'Excluir compra fiscal':'Ocultar da visão fiscal')+'">'+TRASH_ICON+'</button></div></td></tr>';
     }).join('');
-    $('banditBody').innerHTML=missingWarn+
+    $('banditBody').innerHTML=missingWarn+fiscalNote+
       '<div class="bp-strip">'+
         '<div class="bp-cell bp-hero"><div class="bp-k">BTC declarado</div>'+
           '<div class="bp-v private">'+qty.toFixed(8)+'</div>'+
@@ -2364,7 +2365,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     state.irpfRequestId=novoRequestId_();
     $('irpfEditTitle').textContent='Nova compra fiscal';
     $('irpfEditDate').value=todayIso();
-    $('irpfEditInvestor').value=state.investor!=='all'?state.investor:'';
+    const invsIrpf=[...new Set([...(state.data&&state.data.contributions||[]),...(state.data&&state.data.irpfExtra||[])].map(function(t){return String(t.investor||'').trim()}).filter(Boolean))];
+    $('irpfEditInvestor').value=state.investor!=='all'?state.investor:(invsIrpf.length===1?invsIrpf[0]:'');
     $('irpfEditPrice').value=state.data&&state.data.market&&n(state.data.market.btcUsd)?n(state.data.market.btcUsd).toFixed(2):'';
 
     $('irpfEditQty').value='';
@@ -2460,7 +2462,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         toast('Câmbio da data indisponível ou ainda carregando. Aguarde a PTAX ou corrija a data; não usamos o câmbio de hoje.','error');return null;
       }
     }
-    const investor=($('irpfEditInvestor').value||'').trim()||(state.investor!=='all'?state.investor:'Principal');
+    const investor=($('irpfEditInvestor').value||'').trim()||(state.investor!=='all'?state.investor:'');
+    if(!investor){toast('Informe o investidor da compra fiscal.','error');return null}
     return {date:date,priceUsd:price,quantity:qty,amountUsd:price*qty,note:$('irpfEditNote').value,investor:investor,fx:state.irpfFx||0,fxSource:state.irpfFxSource||''};
   }
   async function saveIrpfItem(){
@@ -2481,7 +2484,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         res=await gas('saveIrpfExtra',v);
         state.data.irpfExtra=res.irpfExtra||[];
       }
-      toast(res.message);closeModal('irpfEditModal');renderBandit();
+      const fiscalOnly=(!key||key.charAt(0)==='e');
+      toast(res.message+(fiscalOnly?' Só no caderno fiscal: não entra no grid, cards, saldo ou PM.':''));closeModal('irpfEditModal');renderBandit();
     }catch(e){toast(e.message,'error')}
   }
   async function removeIrpfItem(){
@@ -5599,6 +5603,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.8.6',d:'12/12',t:'Fiscal: investidor, aviso e lixeira coerentes',b:[
+      'Nova compra fiscal usa o investidor existente (não Principal).',
+      'Aviso fixo e no toast: fiscal não entra em grid/cards/saldo/PM.',
+      'Lixeira fiscal-only diz “Excluir”; ledger diz “Ocultar”.']},
     {v:'3.8.5',d:'12/12',t:'Toast pós-salvar aponta o filtro certo',b:[
       'Causa dita: operação, investidor ou período.',
       'Filtro de operação não vira Tudo quando a linha já aparecia.']},
