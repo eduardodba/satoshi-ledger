@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 3.8.7 · **Atualizado em:** 12/12/2026
+**Versão alvo:** 3.8.8 · **Atualizado em:** 12/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação
@@ -57,7 +57,7 @@
 - [ ] **Caixa** — editar saldo e voltar exato.
 - [ ] **Caixa especial** — reservar/liberar sem perder valor.
 - [ ] **Muitos aportes/vendas** — cards, gráficos, fiscal e mensal batem.
-- [ ] **Gráficos** — patrimônio, preço, DCA e mensal coerentes com posição/custo.
+- [ ] **Gráficos** — patrimônio, preço, DCA e mensal coerentes com posição/custo; em Tudo, eixo do patrimônio legível; LTH/Spot sem rótulos sobrepostos.
 - [ ] **Privacidade** — valores sensíveis borrados; tooltips também.
 - [ ] **Temas** — claro/escuro legíveis em cards, grids, gráficos e modais.
 - [ ] **Notificações** — testar e-mail/Telegram; desligar ao final.
