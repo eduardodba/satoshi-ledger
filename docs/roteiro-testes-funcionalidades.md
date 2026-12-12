@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 3.8.5 · **Atualizado em:** 12/12/2026
+**Versão alvo:** 3.8.6 · **Atualizado em:** 12/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação
@@ -39,7 +39,7 @@
 - [ ] **DCA filtrado** — filtrar um investidor com um aporte no ciclo: card mostra o aporte, valor/PM e semana 1; sem zero/0; venda no mesmo dia não zera o aporte. Gráfico em tela cheia mantém a série e os pontos. Gráfico pequeno usa eixo Y visível na escala do ciclo, Aportado losango e Valor círculo distintos; 1 aporte tem origem em zero e área legível.
 - [ ] **DCA compra/venda/especial** — alvos, progresso e caixa.
 - [ ] **Vendas no mês** — em Todos o card mostra o maior investidor; o tooltip separa IRPF/Aave do maior e o total de todos, explicando a diferença.
-- [ ] **Fiscal — compra** — compra fiscal entra só no caderno; custo = preço × quantidade, sem reconversão.
+- [ ] **Fiscal — compra** — compra fiscal entra só no caderno; custo = preço × quantidade, sem reconversão; investidor padrão = existente; aviso fixo + toast de que não altera grid/cards/saldo/PM; lixeira fiscal-only “Excluir” e ledger “Ocultar”.
 - [ ] **Fiscal — exclusão** — primeira tentativa conclui; timeout de 20s/erro claro se necessário; retry não duplica.
 - [ ] **Fiscal — prévia/limpar** — prévia atualiza e limpar não deixa valor velho.
 - [ ] **Fiscal — BRL/Aave** — valores gravados; sem câmbio mostra “Câmbio pendente”, nunca zero/travessão silencioso.
