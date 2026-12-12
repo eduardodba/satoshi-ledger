@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 3.8.3 · **Atualizado em:** 12/12/2026
+**Versão alvo:** 3.8.4 · **Atualizado em:** 12/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação
@@ -24,6 +24,7 @@
 
 ## Filtros e moedas
 - [ ] **Filtro de investidor** — todas as seções ao mesmo tempo.
+- [ ] **Filtro Comuns** — grid abre sem Aave; compras/vendas comuns visíveis; Todas traz supply/loan; contador avisa.
 - [ ] **Filtro de período** — 7D/30D/6M/1A/Tudo.
 - [ ] **Personalizado no topo** — escolher intervalo; cards, gráficos e grids coerentes.
 - [ ] **Personalizado nas movimentações** — abre o mesmo modal e filtra só o grid; datas corretas.
