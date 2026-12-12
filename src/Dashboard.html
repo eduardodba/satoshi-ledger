@@ -3345,7 +3345,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const vals=list.filter(function(x){
         if(String(x.tipo||'')!=='Parcial')return false;
         if(String(x.investor||'')!==String(h.investor||''))return false;
-        if(h.abertoEm&&x.abertoEm&&String(x.abertoEm)!==String(h.abertoEm))return false;
+        if(String(x.abertoEm||'')!==String(h.abertoEm||''))return false;
         const xd=String(x.liquidadoEm||''),hd=String(h.liquidadoEm||'');
         if(xd<hd)return true;
         if(xd>hd)return false;
@@ -3353,17 +3353,47 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       }).sort(function(a,b){return String(a.liquidadoEm||'').localeCompare(String(b.liquidadoEm||''))||n(a.row)-n(b.row)});
       return vals.length?vals[vals.length-1]:null;
     };
+    const totalCicloDe=function(h){return list.filter(function(x){return String(x.tipo||'')==='Total'&&String(x.investor||'')===String(h.investor||'')&&String(x.abertoEm||'')===String(h.abertoEm||'')})[0]||null};
+    const calcParcela=function(h){
+      const prevP=parcialAnterior(h);
+      let principalPago=Math.max(0,n(h.principal)-n(prevP&&prevP.principal));
+      let jurosPago=Math.max(0,n(h.juros)-n(prevP&&prevP.juros));
+      const pagoTotal=n(h.valorPago);
+      const totalCiclo=totalCicloDe(h);
+      if(principalPago<=0&&jurosPago<=0&&pagoTotal>0&&totalCiclo){
+        const tp=n(totalCiclo.principal),tj=n(totalCiclo.juros);
+        if(tp+tj>0){principalPago=pagoTotal*tp/(tp+tj);jurosPago=pagoTotal-principalPago}
+      }
+      let principalPagoBrl=Math.max(0,n(h.principalBrl)-n(prevP&&prevP.principalBrl));
+      let jurosPagoBrl=Math.max(0,n(h.jurosBrl)-n(prevP&&prevP.jurosBrl));
+      if(principalPagoBrl<=0&&jurosPagoBrl<=0&&n(h.valorPagoBrl)>0&&totalCiclo){
+        const tp=n(totalCiclo.principalBrl),tj=n(totalCiclo.jurosBrl),pv=n(h.valorPagoBrl);
+        if(tp+tj>0){principalPagoBrl=pv*tp/(tp+tj);jurosPagoBrl=pv-principalPagoBrl}
+      }
+      return {principalPago:principalPago,jurosPago:jurosPago,pagoTotal:pagoTotal,restante:n(h.dividaRestante),
+        principalPagoBrl:principalPagoBrl,jurosPagoBrl:jurosPagoBrl,restanteBrl:n(h.dividaRestante)*n(h.fxLiq)};
+    };
+    const parciaisValores={};
+    list.filter(function(x){return String(x.tipo||'')==='Parcial'}).forEach(function(x){parciaisValores[x.row]=calcParcela(x)});
     const linhas=list.map(function(h){
       const isPartial=String(h.tipo||'')==='Parcial';
       const partialTag=isPartial?'<span class="av-partial-tag" title="Resultado parcial; o ciclo continua aberto até a liquidação total">parcial</span>':'';
-      const prevP=parcialAnterior(h);
-      const principalPago=isPartial?Math.max(0,n(h.principal)-n(prevP&&prevP.principal)):n(h.principal);
-      const jurosPago=isPartial?Math.max(0,n(h.juros)-n(prevP&&prevP.juros)):n(h.juros);
-      const pagoTotal=n(h.valorPago);
-      const restante=isPartial?n(h.dividaRestante):0;
-      const principalPagoBrl=isPartial?Math.max(0,n(h.principalBrl)-n(prevP&&prevP.principalBrl)):n(h.principalBrl);
-      const jurosPagoBrl=isPartial?Math.max(0,n(h.jurosBrl)-n(prevP&&prevP.jurosBrl)):n(h.jurosBrl);
-      const restanteBrl=isPartial?n(h.dividaRestante)*n(h.fxLiq):0;
+      let principalPago,jurosPago,pagoTotal,restante,principalPagoBrl,jurosPagoBrl,restanteBrl;
+      if(isPartial){
+        const pv=parciaisValores[h.row]||calcParcela(h);
+        principalPago=pv.principalPago;jurosPago=pv.jurosPago;pagoTotal=pv.pagoTotal;restante=pv.restante;
+        principalPagoBrl=pv.principalPagoBrl;jurosPagoBrl=pv.jurosPagoBrl;restanteBrl=pv.restanteBrl;
+      }else{
+        const irmas=list.filter(function(x){return String(x.tipo||'')==='Parcial'&&String(x.investor||'')===String(h.investor||'')&&String(x.abertoEm||'')===String(h.abertoEm||'')});
+        const soma=irmas.reduce(function(acc,x){const pv=parciaisValores[x.row]||calcParcela(x);acc.p+=n(pv.principalPago);acc.j+=n(pv.jurosPago);acc.paid+=n(pv.pagoTotal);acc.pBrl+=n(pv.principalPagoBrl);acc.jBrl+=n(pv.jurosPagoBrl);return acc},{p:0,j:0,paid:0,pBrl:0,jBrl:0});
+        principalPago=Math.max(0,n(h.principal)-soma.p);
+        jurosPago=Math.max(0,n(h.juros)-soma.j);
+        pagoTotal=Math.max(0,n(h.valorPago)-soma.paid);
+        restante=0;
+        principalPagoBrl=Math.max(0,n(h.principalBrl)-soma.pBrl);
+        jurosPagoBrl=Math.max(0,n(h.jurosBrl)-soma.jBrl);
+        restanteBrl=0;
+      }
       const readyCusto=n(h.fxCusto)>0, readyLiq=n(h.fxLiq)>0, readyBoth=readyCusto&&readyLiq;
       const rowHasData=n(h.btcTotal)>0||n(h.btcProprio)>0||n(h.btcNovo)>0||n(h.btcVendido)>0||n(h.principal)>0||n(h.divida)>0;
       const temLucroFonte=n(h.valorPago)>0;
@@ -5687,6 +5717,13 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.0.2',d:'12/12',t:'Primeira parcial e Total como parcela final',b:[
+      '1ª parcial sem principal/juros usa a proporção do total do ciclo.',
+      'O Total exibe a parcela final (total − parciais); a soma fecha principal+juros.']},
+    {v:'4.0.1',d:'12/12',t:'Primeira parcial Aave com principal/juros',b:[
+      'A 1ª parcial não zera principal/juros quando a linha antiga veio sem eles.',
+      'A proporção usa o principal/juros do total do ciclo; principal+juros=pago.',
+      'A parcela é casada com o ciclo certo (sem pegar parcial de outro empréstimo).']},
     {v:'4.0.0',d:'12/12',t:'Fiscal: investidor padrão e erro inline',b:[
       'Nova compra fiscal já vem com o investidor real selecionado.',
       'Investidor vazio bloqueia com erro inline no campo, não toast.',

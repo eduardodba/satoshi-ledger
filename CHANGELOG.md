@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.0.2 · 12/12/2026 — Primeira parcial Aave e Total como parcela final
+
+- 1ª parcial sem principal/juros usa a proporção do total do ciclo (principal/juros).
+- O Total exibe a parcela final (total − parciais), com Restante 0.
+- Soma parciais + Total = principal + juros + pago do ciclo.
+- Parcela casada pelo ciclo certo; sem pegar parcial de outro empréstimo.
+- Nenhum cálculo de posição/caixa/PM alterado.
+
 ## 4.0.0 · 12/12/2026 — Fiscal: investidor padrão e erro inline
 
 - Nova compra fiscal já vem com o primeiro investidor real selecionado.
