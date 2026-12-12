@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 4.1.0
+**Versão alvo:** 4.1.1
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -159,6 +159,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.0.8-01 | P2 | Patrimônio linear sem piso | Performance 390/1440 com período positivo | Y mínimo ≥0 (sem -9,8k), só seletor Linear, último=card |
 | R-4.0.9-01 | P3 | Gauges Health/LTV | Aave no PC390/1440 | Números com o mesmo tamanho (20–23px); % do LTV menor; nenhum texto toca a borda do arco |
 | R-4.1.0-01 | P2 | Gauges alinhados/Performance | Aave PC; seção Performance | Health/LTV com valores na mesma altura; subtextos “Posição + caixa…” e “Entradas e saídas…” ausentes |
+| R-4.1.1-01 | P3 | Eixo X mm/aaaa | Patrimônio×custo e BTC×PM inline/full | Todos os rótulos do eixo X em MM/AAAA; sem dia nem ISO |
 
 ---
 
