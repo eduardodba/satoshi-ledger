@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.7.7 · 12/12/2026 — DCA filtrado no gráfico expandido
+
+- Gráfico em tela cheia mantém a série do ciclo filtrado/histórico.
+- Curva e pontos aparecem ao expandir, sem zerar.
+- Nenhum outro cálculo alterado.
+
 ## 3.7.6 · 12/12/2026 — DCA2024 gráfico fecha no card
 
 - Último ponto do gráfico é forçado ao valor do card (BTC × spot) em qualquer caminho.

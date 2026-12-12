@@ -4394,7 +4394,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const data=dcaCycleData_(c);
     if(!data.hasBuy&&!data.hasSell){$('dcaPlan').innerHTML='';return}
     const oldDca=state.view.dca,oldTx=state.view.transactions,oldSell=state.dcaSellPlan,oldFx=n(state.data.market.usdBrl);
-    state.view.dca=data.dca;state.view.transactions=c.txs;state.dcaSellPlan=data.sellPlan;
+    state.view.dca=data.dca;state.view.transactions=c.txs;state.dcaSellPlan=data.sellPlan;state.dcaChartData=data.dca;
     if(data.dca&&data.dca.fxEnd>0)state.data.market.usdBrl=data.dca.fxEnd;else if(data.sellPlan&&data.sellPlan.fxEnd>0)state.data.market.usdBrl=data.sellPlan.fxEnd;
     if(data.hasBuy&&data.hasSell)renderDcaStack_(data.buyPlan,data.sellPlan,data.dca);
     else if(data.hasSell){renderDcaPlanVenda(data.sellPlan);renderDcaChartVenda();}
@@ -4518,6 +4518,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       renderDcaHistorical_(sel);
       return;
     }
+    state.dcaChartData=dca;
     const cycleActive=dca&&dca.active;
     const planActive=plan&&plan.active;
     const noCashInWindow=plan&&plan.reason==='no-cash'&&plan.inWindow;
@@ -4558,7 +4559,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
 
   function renderDcaChart(target){
     const key=target?'full':'dca';destroyChart(key);
-    const dca=state.view&&state.view.dca;
+    const dca=target?(state.dcaChartData||(state.view&&state.view.dca)):(state.view&&state.view.dca);
     const canvas=$(target||'dcaSpark');
     if(!dca||!dca.active||!canvas)return;
     const curr=state.currency==='BTC'?'USD':state.currency;
@@ -5519,6 +5520,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.7.7',d:'12/12',t:'DCA filtrado no gráfico expandido',b:[
+      'Gráfico em tela cheia mantém a série do ciclo filtrado/histórico.',
+      'Curva e pontos aparecem ao expandir, sem zerar.']},
     {v:'3.7.6',d:'12/12',t:'DCA2024: gráfico fecha no valor do card',b:[
       'Último ponto do gráfico é forçado ao valor do card (BTC do ciclo × spot).',
       'Curva e legenda não divergem mais do card no ciclo encerrado.']},
