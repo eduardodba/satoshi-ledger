@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.9.6 · 12/12/2026 — DCA2024: série só do ciclo e eixo justo
+
+- Nenhum ponto fora do ciclo no gráfico histórico.
+- Último ponto = card, com transição suave nos últimos pontos.
+- Eixo Y com 12% de folga sobre o máximo real (sem 0–10k artificial).
+- Nenhum cálculo alterado.
+
 ## 3.9.5 · 12/12/2026 — DCA contínuo, Tudo legível e PARCIAL no Tipo
 
 - DCA histórico preenche o vão até hoje com preço diário (ou transição suave).
