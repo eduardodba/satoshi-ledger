@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.8.1 · 12/12/2026 — Clique na movimentação abre edição
+
+- Clicar na linha do histórico de aportes/resgates abre o modal de edição.
+- Botões de editar/excluir continuam com ação própria.
+- Nenhum cálculo alterado.
+
 ## 3.8.0 · 12/12/2026 — Vendas no mês: maior investidor × todos
 
 - Card “Vendas no mês” mostra o maior investidor (limite por investidor).
