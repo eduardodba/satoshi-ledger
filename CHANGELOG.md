@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.1.1 · 12/12/2026 — Eixo X dos gráficos em mm/aaaa
+
+- Patrimônio×custo e BTC×PM usam o mesmo formatador mês/ano.
+- Vale no gráfico inline e na tela cheia.
+- Nenhum cálculo alterado.
+
 ## 4.1.0 · 12/12/2026 — Gauges alinhados e cards de Performance limpos
 
 - Health/LTV com altura fixa; valores alinhados na mesma linha no PC.
