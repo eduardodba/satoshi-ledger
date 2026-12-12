@@ -3557,6 +3557,10 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     // usando o mês da data da venda no formulário.
     const taxMonth=todayIso().slice(0,7);
     const tax=calcSalesTax(taxMonth);
+    // Em Todos, o card mostra o MAIOR investidor (limite é por investidor).
+    // O tooltip precisa separar esse valor do total de todos para as parcelas fecharem.
+    const taxWorst=(state.investor==='all'&&(tax.byInvestor||[]).length)?((tax.byInvestor||[]).find(function(x){return x.investor===tax.worstInvestor})||tax):tax;
+    const taxAllSales=(tax.byInvestor||[]).reduce(function(a,x){return a+n(x.salesBrl)},0);
     const helpAportado='Aportado = soma de todas as compras em US$, pelo valor gravado em cada movimentação. Compras em BRL entram pelo US$ gravado na compra. Não desconta vendas e não inclui ajustes de BTC nem o caixa.';
     const helpResultado='Resultado não realizado = valor de mercado dos BTC − custo contábil da posição.\n\nValor de mercado = quantidade de BTC × cotação atual.\nCusto contábil = custo que sobrou após compras e vendas (preço médio × quantidade).\n\nNão inclui lucro já realizado em vendas; esse fica no P&L realizado.';
     const helpBtn=(tip)=>'<span class="av-q" data-tip="'+esc(tip)+'" onclick="aaveTip(event,this)" role="button" tabindex="0" aria-label="Como este valor é calculado">?</span>';
@@ -3566,19 +3570,22 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       {label:caixaGlobal?'Caixa global':'Caixa',value:money(cashUsd,state.currency),cls:cashUsd<-1e-6?'negative':'',action:caixaGlobal?'':`<button class="hm-gear" onclick="openCashModal()" title="Editar caixa" aria-label="Editar caixa">${editSvg}</button>`}
     ];
     if(tax.count>0){
-      const estado=tax.over?'over':(tax.pct>=80?'warn':'ok');
-      metrics.push({label:'Vendas em '+monthName(taxMonth)+(state.investor!=='all'?' · '+state.investor:(tax.worstInvestor?' · maior: '+tax.worstInvestor:'')),value:directMoney(tax.salesBrl,'BRL'),cls:tax.over?'negative':(tax.pct>=80?'amber':''),
-        sub:tax.over?'excedeu '+directMoney(tax.excedente,'BRL'):'faltam '+directMoney(tax.restante,'BRL'),
-        bar:{pct:Math.min(100,tax.pct),estado:estado},
+      const estado=taxWorst.over?'over':(taxWorst.pct>=80?'warn':'ok');
+      const taxTitle=state.investor==='all'
+        ? 'Maior investidor: '+tax.worstInvestor+' · vendas '+directMoney(taxWorst.salesBrl,'BRL')+' · IRPF '+directMoney(taxWorst.irpfBrl,'BRL')+' · Aave '+directMoney(taxWorst.aaveBrl,'BRL')+'. Todos os investidores: vendas '+directMoney(taxAllSales,'BRL')+' · IRPF total '+directMoney(tax.irpfBrl,'BRL')+' · Aave total '+directMoney(tax.aaveBrl,'BRL')+'. O limite de R$ 35.000 é por investidor.'
+        : 'Inclui vendas marcadas para IRPF e liquidação Aave. IRPF '+directMoney(tax.irpfBrl,'BRL')+' · Aave '+directMoney(tax.aaveBrl,'BRL')+'.';
+      metrics.push({label:'Vendas em '+monthName(taxMonth)+(state.investor!=='all'?' · '+state.investor:(tax.worstInvestor?' · maior: '+tax.worstInvestor:'')),value:directMoney(tax.salesBrl,'BRL'),cls:taxWorst.over?'negative':(taxWorst.pct>=80?'amber':''),
+        sub:taxWorst.over?'excedeu '+directMoney(taxWorst.excedente,'BRL'):'faltam '+directMoney(taxWorst.restante,'BRL'),
+        bar:{pct:Math.min(100,taxWorst.pct),estado:estado},
         action:'<button class="hm-gear" onclick="openTaxDetail(\''+taxMonth+'\')" title="Ver câmbios, custo e lucro por venda" aria-label="Detalhe fiscal">?</button>',
-        title:'Inclui vendas marcadas para IRPF e liquidação Aave. IRPF '+directMoney(tax.irpfBrl,'BRL')+' · Aave '+directMoney(tax.aaveBrl,'BRL')+'.'});
+        title:taxTitle});
     }
     $('heroMetrics').innerHTML=metrics.map(m=>`<div class="hero-metric"${m.title?` title="${esc(m.title)}"`:''}><div class="hm-label">${esc(m.label)}${m.action||''}</div><div class="hm-wrap"><div class="hm-value private ${m.cls}">${m.value}</div>${m.sub?`<div class="hm-sub private">${m.sub}</div>`:''}${m.bar?`<div class="tax-mini"><i class="${m.bar.estado}" style="width:${m.bar.pct.toFixed(1)}%"></i></div>`:''}</div></div>`).join('');
     const taxAlert=$('taxAlert');
     if(taxAlert){
       if(tax.over){
         taxAlert.className='tax-alert';
-        taxAlert.innerHTML='<b>Limite de isenção de R$ 35.000 excedido</b><span>'+(state.investor==='all'?'maior investidor: '+esc(tax.worstInvestor||'')+' · ':'')+directMoney(tax.salesBrl,'BRL')+' vendidos em '+monthName(taxMonth)+(state.investor!=='all'?' ('+esc(state.investor)+')':'')+' · excedeu '+directMoney(tax.excedente,'BRL')+' · imposto estimado (15%): <b>'+directMoney(tax.imposto,'BRL')+'</b></span>';
+        taxAlert.innerHTML='<b>Limite de isenção de R$ 35.000 excedido</b><span>'+(state.investor==='all'?'maior investidor: '+esc(tax.worstInvestor||'')+' · ':'')+directMoney(tax.salesBrl,'BRL')+' vendidos em '+monthName(taxMonth)+(state.investor!=='all'?' ('+esc(state.investor)+')':'')+' · excedeu '+directMoney(taxWorst.excedente,'BRL')+' · imposto estimado (15%): <b>'+directMoney(taxWorst.imposto,'BRL')+'</b></span>';
       } else {
         taxAlert.className='tax-alert hidden';
         taxAlert.innerHTML='';
@@ -5532,6 +5539,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'3.8.0',d:'12/12',t:'Vendas no mês: maior investidor × todos',b:[
+      'Tooltip separa o maior investidor do total de todos.',
+      'IRPF/Aave totais identificados; excedente/imposto do maior.']},
     {v:'3.7.9',d:'12/12',t:'DCA filtrado com eixo e pontos legíveis',b:[
       'Eixo Y visível na escala do ciclo (0–20 no filtrado).',
       'Aportado em losango e Valor em círculo, distintos; ponto não encosta na borda.']},

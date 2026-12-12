@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.8.0 · 12/12/2026 — Vendas no mês: maior investidor × todos
+
+- Card “Vendas no mês” mostra o maior investidor (limite por investidor).
+- Tooltip separa o do maior (vendas/IRPF/Aave) do total de todos.
+- Excedente e imposto do alerta usam o maior, não a soma.
+- Nenhum cálculo de venda alterado.
+
 ## 3.7.9 · 12/12/2026 — DCA filtrado com eixo e pontos legíveis
 
 - Eixo Y visível na escala do ciclo (0–20 no filtrado).
