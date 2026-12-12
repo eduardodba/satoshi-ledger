@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.0.8 · 12/12/2026 — Patrimônio sempre linear, sem piso negativo
+
+- Y não começa em -9,8k quando todo o período é positivo; piso mínimo 0.
+- Seletor Log removido; fica só a escala linear.
+- Último ponto = card; 10% de folga sobre o menor/maior.
+- Nenhum cálculo alterado.
+
 ## 4.0.7 · 12/12/2026 — Total antigo recalculado; zero vira legado
 
 - Ciclos antigos com Total zerado são recalculados por parciais + parcela final.
