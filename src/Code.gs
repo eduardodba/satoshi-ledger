@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '3.7.2',
+  VERSION: '3.7.3',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -2953,6 +2953,23 @@ function reinstalarGatilhos() {
  * resultado final do ciclo. O histórico é gravado ANTES do empréstimo ser
  * apagado, então não se perde quando o colateral vira compra na carteira.
  */
+/** Normaliza linhas antigas do histórico Aave: o próprio não pode incluir o novo. */
+function normalizeAaveHistoryRow_(h) {
+  if (!h) return h;
+  if (h.btcNovo > 0 && h.btcTotal > 0) {
+    var maxOwn = Math.max(0, h.btcTotal - h.btcNovo);
+    if (h.btcProprio > maxOwn + 1e-8) h.btcProprio = maxOwn;
+  }
+  if (h.custoNovo > 0 && h.custoTotal > 0) {
+    var maxOwnCost = Math.max(0, h.custoTotal - h.custoNovo);
+    if (h.custoProprio > maxOwnCost + 0.01) h.custoProprio = maxOwnCost;
+  }
+  if (h.custoNovoBrl > 0 && h.custoTotalBrl > 0) {
+    var maxOwnBrl = Math.max(0, h.custoTotalBrl - h.custoNovoBrl);
+    if (h.custoProprioBrl > maxOwnBrl + 0.01) h.custoProprioBrl = maxOwnBrl;
+  }
+  return h;
+}
 function lerHistoricoAave_() {
   try {
     var ss = getSpreadsheet_();
@@ -2961,7 +2978,7 @@ function lerHistoricoAave_() {
     var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, APP.HEADERS.AAVE_HISTORY.length).getValues();
     return values.map(function (r, i) {
       if (!r[0] && !r[1]) return null;
-      return {
+      var h = {
         id: String(r[0] || ''), liquidadoEm: toIsoDate_(r[1]), abertoEm: toIsoDate_(r[2]),
         investor: String(r[3] || 'Principal'), btcTotal: cleanNumber_(r[4]), btcProprio: cleanNumber_(r[5]), btcNovo: cleanNumber_(r[6]),
         custoTotal: cleanNumber_(r[7]), custoProprio: cleanNumber_(r[8]), custoNovo: cleanNumber_(r[9]),
@@ -2971,6 +2988,7 @@ function lerHistoricoAave_() {
         lucroBtc: cleanNumber_(r[17]), lucroUsd: cleanNumber_(r[18]), roi: cleanNumber_(r[19]), taxa: cleanNumber_(r[20]),
         tipo: String(r[21] || 'Total'), valorPago: cleanNumber_(r[22]), btcVendido: cleanNumber_(r[23]), custoSold: cleanNumber_(r[24]), colateralRestante: cleanNumber_(r[25]), dividaRestante: cleanNumber_(r[26]), custoSoldBrl: cleanNumber_(r[27]), valorPagoBrl: cleanNumber_(r[28]), custoTotalBrl: cleanNumber_(r[29]), custoProprioBrl: cleanNumber_(r[30]), custoNovoBrl: cleanNumber_(r[31]), principalBrl: cleanNumber_(r[32]), jurosBrl: cleanNumber_(r[33]), equityBrl: cleanNumber_(r[34]), lucroBrl: cleanNumber_(r[35]), precoMedioBrl: cleanNumber_(r[36]), fxCusto: cleanNumber_(r[37]), fxLiq: cleanNumber_(r[38]), row: i + 2
       };
+      return normalizeAaveHistoryRow_(h);
     }).filter(Boolean).sort(function (a, b) { return String(b.liquidadoEm).localeCompare(String(a.liquidadoEm)); });
   } catch (e) { console.warn('Histórico Aave: ' + e.message); return []; }
 }

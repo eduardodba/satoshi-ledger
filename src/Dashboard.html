@@ -1569,7 +1569,7 @@
     </div>
   </div></div>
 
-<div class="modal" id="aaveHistoryModal" onclick="modalBackdrop(event,'aaveHistoryModal')"><div class="modal-box" style="max-width:1400px;width:min(1400px,96vw)"><div class="modal-head"><h3>Histórico de ciclos Aave</h3><button class="close-btn" onclick="closeModal('aaveHistoryModal')">×</button></div><p class="form-help" style="margin:0 0 12px">Linhas <b>Total</b> são ciclos encerrados. Linhas <b>Parcial</b> são resultados parciais e o ciclo continua aberto; o lucro/ROI final do ciclo só aparece na linha Total. <b>BTC próprio</b> é a parte de saldo existente; <b>BTC novo</b> é a parte de saldo novo; juntos formam o colateral.</p><div class="av-hist-wrap" id="aaveHistoryBody"></div></div></div>
+<div class="modal" id="aaveHistoryModal" onclick="modalBackdrop(event,'aaveHistoryModal')"><div class="modal-box" style="max-width:1400px;width:min(1400px,96vw)"><div class="modal-head"><h3>Histórico de ciclos Aave</h3><button class="close-btn" onclick="closeModal('aaveHistoryModal')">×</button></div><p class="form-help" style="margin:0 0 12px">Linhas <b>Total</b> são ciclos encerrados. Linhas <b>Parcial</b> são resultados parciais e o ciclo continua aberto; o lucro/ROI final do ciclo só aparece na linha Total. <b>BTC saldo existente</b> é a parte de saldo existente; <b>BTC novo</b> é a parte de saldo novo; juntos formam o colateral.</p><div class="av-hist-wrap" id="aaveHistoryBody"></div></div></div>
 
 <div class="modal" id="dcaOriginModal" onclick="modalBackdrop(event,'dcaOriginModal')"><div class="modal-box" style="max-width:720px;width:min(720px,94vw)"><div class="modal-head"><h3>Aportes do ciclo</h3><button class="close-btn" onclick="closeModal('dcaOriginModal')">×</button></div><div id="dcaOriginBody"></div><div class="modal-actions"><button class="soft-btn" onclick="closeModal('dcaOriginModal')">Fechar</button></div></div></div>
 <div class="modal" id="taxDetailModal" onclick="modalBackdrop(event,'taxDetailModal')"><div class="modal-box" style="max-width:820px;width:min(820px,94vw)"><div class="modal-head"><h3>Detalhe fiscal</h3><button class="close-btn" onclick="closeModal('taxDetailModal')">×</button></div><div id="taxDetailBody"></div><div class="modal-actions"><button class="soft-btn" onclick="closeModal('taxDetailModal')">Fechar</button></div></div></div>
@@ -3296,9 +3296,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         td('Liquidado',esc(h.liquidadoEm?fmtDate(h.liquidadoEm):''))+
         td('Aberto',esc(h.abertoEm?fmtDate(h.abertoEm):'—'))+
         td('Investidor',esc(h.investor||'Principal'))+
-        td('BTC próprio',aaveQty_(h.btcProprio,7))+
+        td('BTC saldo existente',aaveQty_(h.btcProprio,7))+
         td('BTC novo',aaveQty_(h.btcNovo,7))+
-        td('Aporte próprio '+moedaMain,brlCell(h.custoProprioBrl,h.custoProprio,0,readyCusto,rowHasData))+
+        td('Aporte saldo existente '+moedaMain,brlCell(h.custoProprioBrl,h.custoProprio,0,readyCusto,rowHasData))+
         td('Principal '+moedaMain,brlCell(h.principalBrl,h.principal,0,readyCusto,rowHasData))+
         td('Juros '+moedaMain,brlCell(h.jurosBrl,h.juros,0,readyLiq,rowHasData))+
         td('Pago '+moedaMain,brlCell(h.valorPagoBrl,h.valorPago,0,readyLiq,rowHasData))+
@@ -3339,7 +3339,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const fallbackWarn=fallbackCount?'<div class="form-help tax-warn" style="margin:0 0 8px">⚠ '+fallbackCount+' linha(s) com câmbio pendente no servidor. Abra novamente após a PTAX ser gravada; não usamos o câmbio de hoje.</div>':'';
       fiscalHtml='<details class="av-fiscal" style="margin-top:16px"><summary><b>Fiscal Aave — parciais</b> · fora do R$ 35 mil comum <span>abrir</span></summary><div class="form-help" style="margin:8px 0">Resultado <b>parcial</b>; o ciclo continua aberto até a liquidação total. Estes valores não são o fechamento final.</div>'+fallbackWarn+'<div class="av-hist-wrap"><table class="av-hist"><thead><tr><th>Data</th><th>Investidor</th><th>BTC vendido</th><th>Pago '+moedaFiscal+'</th><th>Custo vendido '+moedaFiscal+'</th><th>Lucro '+moedaFiscal+'</th><th>ROI</th></tr></thead><tbody>'+frows+'</tbody></table></div></details>';
     }
-    box.innerHTML=sel+fallbackMainWarn+'<div class="form-help" style="margin:0 0 8px">Lucro R$ = equity final R$ + pago R$ − custo próprio R$. Cada parcela usa o câmbio gravado do evento; por isso o sinal em R$ pode diferir do US$.</div>'+'<div class="av-hist-hint">↔ Role para o lado para ver Lucro e ROI</div>'+'<table class="av-hist"><thead><tr><th>Tipo</th><th>Liquidado</th><th>Aberto</th><th>Investidor</th><th>BTC próprio</th><th>BTC novo</th><th>Aporte próprio '+moedaMain+'</th><th>Principal '+moedaMain+'</th><th>Juros '+moedaMain+'</th><th>Pago '+moedaMain+'</th><th>BTC vendido</th><th>PM retorno '+moedaMain+'</th><th>Equity final '+moedaMain+'</th><th>Lucro '+moedaMain+'</th><th>Lucro BTC</th><th>ROI</th></tr></thead><tbody>'+linhas+'</tbody></table>'+fiscalHtml;
+    box.innerHTML=sel+fallbackMainWarn+'<div class="form-help" style="margin:0 0 8px">Lucro R$ = equity final R$ + pago R$ − custo próprio R$. Cada parcela usa o câmbio gravado do evento; por isso o sinal em R$ pode diferir do US$.</div>'+'<div class="av-hist-hint">↔ Role para o lado para ver Lucro e ROI</div>'+'<table class="av-hist"><thead><tr><th>Tipo</th><th>Liquidado</th><th>Aberto</th><th>Investidor</th><th>BTC saldo existente</th><th>BTC novo</th><th>Aporte saldo existente '+moedaMain+'</th><th>Principal '+moedaMain+'</th><th>Juros '+moedaMain+'</th><th>Pago '+moedaMain+'</th><th>BTC vendido</th><th>PM retorno '+moedaMain+'</th><th>Equity final '+moedaMain+'</th><th>Lucro '+moedaMain+'</th><th>Lucro BTC</th><th>ROI</th></tr></thead><tbody>'+linhas+'</tbody></table>'+fiscalHtml;
   }
 
   function openAavePayModal(){

@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 3.7.3 · 12/12/2026 — Aave histórico próprio separado
+
+- Linhas antigas normalizadas: próprio não inclui o novo.
+- Colunas renomeadas para BTC/Aporte saldo existente.
+- Novo ciclo já grava próprio (supply) e novo separados.
+- Nenhum outro cálculo alterado.
+
 ## 3.7.2 · 12/12/2026 — DCA filtrado com compra e venda
 
 - Venda no mesmo dia não zera o aporte do ciclo no DCA filtrado.
