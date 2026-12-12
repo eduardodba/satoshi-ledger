@@ -1,6 +1,6 @@
 # Roteiro de testes — Design/Layout PC e celular
 
-**Versão alvo:** 4.0.6 · **Atualizado em:** 12/12/2026
+**Versão alvo:** 4.0.7 · **Atualizado em:** 12/12/2026
 **Uso:** ambiente de teste, somente dados fictícios. Este arquivo é um roteiro; marcar um item não substitui a evidência da execução.
 **Detalhamento dos mesmos cenários:** `TESTES.md`, seção 11.
 
