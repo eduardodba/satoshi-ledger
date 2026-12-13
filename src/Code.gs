@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.4.1',
+  VERSION: '4.4.2',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -7963,8 +7963,31 @@ function deploymentIdAtual_() {
   } catch (e) { return ''; }
 }
 
+/** Backup de segurança do upgrade: não mexe nos backups diários; tenta a pasta Backup e alternativas. */
+function backupSegurancaUpgrade_() {
+  var ss = getSpreadsheet_();
+  var zip = zipDoDia_(ss);
+  var check = validarConteudoBackup_(zip);
+  if (!check.ok) return { ok: false, erro: 'conteúdo inválido: ' + check.erro };
+  var carimbo = agoraBackup_().replace(/[ \/:]/g, '-');
+  var nome = 'Backup · ' + carimbo + ' (antes do upgrade).zip';
+  var pastas = [];
+  function add(p) { if (p) { try { if (!pastas.some(function (x) { return x.getId() === p.getId(); })) pastas.push(p); } catch (e) {} } }
+  try { add(pastaBackup_()); } catch (e) {}
+  try { var pais = DriveApp.getFileById(ss.getId()).getParents(); if (pais.hasNext()) add(pais.next()); } catch (e2) {}
+  try { add(DriveApp.getRootFolder()); } catch (e3) {}
+  var erros = [];
+  for (var i = 0; i < pastas.length; i++) {
+    try {
+      var f = pastas[i].createFile(zip.setName(nome));
+      return { ok: true, arquivo: nome, id: f.getId(), pasta: pastas[i].getName() };
+    } catch (eF) { erros.push(pastas[i].getName() + ': ' + eF.message); }
+  }
+  return { ok: false, erro: erros.join(' | ') || 'nenhuma pasta gravável' };
+}
+
 /** Baixa o público, faz backup e aplica no projeto; tenta publicar a implantação /exec. */
-function aplicarUpgrade() {
+function aplicarUpgrade(force) {
   exigirDonoWeb_();
   var check = verificarUpgrade();
   if (!check.updateAvailable) {
@@ -7984,8 +8007,12 @@ function aplicarUpgrade() {
 
   // Segurança: backup do estado atual antes de trocar código.
   var backup = null;
-  try { backup = backupDiario_(); } catch (eBk) { backup = { ok: false, erro: eBk.message }; }
-  if (!backup || !backup.ok) return { ok: false, message: 'Não consegui criar o backup de segurança; nada foi alterado. ' + ((backup && (backup.erro || backup.message)) || '') };
+  try { backup = backupSegurancaUpgrade_(); } catch (eBk) { backup = { ok: false, erro: eBk.message }; }
+  if (!backup || !backup.ok) {
+    var motivo = (backup && (backup.erro || backup.message)) || 'erro desconhecido';
+    if (!force) return { ok: false, backupFailed: true, message: 'Não consegui criar o backup de segurança: ' + motivo + '. Nada foi alterado. Você pode tentar de novo ou atualizar sem backup.' };
+    backup = { ok: false, erro: motivo };
+  }
 
   var id = ScriptApp.getScriptId();
   var current = scriptApi_('GET', 'projects/' + id + '/content');

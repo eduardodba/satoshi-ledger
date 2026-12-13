@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.4.2 · 13/12/2026 — Upgrade: backup de segurança mais robusto
+
+- O backup do upgrade não depende mais do backup diário; tenta pasta Backup, pasta do projeto e raiz.
+- O motivo real da falha aparece na tela.
+- Se o backup falhar, oferece “Atualizar sem backup” com confirmação.
+- Nenhum cálculo alterado.
+
 ## 4.4.1 · 13/12/2026 — Backup/restore mais limpo
 
 - Removidos “Destino/Origem/Trocar” e o nome do zip repetido abaixo do select.

@@ -5910,6 +5910,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.4.2',d:'13/12',t:'Upgrade: backup de segurança mais robusto',b:[
+      'Backup do upgrade não depende mais do backup diário; tenta Backup, pasta do projeto e raiz.',
+      'Se o backup falhar, oferece “Atualizar sem backup” com confirmação.']},
     {v:'4.4.1',d:'13/12',t:'Backup/restore mais limpo, sem metadados redundantes',b:[
       'Removidos “Destino/Origem/Trocar” e o nome do zip repetido abaixo do select.',
       'Removida a frase “Escolha uma versão acima…”.']},
@@ -7067,12 +7070,18 @@ let _settingsPrefetched = false;
       '<div class="upgrade-note">O Upgrade baixa os arquivos de <a href="https://github.com/eduardodba/satoshi-ledger-guia" target="_blank" rel="noopener">github.com/eduardodba/satoshi-ledger-guia</a>, faz backup antes de aplicar e tenta publicar a implantação atual. Se o Google pedir reautorização, recarregue o app e repita.</div>' +
       '</div>';
   }
-  async function aplicarUpgradeUI(){
+  async function aplicarUpgradeUI(force){
     if (!_upgradeCache || !_upgradeCache.updateAvailable) { toast('Verifique a versão primeiro.','error'); return; }
-    if (!confirm('Atualizar de v' + _upgradeCache.current + ' para v' + _upgradeCache.latest + '? O app fará backup e baixará o código público.')) return;
+    if (force) {
+      if (!confirm('Atualizar SEM backup de segurança? Se algo der errado, não haverá um ponto de restauração desta versão. Continuar?')) return;
+    } else if (!confirm('Atualizar de v' + _upgradeCache.current + ' para v' + _upgradeCache.latest + '? O app fará backup e baixará o código público.')) return;
     const box = $('upgradeBody'); if (box) box.innerHTML = '<div class="empty">Atualizando… baixando o GitHub e publicando. Não feche esta aba.</div>';
     try {
-      const r = await gasLong('aplicarUpgrade');
+      const r = await gasLong('aplicarUpgrade', !!force);
+      if (r && r.backupFailed) {
+        if (box) box.innerHTML = '<div class="upgrade-available"><h4>Backup de segurança falhou</h4><p style="font-size:9.5px;color:var(--soft);line-height:1.5">' + esc(r.message || 'Não consegui criar o backup.') + '</p><div class="backup-row"><button type="button" class="primary-btn" onclick="aplicarUpgradeUI(true)">Atualizar sem backup</button><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Tentar de novo</button></div></div>';
+        return;
+      }
       if (!r || !r.ok) { if (box) box.innerHTML = '<div class="backup-result tax-warn">' + esc((r && r.message) || 'Falha ao atualizar.') + '</div>'; return; }
       if (r.alreadyLatest) { if (box) box.innerHTML = '<div class="backup-result">' + esc(r.message) + '</div>'; return; }
       const reload = r.deploymentUpdated;
