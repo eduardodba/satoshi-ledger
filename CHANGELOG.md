@@ -19,6 +19,11 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.28 · 13/12/2026 — Modo privado na análise detalhada
+
+- CSS de privacidade cobre topo, notas, aposentadoria, inputs e gráfico da análise.
+- Nenhum cálculo alterado.
+
 ## 4.5.27 · 13/12/2026 — Aave histórico: pago acumulado
 
 - `aavePriorPartialByInv_` soma `valorPagoBrl` das parciais.

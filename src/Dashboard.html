@@ -1149,6 +1149,8 @@
 .privacy .dca-a-spark canvas,.privacy .dca-a-ticks i{filter:blur(9px);-webkit-filter:blur(9px);pointer-events:none}
 .privacy .av-bar,.privacy .av-hf,.privacy .av-hfleg{filter:blur(6px);-webkit-filter:blur(6px);pointer-events:none}
 .privacy .cr-mk .val,.privacy .cr-mk .lab,.privacy .cr-mk .delta{filter:blur(8px);-webkit-filter:blur(8px);pointer-events:none;user-select:none}
+.privacy #analiseModal .an-h em,.privacy #analiseModal .an-note b,.privacy #analiseModal .an-note span,.privacy #analiseModal .ap-k b,.privacy #analiseModal .ap-k i,.privacy #analiseModal .ap-inp input{filter:blur(8px);-webkit-filter:blur(8px);user-select:none}
+.privacy #analiseModal canvas{filter:blur(10px)!important;-webkit-filter:blur(10px)!important;pointer-events:none}
 .privacy .cr-row b,.privacy .cr-row .d,.privacy .cr-row .k,.privacy .cr-top .d{filter:blur(8px);-webkit-filter:blur(8px);pointer-events:none;user-select:none}
 .privacy .kpi-sub,.privacy .heat-cell .hv,.privacy .an-cell b,.privacy .an-tab td:not(:first-child),.privacy .an-now td:not(:first-child),.privacy #heroInvestor{filter:blur(8px);-webkit-filter:blur(8px);pointer-events:none;user-select:none}
 .privacy .var-pill{filter:blur(8px);-webkit-filter:blur(8px);pointer-events:none;user-select:none}
@@ -6016,6 +6018,8 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.28',d:'13/12',t:'Modo privado cobre a análise detalhada',b:[
+      'Topo, notas, aposentadoria e gráfico da análise ficam desfocados no modo privado.']},
     {v:'4.5.27',d:'13/12',t:'Aave histórico: pago acumulado e lucro BRL do ciclo',b:[
       'aavePriorPartialByInv_ soma valorPagoBrl das parciais.',
       'Lucro BRL parcial = equity + pago acumulado − custo; total não duplica a parcela final.',
