@@ -334,7 +334,7 @@
     .auto-light{width:8px;height:8px;border-radius:50%;margin-top:4px;flex:none}
     .auto-light.green{background:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 18%,transparent)}
     .auto-light.yellow{background:#f59e0b;box-shadow:0 0 0 3px color-mix(in srgb,#f59e0b 18%,transparent)}
-    .auto-light.red{background:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 18%,transparent)}
+    .auto-light.off{background:var(--muted);box-shadow:none}.auto-light.red{background:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 18%,transparent)}
     .auto-info{min-width:0}
     .auto-info b{display:block;font-size:11px;font-weight:800;color:var(--text);line-height:1.3}
     .auto-info em{display:block;font-size:9px;color:var(--soft);font-style:normal;line-height:1.45;margin-top:2px;overflow-wrap:anywhere}
@@ -5966,6 +5966,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.22',d:'13/12',t:'Automações desligadas e Testar só com canal ativo',b:[
+      'Jobs sem canal efetivo ficam cinza “Desligado”, fora do denominador.',
+      'nextRun vazio e resumo com contagem de desligados.',
+      'Testar desabilita/esmaece sem canal efetivo ou com configuração pendente.']},
     {v:'4.5.21',d:'13/12',t:'Ajuste de caixa grava motivo na coluna certa',b:[
       'adjustCash deixa investidor vazio; motivo vai em Observação, com criado/moeda.',
       'Leitura antiga recupera motivo da coluna Investidor e mantém investidor vazio.']},
@@ -7003,10 +7007,11 @@ let _settingsPrefetched = false;
         linhaCanais('ntAave', 'Risco de liquidação (Aave)', 'De hora em hora · quando faltar menos de 40% para liquidar', ch.aave, st.last && st.last.aave) +
         linhaCanais('ntAutomacao', 'Falha em automação', 'Quando um gatilho com scheduler falha ou não roda', ch.automacao, st.last && st.last.automacao) +
       '</div>';
+    syncNotifTestButtons_(false);
     const body = $('notifBody');
     if (body && !body.dataset.dirtyBound) {
       body.dataset.dirtyBound = '1';
-      const mark = function(){ _settingsCache.notifDirty = true; };
+      const mark = function(){ _settingsCache.notifDirty = true; syncNotifTestButtons_(true); };
       body.addEventListener('input', mark);
       body.addEventListener('change', mark);
     }
@@ -7306,7 +7311,7 @@ let _settingsPrefetched = false;
       { id: 'relatorios', nome: 'Relatórios' }
     ];
     function card(j){
-      const light = (j.light === 'green' || j.light === 'yellow' || j.light === 'red') ? j.light : 'red';
+      const light = (j.light === 'green' || j.light === 'yellow' || j.light === 'red' || j.light === 'off') ? j.light : 'red';
       const jobId = String(j.id || '').replace(/[^a-z0-9_-]/gi, '');
       const lastStatus = j.last ? String(j.last.status || '') : '';
       const lastLabel = lastStatus === 'ok' ? 'ok' : (lastStatus === 'ignorado' ? 'ignorado' : (lastStatus === 'erro' || lastStatus === 'falhou' ? 'erro' : lastStatus || 'sem status'));
@@ -7351,7 +7356,7 @@ let _settingsPrefetched = false;
     const missing = jobs.filter(function(j){ return !j.triggerOk; }).length;
     const since = st.logStartedAt ? new Date(st.logStartedAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
     $('autoBody').innerHTML =
-      '<div class="auto-head"><div class="auto-summary"><b>' + (sum.green || 0) + ' de ' + (sum.total || jobs.length) + '</b> ativos · ' + (sum.yellow || 0) + ' aguardando/atrasado(s) · ' + (sum.red || 0) + ' com problema</div>' +
+      '<div class="auto-head"><div class="auto-summary"><b>' + (sum.green || 0) + ' de ' + Math.max(0,(sum.total || jobs.length)-(sum.off||0)) + '</b> ativos · ' + (sum.off||0) + ' desligado(s) · ' + (sum.yellow || 0) + ' aguardando/atrasado(s) · ' + (sum.red || 0) + ' com problema</div>' +
         '<div class="auto-actions"><button type="button" class="auto-btn" onclick="loadAutomations(true)">Atualizar</button>' +
         '<button type="button" class="auto-btn" onclick="reinstalarGatilhos(this)">Reinstalar gatilhos</button>' + '</div></div>' +
       (since ? '<div class="auto-hint">Histórico ativado em ' + esc(since) + ' · jobs sem execução aparecem como “Aguardando 1ª execução”.</div>' : '') +
@@ -7428,6 +7433,15 @@ let _settingsPrefetched = false;
     if(!el){el=document.createElement('span');el.className='nt-last';info.appendChild(el)}
     el.className='nt-last '+(ok?'ok':'err');
     el.textContent='Última entrega: agora · '+(ok?'ok':'falhou');
+  }
+  function syncNotifTestButtons_(dirty){
+    const masterTg=$('ntTg')&&$('ntTg').checked,masterEmail=$('ntEmail')&&$('ntEmail').checked;
+    document.querySelectorAll('.nt-row2[data-nt-tipo]').forEach(function(row){
+      const tg=row.querySelector('input[id$="Tg"]'),em=row.querySelector('input[id$="Email"]'),btn=row.querySelector('.nt-test');
+      const on=!!((tg&&tg.checked&&masterTg)||(em&&em.checked&&masterEmail));
+      row.style.opacity=on?'':'0.55';
+      if(btn){btn.disabled=!!dirty||!on;btn.title=dirty?'Salve as alterações para testar':(on?'':'Ligue um canal para testar');}
+    });
   }
   async function sendTypeTest(tipo,btn){
     const old=btn?btn.textContent:'';

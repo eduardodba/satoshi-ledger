@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.22 · 13/12/2026 — Automações desligadas / Testar por canal
+
+- Jobs sem canal efetivo ficam **Desligado** (cinza), fora do denominador; nextRun vazio.
+- Resumo mostra quantos estão desligados.
+- Testar fica desabilitado/esmaecido sem canal efetivo ou com configuração pendente.
+- Nenhum cálculo de posição/histórico alterado.
+
 ## 4.5.21 · 13/12/2026 — Ajuste de caixa: motivo na coluna certa
 
 - `adjustCash` grava investidor vazio e motivo em **Observação**; criado/moeda preenchidos.

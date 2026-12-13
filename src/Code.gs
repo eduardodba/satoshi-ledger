@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.21',
+  VERSION: '4.5.22',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -835,6 +835,16 @@ function notifLigada_(tipo) {
   if (tipo === 'automacao' && !notifBool_(P.NOTIFY_AUTOMACAO, d.automacao)) return false;
   if (tipo === 'monthly') return true;
   return notifBool_(P.NOTIFY_TELEGRAM, d.telegram);
+}
+
+/** Job cujo único objetivo é notificar fica desligado quando não há canal efetivo. */
+function jobNotificacaoDesligado_(jobId) {
+  var tipo = { dca: 'dca', weekly: 'weekly', monthly: 'monthly', aave: 'aave', monitor: 'automacao' }[jobId];
+  if (!tipo) return false;
+  if (!avisoCanais_(tipo).algum) return true;
+  if (tipo === 'monthly') return !notifBool_(APP.PROPERTIES.NOTIFY_MONTHLY, NOTIF_DEFAULTS.monthly);
+  if (tipo === 'automacao') return !notifBool_(APP.PROPERTIES.NOTIFY_AUTOMACAO, NOTIF_DEFAULTS.automacao);
+  return false;
 }
 
 /** Estado completo das notificações (usado pelo painel). */
@@ -2686,8 +2696,11 @@ function buildAutomationStatus_(force, internalToken) {
     } else if (monthlyPendente && !avisoCanais_('monthly').algum) {
       monthlyPausado = true;
     }
+    var desligado = jobNotificacaoDesligado_(j.id);
     if (semDividaAave) {
       light = 'green'; statusText = 'Sem dívida';
+    } else if (desligado && !monthlyPendente) {
+      light = 'off'; statusText = triggerOk ? 'Desligado' : 'Desligado (sem gatilho)';
     } else if (!triggerOk) {
       light = 'red'; statusText = 'Sem gatilho';
     } else if (j.id === 'monitor' && !notifBool_(APP.PROPERTIES.NOTIFY_AUTOMACAO, NOTIF_DEFAULTS.automacao)) {
@@ -2747,7 +2760,8 @@ function buildAutomationStatus_(force, internalToken) {
       ageHours: ageH === null ? null : Math.round(ageH * 10) / 10,
       last: last,
       lastAlert: lastAlert,
-      nextRun: triggerOk ? proximaExecucao_(j, now) : '',
+      disabled: desligado,
+      nextRun: (triggerOk && !desligado) ? proximaExecucao_(j, now) : '',
       note: j.note || '',
       runNow: !!j.runNow
     };
@@ -2775,7 +2789,8 @@ function buildAutomationStatus_(force, internalToken) {
       total: jobs.length,
       green: jobs.filter(function (j) { return j.light === 'green'; }).length,
       yellow: jobs.filter(function (j) { return j.light === 'yellow'; }).length,
-      red: jobs.filter(function (j) { return j.light === 'red'; }).length
+      red: jobs.filter(function (j) { return j.light === 'red'; }).length,
+      off: jobs.filter(function (j) { return j.light === 'off'; }).length
     },
     generatedAt: new Date().toISOString(),
     timezone: getTimeZone_(),
