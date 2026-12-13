@@ -3561,20 +3561,22 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     };
     const parciaisValores={};
     list.filter(function(x){return String(x.tipo||'')==='Parcial'}).forEach(function(x){parciaisValores[x.row]=calcParcela(x)});
-    const pagoAcumuladoDe=function(h){
+    const pagoAcumuladoDe=function(h,parcelaFinal){
       const isPart=String(h.tipo||'')==='Parcial';
       const rows=list.filter(function(x){return String(x.tipo||'')==='Parcial'&&String(x.investor||'')===String(h.investor||'')&&String(x.abertoEm||'')===String(h.abertoEm||'')&&(isPart?(String(x.liquidadoEm||'')<String(h.liquidadoEm||'')||(String(x.liquidadoEm||'')===String(h.liquidadoEm||'')&&n(x.row)<=n(h.row))):true)}).sort(function(a,b){return String(a.liquidadoEm||'').localeCompare(String(b.liquidadoEm||''))||n(a.row)-n(b.row)});
-      return rows.reduce(function(acc,x){const pv=parciaisValores[x.row]||calcParcela(x);acc.usd+=n(pv.pagoTotal);acc.brl+=n(pv.pagoTotalBrl);return acc},{usd:0,brl:0});
+      const acc=rows.reduce(function(a,x){const pv=parciaisValores[x.row]||calcParcela(x);a.usd+=n(pv.pagoTotal);a.brl+=n(pv.pagoTotalBrl);return a},{usd:0,brl:0});
+      if(!isPart&&parcelaFinal){acc.usd+=n(parcelaFinal.usd);acc.brl+=n(parcelaFinal.brl)}
+      return acc;
     };
     const linhas=list.map(function(h){
       const isPartial=String(h.tipo||'')==='Parcial';
       let legado=false;
       const partialTag=isPartial?'<span class="av-partial-tag" title="Resultado parcial; o ciclo continua aberto até a liquidação total">parcial</span>':'';
-      let principalPago,jurosPago,pagoTotal,restante,principalPagoBrl,jurosPagoBrl,restanteBrl;
+      let principalPago,jurosPago,pagoTotal,restante,principalPagoBrl,jurosPagoBrl,restanteBrl,pagoParcelaBrl=0;
       if(isPartial){
         const pv=parciaisValores[h.row]||calcParcela(h);
         principalPago=pv.principalPago;jurosPago=pv.jurosPago;pagoTotal=pv.pagoTotal;restante=pv.restante;
-        principalPagoBrl=pv.principalPagoBrl;jurosPagoBrl=pv.jurosPagoBrl;restanteBrl=pv.restanteBrl;
+        principalPagoBrl=pv.principalPagoBrl;jurosPagoBrl=pv.jurosPagoBrl;restanteBrl=pv.restanteBrl;pagoParcelaBrl=pv.pagoTotalBrl;
       }else{
         const totalZero=n(h.principal)<=0&&n(h.juros)<=0&&n(h.valorPago)<=0;
         const totalNovo=!totalZero&&n(h.divida)>0&&n(h.divida)<n(h.valorPago)-0.01;
@@ -3593,15 +3595,14 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
             pagoTotal=soma.paid+finalPaid;
             principalPagoBrl=soma.pBrl+finalBrl*ratioBrl;
             jurosPagoBrl=soma.jBrl+finalBrl*(1-ratioBrl);
-            restante=0;restanteBrl=0;
+            restante=0;restanteBrl=0;pagoParcelaBrl=finalBrl;
           }else{
             legado=true;principalPago=0;jurosPago=0;pagoTotal=0;principalPagoBrl=0;jurosPagoBrl=0;restante=0;restanteBrl=0;
           }
         }else if(totalNovo){
           // Servidor novo: Total já é a parcela final; exibe como gravado.
           principalPago=n(h.principal);jurosPago=n(h.juros);pagoTotal=n(h.divida);restante=0;
-          principalPagoBrl=n(h.principalBrl);jurosPagoBrl=n(h.jurosBrl);restanteBrl=0;
-          restanteBrl=0;
+          principalPagoBrl=n(h.principalBrl);jurosPagoBrl=n(h.jurosBrl);restanteBrl=0;pagoParcelaBrl=pagoTotal*n(h.fxLiq);
         }else{
           const irmas=list.filter(function(x){return String(x.tipo||'')==='Parcial'&&String(x.investor||'')===String(h.investor||'')&&String(x.abertoEm||'')===String(h.abertoEm||'')});
           const soma=irmas.reduce(function(acc,x){const pv=parciaisValores[x.row]||calcParcela(x);acc.p+=n(pv.principalPago);acc.j+=n(pv.jurosPago);acc.paid+=n(pv.pagoTotal);acc.pBrl+=n(pv.principalPagoBrl);acc.jBrl+=n(pv.jurosPagoBrl);return acc},{p:0,j:0,paid:0,pBrl:0,jBrl:0});
@@ -3611,7 +3612,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
           restante=0;
           principalPagoBrl=Math.max(0,n(h.principalBrl)-soma.pBrl);
           jurosPagoBrl=Math.max(0,n(h.jurosBrl)-soma.jBrl);
-          restanteBrl=0;
+          restanteBrl=0;pagoParcelaBrl=pagoTotal*n(h.fxLiq);
         }
       }
       const readyCusto=n(h.fxCusto)>0, readyLiq=n(h.fxLiq)>0, readyBoth=readyCusto&&readyLiq;
@@ -3621,7 +3622,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const pagoPending=(n(h.valorPago)>0||n(h.btcVendido)>0)&&!(n(h.valorPagoBrl)>0);
       const custoPending=n(h.custoProprio)>0&&!(n(h.custoProprioBrl)>0);
       const lucroReady=readyBoth&&temLucroFonte&&!equityPending&&!pagoPending&&!custoPending&&n(h.custoTotalBrl)>0;
-      const pagoAcum=pagoAcumuladoDe(h);
+      const pagoAcum=pagoAcumuladoDe(h,{usd:pagoTotal,brl:pagoParcelaBrl});
       const lucro=(cur==='BRL'?n(h.lucroBrl):n(h.lucroUsd))>=0?'pos':'neg';
       const atual=!!(abertoAtual&&String(h.abertoEm||'').slice(0,10)===abertoAtual&&String(h.tipo||'')==='Parcial');
       const recente=!!(recenteRow!==null&&n(h.row)===n(recenteRow));
@@ -3637,7 +3638,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         td('Aporte total '+moedaMain,brlCell(h.custoTotalBrl,h.custoTotal,0,readyCusto,rowHasData))+
         td('Principal pago '+moedaMain,brlCell(principalPagoBrl,principalPago,0,readyCusto,rowHasData))+
         td('Juros pago '+moedaMain,brlCell(jurosPagoBrl,jurosPago,0,readyLiq,rowHasData))+
-        td('Pago nesta parcela '+moedaMain,brlCell(h.valorPagoBrl,pagoTotal,0,readyLiq,rowHasData))+
+        td('Pago nesta parcela '+moedaMain,brlCell(pagoParcelaBrl,pagoTotal,0,readyLiq,rowHasData))+
         td('Pago acumulado '+moedaMain,brlCell(pagoAcum.brl,pagoAcum.usd,0,readyLiq,rowHasData))+
         td('Restante '+moedaMain,brlCell(restanteBrl,restante,0,readyLiq,rowHasData))+
         td('BTC vendido',aaveQty_(h.btcVendido,7))+
@@ -6020,6 +6021,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.30',d:'13/12',t:'Aave: pago nesta parcela e acumulado com a final',b:[
+      'Pago acumulado inclui a parcela final; lucro do ciclo continua sem duplicá-la.',
+      'Pago nesta parcela BRL usa o valor do ramo (parcial ou final).',
+      'Servidor grava custoSold/custoSoldBrl e valorPagoBrl nas colunas BRL certas.']},
     {v:'4.5.29',d:'13/12',t:'Resíduos: pago acumulado e BRL no hero',b:[
       'Total do Aave usa equity + parciais − custo, sem duplicar a parcela final.',
       'Tabela separa Pago nesta parcela e Pago acumulado.',

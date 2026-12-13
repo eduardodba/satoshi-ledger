@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.29',
+  VERSION: '4.5.30',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -3141,8 +3141,8 @@ function backfillAaveHistoryBrl_(rows) {
       h.equityBrl = equityUsdCalc * fxL;
       h.fxLiq = fxL;
     }
-    if (h.valorPago > 0 && h.custoProprioBrl > 0) {
-      h.lucroBrl = (h.equityBrl || 0) + (h.valorPagoBrl || 0) - (h.custoProprioBrl || 0);
+    if (h.valorPago > 0 && h.custoTotalBrl > 0) {
+      h.lucroBrl = (h.equityBrl || 0) + (h.valorPagoBrl || 0) - (h.custoTotalBrl || 0);
     } else {
       h.lucroBrl = 0;
     }
@@ -3305,7 +3305,7 @@ function registrarCicloAave_(loan, ctx) {
       btcI, propBtcI, novoBtcI, custoI, propCustoI, novoCustoI,
       principalI, pagoFinalI, jurosI, btcI > 0 ? custoI / btcI : 0, price,
       equityI, equityUsdI, lucroBtcI, lucroUsdI, roiI, cleanNumber_(loan.rate),
-      'Total', pagoI, btcVendI, 0, 0, 0, pagoBrlI, 0,
+      'Total', pagoI, btcVendI, prev.custo, 0, 0, prev.custo * fxCostI, pagoBrlI,
       custoTotalBrlI, custoPropBrlI, custoNovoBrlI, principalBrlI, jurosBrlI, equityBrlI, lucroBrlI, pmBrlI, fxCostI, fxLiq
     ]);
   });

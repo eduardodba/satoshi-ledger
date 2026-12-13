@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.30 · 13/12/2026 — Aave: pago da parcela x acumulado
+
+- Pago acumulado inclui a parcela final; lucro do ciclo continua sem duplicá-la.
+- Pago nesta parcela BRL usa o valor do ramo (parcial ou final).
+- Servidor grava custoSold/custoSoldBrl e valorPagoBrl nas colunas BRL certas.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.29 · 13/12/2026 — Resíduos: pago acumulado e BRL no hero
 
 - Aave Total: `lucroBrl = equity + parciais − custo`, sem duplicar a parcela final.
