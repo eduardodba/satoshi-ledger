@@ -19,6 +19,15 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.3.0 · 13/12/2026 — Aba Upgrade: verificar e atualizar pelo GitHub
+
+- Nova aba Upgrade nas Configurações.
+- Compara versão instalada com o repositório público.
+- Atualiza baixando os arquivos do GitHub e aplicando via Apps Script API.
+- Faz backup de segurança antes; tenta publicar a implantação /exec.
+- Scopes novos para publicar implantação; se o Google pedir reautorização, recarregue e repita.
+- Nenhum cálculo do ledger alterado.
+
 ## 4.2.0 · 13/12/2026 — Aba Backup e restauração nas Configurações
 
 - Nova aba Backup e restauração no dashboard.

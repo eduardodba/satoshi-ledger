@@ -210,6 +210,11 @@
     .backup-result img{max-width:100%}
     .backup-validation-light{background:#fff;color:#0f1720;border-radius:10px;padding:10px 12px;font-size:10px;line-height:1.55}
     .backup-validation-light table{width:100%}
+    .upgrade-notes{white-space:pre-wrap;max-height:220px;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:9px 11px;font-size:10px;line-height:1.55;color:var(--soft);margin:8px 0}
+    .upgrade-badge{display:inline-block;padding:2px 7px;border-radius:6px;background:var(--surface-3);font-size:9px;font-weight:800;color:var(--muted)}
+    .upgrade-badge.ok{color:var(--green);background:color-mix(in srgb,var(--green) 12%,transparent)}
+    .upgrade-badge.new{color:var(--btc);background:color-mix(in srgb,var(--btc) 12%,transparent)}
+    @media(max-width:520px){.settings-tabs{overflow-x:auto;scrollbar-width:none}.settings-tab{flex:0 0 auto;white-space:nowrap}}
     .settings-pane.hidden{display:none}
     .auto-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
     .auto-summary{font-size:10px;color:var(--muted);line-height:1.45}
@@ -268,7 +273,7 @@
     .privacy .auto-info em,.privacy .auto-hrow .what em{filter:blur(8px);-webkit-filter:blur(8px);pointer-events:none;user-select:none}
     @media(max-width:560px){
       .settings-tabs{padding:0 14px 10px}
-      .settings-tab{flex:1;padding:7px 10px;font-size:10px}
+      .settings-tab{flex:0 0 auto;white-space:nowrap;padding:7px 10px;font-size:10px}
       .auto-list{grid-template-columns:1fr}
       .auto-job{grid-template-columns:10px 1fr}
       .auto-status{grid-column:2;justify-self:start}
@@ -1555,13 +1560,14 @@
     </div></div></div>
 
   <div class="modal" id="settingsModal" onclick="modalBackdrop(event,'settingsModal')"><div class="modal-box" style="max-width:760px"><div class="modal-head"><h3>Configurações</h3><button class="close-btn" onclick="closeModal('settingsModal')">×</button></div>
-    <div class="settings-tabs"><button type="button" class="settings-tab active" id="settingsTabNotif" onclick="setSettingsTab('notif')">Notificações</button><button type="button" class="settings-tab" id="settingsTabAuto" onclick="setSettingsTab('auto')">Automações</button><button type="button" class="settings-tab" id="settingsTabBackup" onclick="setSettingsTab('backup')">Backup e restauração</button></div>
+    <div class="settings-tabs"><button type="button" class="settings-tab active" id="settingsTabNotif" onclick="setSettingsTab('notif')">Notificações</button><button type="button" class="settings-tab" id="settingsTabAuto" onclick="setSettingsTab('auto')">Automações</button><button type="button" class="settings-tab" id="settingsTabBackup" onclick="setSettingsTab('backup')">Backup e restauração</button><button type="button" class="settings-tab" id="settingsTabUpgrade" onclick="setSettingsTab('upgrade')">Upgrade</button></div>
     <div class="settings-pane" id="settingsNotif">
       <p class="form-help" style="margin:0 0 14px">Escolha por onde quer receber e quais avisos fazem sentido para você.</p>
       <div id="notifBody"><div class="empty">Carregando…</div></div>
     </div>
     <div class="settings-pane hidden" id="settingsAuto"><div id="autoNotice" class="auto-notice hidden"></div><div id="autoBody"><div class="empty">Carregando…</div></div></div>
     <div class="settings-pane hidden" id="settingsBackup"><div id="backupBody"><div class="empty">Carregando…</div></div></div>
+    <div class="settings-pane hidden" id="settingsUpgrade"><div id="upgradeBody"><div class="empty">Carregando…</div></div></div>
     <div class="modal-actions"><button class="soft-btn" id="settingsCloseBtn" onclick="closeModal('settingsModal')">Cancelar</button><button class="primary-btn" id="notifSaveBtn" onclick="saveNotif()">Salvar</button></div></div></div>
 
   <div class="modal" id="analiseModal" onclick="modalBackdrop(event,'analiseModal')"><div class="modal-box" style="max-width:760px;width:95vw"><div class="modal-head"><h3>Análise detalhada</h3><button class="close-btn" onclick="closeModal('analiseModal')">×</button></div>
@@ -1736,6 +1742,7 @@
 
   const icons={wallet:'<svg viewBox="0 0 24 24"><path d="M3 6h16v13H3zM3 6l13-3v3m0 6h3"/></svg>',cost:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 8.5c-.8-.7-1.8-1-3-1-1.7 0-3 .8-3 2s1.1 1.8 3 2 3 .8 3 2-1.3 2-3 2c-1.2 0-2.4-.4-3-1.1M12 5v14"/></svg>',pnl:'<svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-9"/><path d="M17 6h4v4"/></svg>',avg:'<svg viewBox="0 0 24 24"><path d="M4 18V9m5 9V5m6 13v-7m5 7V3"/></svg>',flow:'<svg viewBox="0 0 24 24"><path d="M7 7h12l-3-3m3 3-3 3M17 17H5l3 3m-3-3 3-3"/></svg>',return:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14l3-3 2 2 3-4"/></svg>'};
 
+  function gasLong(name,...args){return new Promise((resolve,reject)=>{let settled=false;const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error('O servidor não respondeu em 3 minutos. A atualização pode ter continuado; recarregue e verifique a versão.'))}},180000);const success=value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value)};const failure=error=>{if(settled)return;settled=true;clearTimeout(timer);reject(new Error(error&&error.message?error.message:String(error)))};try{const runner=google.script.run.withSuccessHandler(success).withFailureHandler(failure);runner[name](...args)}catch(error){failure(error)}})}
   function gas(name,...args){return new Promise((resolve,reject)=>{let settled=false;const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error('O servidor não respondeu em 45 segundos. Verifique a implantação e as autorizações.'))}},45000);const success=value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value)};const failure=error=>{if(settled)return;settled=true;clearTimeout(timer);reject(new Error(error&&error.message?error.message:String(error)))};try{const runner=google.script.run.withSuccessHandler(success).withFailureHandler(failure);runner[name](...args)}catch(error){failure(error)}})}
   function novoRequestId_(){try{return crypto.randomUUID()}catch(e){return 'r'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)}}
   function todayIso(){const d=new Date(),off=d.getTimezoneOffset();return new Date(d-off*60000).toISOString().slice(0,10)}
@@ -5803,6 +5810,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.3.0',d:'13/12',t:'Aba Upgrade: verificar e atualizar pelo GitHub',b:[
+      'Compara a versão instalada com o repositório público.',
+      'Atualiza baixando os arquivos e aplicando via Apps Script API, com backup antes.',
+      'Tenta publicar a implantação /exec; se o Google pedir escopo novo, recarregue e repita.']},
     {v:'4.2.0',d:'13/12',t:'Aba Backup e restauração nas Configurações',b:[
       'Lista backups do Drive, valida e restaura pela tela.',
       'Backup pontual em pasta escolhida; automáticos continuam na mesma pasta.']},
@@ -6612,19 +6623,22 @@ let _settingsPrefetched = false;
   }
   function openNotif(){ openSettings('notif'); }
   function setSettingsTab(tab){
-    tab = ['notif','auto','backup'].indexOf(tab)>=0 ? tab : 'notif';
-    const tn = $('settingsTabNotif'), ta = $('settingsTabAuto'), tb = $('settingsTabBackup');
+    tab = ['notif','auto','backup','upgrade'].indexOf(tab)>=0 ? tab : 'notif';
+    const tn = $('settingsTabNotif'), ta = $('settingsTabAuto'), tb = $('settingsTabBackup'), tu = $('settingsTabUpgrade');
     if (tn) tn.classList.toggle('active', tab === 'notif');
     if (ta) ta.classList.toggle('active', tab === 'auto');
     if (tb) tb.classList.toggle('active', tab === 'backup');
+    if (tu) tu.classList.toggle('active', tab === 'upgrade');
     if ($('settingsNotif')) $('settingsNotif').classList.toggle('hidden', tab !== 'notif');
     if ($('settingsAuto')) $('settingsAuto').classList.toggle('hidden', tab !== 'auto');
     if ($('settingsBackup')) $('settingsBackup').classList.toggle('hidden', tab !== 'backup');
+    if ($('settingsUpgrade')) $('settingsUpgrade').classList.toggle('hidden', tab !== 'upgrade');
     if ($('notifSaveBtn')) $('notifSaveBtn').style.display = tab === 'notif' ? '' : 'none';
     if ($('settingsCloseBtn')) $('settingsCloseBtn').textContent = tab === 'notif' ? 'Cancelar' : 'Fechar';
     if (tab === 'notif') loadNotifSettings(false);
     else if (tab === 'auto') loadAutomations(false);
-    else loadBackupTab();
+    else if (tab === 'backup') loadBackupTab();
+    else loadUpgradeTab();
   }
   async function loadNotifSettings(force){
     if (!force && _settingsCache.notifDirty) return;
@@ -6806,6 +6820,42 @@ let _settingsPrefetched = false;
       await refreshData(true);
       await loadBackupTab(_backupCache.folder);
     } catch (e) { if (box) box.innerHTML = '<div class="backup-result tax-warn">Erro ao restaurar: ' + esc(e.message) + '</div>'; }
+  }
+  let _upgradeCache = null;
+  async function loadUpgradeTab(){
+    const box = $('upgradeBody'); if (!box) return;
+    box.innerHTML = '<div class="empty">Consultando o GitHub público…</div>';
+    try {
+      const r = await gasLong('verificarUpgrade');
+      _upgradeCache = r;
+      renderUpgradePanel(r);
+    } catch (e) {
+      box.innerHTML = '<div class="backup-result tax-warn">Não consegui verificar: ' + esc(e.message) + '</div><div class="backup-card"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Tentar de novo</button></div>';
+    }
+  }
+  function renderUpgradePanel(r){
+    const box = $('upgradeBody'); if (!box) return;
+    r = r || {};
+    if (!r.ok) { box.innerHTML = '<div class="backup-result tax-warn">' + esc(r.message || 'Falha ao verificar.') + '</div>'; return; }
+    const newV = !!r.updateAvailable;
+    box.innerHTML =
+      '<div class="backup-card"><h4>Versão</h4><p>Instalada: <b>v' + esc(r.current || '—') + '</b> · pública: <b>v' + esc(r.latest || '—') + '</b> <span class="upgrade-badge ' + (newV ? 'new' : 'ok') + '">' + (newV ? 'atualização disponível' : 'última versão') + '</span></p>' +
+      (newV ? '<div class="upgrade-notes">' + esc(r.notes || 'Sem notas publicadas.') + '</div><div class="backup-row"><button type="button" class="primary-btn" id="upgradeApplyBtn" onclick="aplicarUpgradeUI()">Atualizar para v' + esc(r.latest) + '</button><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button></div>' : '<div class="backup-row"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button></div>') +
+      '</div>' +
+      '<div class="backup-result">O Upgrade baixa os arquivos de <b>github.com/eduardodba/satoshi-ledger-guia</b>, faz um backup automático antes de aplicar e tenta publicar a implantação atual. Se o Google pedir reautorização por causa de novos escopos, recarregue o app e repita.</div>';
+  }
+  async function aplicarUpgradeUI(){
+    if (!_upgradeCache || !_upgradeCache.updateAvailable) { toast('Verifique a versão primeiro.','error'); return; }
+    if (!confirm('Atualizar de v' + _upgradeCache.current + ' para v' + _upgradeCache.latest + '? O app fará backup e baixará o código público.')) return;
+    const box = $('upgradeBody'); if (box) box.innerHTML = '<div class="empty">Atualizando… baixando o GitHub e publicando. Não feche esta aba.</div>';
+    try {
+      const r = await gasLong('aplicarUpgrade');
+      if (!r || !r.ok) { if (box) box.innerHTML = '<div class="backup-result tax-warn">' + esc((r && r.message) || 'Falha ao atualizar.') + '</div>'; return; }
+      if (r.alreadyLatest) { if (box) box.innerHTML = '<div class="backup-result">' + esc(r.message) + '</div>'; return; }
+      const reload = r.deploymentUpdated;
+      if (box) box.innerHTML = '<div class="backup-card"><h4>Atualização aplicada</h4><p>' + esc(r.message) + '</p>' + (r.backup ? '<p>Backup de segurança: <b>' + esc(r.backup) + '</b></p>' : '') + '<div class="backup-row"><button type="button" class="primary-btn" onclick="location.reload()">Recarregar agora</button><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button></div></div>' + (reload ? '' : '<div class="backup-result tax-warn">O código foi atualizado, mas a implantação /exec não foi republicada automaticamente. Abra o app novamente e, se o manifest tiver novos escopos, autorize; depois use Upgrade de novo.</div>');
+      _upgradeCache = null;
+    } catch (e) { if (box) box.innerHTML = '<div class="backup-result tax-warn">Erro ao atualizar: ' + esc(e.message) + '</div>'; }
   }
   async function loadAutomations(force){
     if (!force && _settingsCache.auto && _settingsCache.autoRendered) return;
@@ -7029,7 +7079,7 @@ let _settingsPrefetched = false;
   async function init(){state.theme=localStorage.getItem('satoshi-theme')||'dark';state.privacy=localStorage.getItem('satoshi-privacy')==='true';state.wealthScale='linear';document.body.dataset.theme=state.theme;bindControls();bindExplainers();bindSpecialModal();initPrivacyTitlesObserver();await refreshData()}
 
   // Expõe no escopo global os handlers usados por onclick inline (necessário no iframe do Apps Script).
-  Object.assign(window,{goToSection,openTradeModal,editTrade,askDelete,saveTrade,openCoinModal,updateCoinDelta,saveCoin,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,validarBackupUI,restaurarBackupUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearTradePreview,clearIrpfPreview,clearIrpfPm});
+  Object.assign(window,{goToSection,openTradeModal,editTrade,askDelete,saveTrade,openCoinModal,updateCoinDelta,saveCoin,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,validarBackupUI,restaurarBackupUI,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearTradePreview,clearIrpfPreview,clearIrpfPm});
 
   document.addEventListener('DOMContentLoaded',init);
 </script>

@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.2.0',
+  VERSION: '4.3.0',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -7865,6 +7865,176 @@ function makeBackupPontual(folderId, label) {
     try { PropertiesService.getScriptProperties().setProperty('BACKUP_MANUAL_FOLDER', pasta.getId()); } catch (eProp) {}
     return { ok: true, message: 'Backup pontual criado em "' + pasta.getName() + '".', id: file.getId(), nome: nome, folderId: pasta.getId(), folderUrl: pasta.getUrl() };
   } finally { lock.releaseLock(); }
+}
+
+// -----------------------------------------------------------------------------
+// UPGRADE (GitHub público → Apps Script API)
+// -----------------------------------------------------------------------------
+
+var UPGRADE = Object.freeze({
+  REPO: 'https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/main/',
+  SRC: 'https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/main/src/'
+});
+
+var UPGRADE_FILES = Object.freeze([
+  { name: 'Code', remote: 'Code.gs', type: 'SERVER_JS' },
+  { name: 'Cotacao', remote: 'Cotacao.gs', type: 'SERVER_JS' },
+  { name: 'Dashboard', remote: 'Dashboard.html', type: 'HTML' },
+  { name: 'Email', remote: 'Email.gs', type: 'SERVER_JS' },
+  { name: 'GravaHistoricoMensal', remote: 'GravaHistoricoMensal.gs', type: 'SERVER_JS' },
+  { name: 'appsscript', remote: 'appsscript.json', type: 'JSON' }
+]);
+
+function publicRaw_(url) {
+  var r = UrlFetchApp.fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now(), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('GitHub respondeu ' + r.getResponseCode() + ' ao baixar ' + url);
+  return r.getContentText();
+}
+
+function versionDe_(src) {
+  var m = String(src || '').match(/VERSION\s*:\s*['"]([^'"]+)['"]/);
+  return m ? m[1] : '';
+}
+
+function compararVersoes_(a, b) {
+  var pa = String(a || '').split('.').map(function (x) { return parseInt(x, 10) || 0; });
+  var pb = String(b || '').split('.').map(function (x) { return parseInt(x, 10) || 0; });
+  var n = Math.max(pa.length, pb.length);
+  for (var i = 0; i < n; i++) {
+    var va = pa[i] || 0, vb = pb[i] || 0;
+    if (va !== vb) return va > vb ? 1 : -1;
+  }
+  return 0;
+}
+
+function changelogRecente_(versao) {
+  try {
+    var s = publicRaw_(UPGRADE.REPO + 'CHANGELOG.md');
+    var re = new RegExp('##\\s*' + String(versao).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|$)');
+    var m = s.match(re);
+    if (!m) return '';
+    return m[1].trim().replace(/\n{3,}/g, '\n\n').slice(0, 1200);
+  } catch (e) { return ''; }
+}
+
+/** Só consulta: versão atual x última do repositório público. */
+function verificarUpgrade() {
+  exigirDonoWeb_();
+  var atual = APP.VERSION;
+  var src = publicRaw_(UPGRADE.SRC + 'Code.gs');
+  var latest = versionDe_(src);
+  if (!latest) throw new Error('Não consegui ler a versão no Code.gs público.');
+  return {
+    ok: true,
+    current: atual,
+    latest: latest,
+    updateAvailable: compararVersoes_(latest, atual) > 0,
+    notes: changelogRecente_(latest),
+    repo: 'https://github.com/eduardodba/satoshi-ledger-guia',
+    checkedAt: new Date().toISOString()
+  };
+}
+
+function scriptApi_(method, path, payload) {
+  var resp = UrlFetchApp.fetch('https://script.googleapis.com/v1/' + path, {
+    method: method,
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    payload: payload !== undefined ? JSON.stringify(payload) : undefined,
+    muteHttpExceptions: true
+  });
+  var code = resp.getResponseCode();
+  var text = resp.getContentText();
+  if (code < 200 || code >= 300) {
+    var msg = text;
+    try { msg = JSON.parse(text).error.message || text; } catch (e) {}
+    throw new Error('Apps Script API ' + code + ': ' + msg);
+  }
+  return text ? JSON.parse(text) : {};
+}
+
+function deploymentIdAtual_() {
+  try {
+    var url = ScriptApp.getService().getUrl() || '';
+    var m = url.match(/\/macros\/s\/([A-Za-z0-9_-]+)\/exec/);
+    return m ? m[1] : '';
+  } catch (e) { return ''; }
+}
+
+/** Baixa o público, faz backup e aplica no projeto; tenta publicar a implantação /exec. */
+function aplicarUpgrade() {
+  exigirDonoWeb_();
+  var check = verificarUpgrade();
+  if (!check.updateAvailable) {
+    return { ok: true, alreadyLatest: true, current: check.current, latest: check.latest, message: 'Você já está na última versão (' + check.current + ').' };
+  }
+
+  var fontes = {};
+  UPGRADE_FILES.forEach(function (f) {
+    var src = publicRaw_(UPGRADE.SRC + f.remote);
+    if (!src || src.length < 50) throw new Error('Arquivo público vazio: ' + f.remote);
+    fontes[f.name] = src;
+  });
+  var versaoPublica = versionDe_(fontes.Code);
+  if (!versaoPublica || compararVersoes_(versaoPublica, check.latest) !== 0) throw new Error('O Code.gs público não confere com a versão anunciada (' + check.latest + ').');
+  if (!/<html[\s>]/i.test(fontes.Dashboard) || !/settingsModal/.test(fontes.Dashboard)) throw new Error('Dashboard.html público inválido.');
+  try { JSON.parse(fontes.appsscript); } catch (e) { throw new Error('appsscript.json público inválido.'); }
+
+  // Segurança: backup do estado atual antes de trocar código.
+  var backup = null;
+  try { backup = backupDiario_(); } catch (eBk) { backup = { ok: false, erro: eBk.message }; }
+  if (!backup || !backup.ok) return { ok: false, message: 'Não consegui criar o backup de segurança; nada foi alterado. ' + ((backup && (backup.erro || backup.message)) || '') };
+
+  var id = ScriptApp.getScriptId();
+  var current = scriptApi_('GET', 'projects/' + id + '/content');
+  var mapa = {};
+  (current.files || []).forEach(function (f) { mapa[f.name] = f; });
+  UPGRADE_FILES.forEach(function (f) {
+    mapa[f.name] = { name: f.name, type: f.type, source: fontes[f.name] };
+  });
+  var files = Object.keys(mapa).map(function (k) { return mapa[k]; });
+  scriptApi_('PUT', 'projects/' + id + '/content', { files: files });
+
+  var versionNumber = null, deploymentUpdated = false, deploymentError = '';
+  try {
+    var v = scriptApi_('POST', 'projects/' + id + '/versions', {});
+    versionNumber = v.versionNumber || null;
+  } catch (eVer) {
+    deploymentError = 'Versão: ' + eVer.message;
+  }
+
+  var depId = deploymentIdAtual_();
+  if (!depId) {
+    deploymentError = (deploymentError ? deploymentError + ' · ' : '') + 'Não identifiquei a implantação /exec.';
+  } else if (versionNumber) {
+    try {
+      var dep = scriptApi_('GET', 'projects/' + id + '/deployments/' + depId);
+      var cfg = dep.deploymentConfig || {};
+      scriptApi_('PUT', 'projects/' + id + '/deployments/' + depId, {
+        deploymentConfig: {
+          scriptId: id,
+          versionNumber: Number(versionNumber),
+          manifestFileName: 'appsscript',
+          description: cfg.description || 'Satoshi Ledger'
+        }
+      });
+      deploymentUpdated = true;
+    } catch (eDep) {
+      deploymentError = (deploymentError ? deploymentError + ' · ' : '') + 'Deploy: ' + eDep.message;
+    }
+  }
+
+  return {
+    ok: true,
+    current: check.current,
+    latest: versaoPublica,
+    contentUpdated: true,
+    versionNumber: versionNumber,
+    deploymentUpdated: deploymentUpdated,
+    backup: backup && backup.arquivo ? backup.arquivo : '',
+    message: 'Código atualizado de ' + check.current + ' para ' + versaoPublica + '.' +
+      (deploymentUpdated ? ' Implantação publicada; recarregue a página.' : ' Mas a publicação automática falhou: ' + (deploymentError || 'erro desconhecido') + '. Reabra o app; se o manifest mudou, autorize e tente atualizar de novo.')
+  };
 }
 
 /** Janela de verificação/restauração. */
