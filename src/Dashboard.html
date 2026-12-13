@@ -3516,10 +3516,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const pend='<span class="tax-warn">Câmbio pendente</span>';
     const brlCell=(brlVal,usdVal,btcVal,ready,rowHasData)=>{
       if(cur!=='BRL')return money(n(usdVal),'USD');
-      if(!ready)return pend;
-      const b=n(brlVal),u=n(usdVal),btc=n(btcVal);
+      const b=n(brlVal),u=n(usdVal);
       if(b!==0)return directMoney(b,'BRL');
-      if(u===0&&btc===0)return rowHasData?pend:directMoney(0,'BRL');
+      if(u===0)return directMoney(0,'BRL'); // zero real, não câmbio pendente
       return pend;
     };
     const hasPendingBrl=(h)=>cur==='BRL'&&(
@@ -3580,6 +3579,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       if(!isPart&&parcelaFinal){acc.usd+=n(parcelaFinal.usd);acc.brl+=n(parcelaFinal.brl)}
       return acc;
     };
+    const accAntesPorLinha={};
+    (function(){const accPorInv={};todos.slice().sort(function(a,b){return String(a.liquidadoEm||a.abertoEm||'').localeCompare(String(b.liquidadoEm||b.abertoEm||''))||n(a.row)-n(b.row)}).forEach(function(x){const inv=String(x.investor||'');if(!accPorInv[inv])accPorInv[inv]={usd:0,brl:0,btc:0};accAntesPorLinha[x.row]={usd:accPorInv[inv].usd,brl:accPorInv[inv].brl,btc:accPorInv[inv].btc};if(String(x.tipo||'')==='Parcial'){accPorInv[inv].usd+=n(x.valorPago);accPorInv[inv].brl+=n(x.valorPagoBrl);accPorInv[inv].btc+=n(x.btcVendido)}else{accPorInv[inv]={usd:0,brl:0,btc:0}}})})();
     const linhas=list.map(function(h){
       const isPartial=String(h.tipo||'')==='Parcial';
       let legado=false;
@@ -3633,9 +3634,14 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const equityPending=(n(h.equityUsd)>0||n(h.equityBtc)>0||rowHasData)&&!(n(h.equityBrl)>0);
       const pagoPending=(n(h.valorPago)>0||n(h.btcVendido)>0)&&!(n(h.valorPagoBrl)>0);
       const custoPending=n(h.custoProprio)>0&&!(n(h.custoProprioBrl)>0);
-      const lucroReady=readyBoth&&temLucroFonte&&!equityPending&&!pagoPending&&!custoPending&&n(h.custoTotalBrl)>0;
-      const pagoAcum=pagoAcumuladoDe(h,{usd:pagoTotal,brl:pagoParcelaBrl});
-      const lucro=(cur==='BRL'?n(h.lucroBrl):n(h.lucroUsd))>=0?'pos':'neg';
+      const accAntes=accAntesPorLinha[h.row]||{usd:0,brl:0,btc:0};
+      const pagoAcum={usd:accAntes.usd+pagoTotal,brl:accAntes.brl+pagoParcelaBrl};
+      const lucroUsdCalc=n(h.equityUsd)+pagoAcum.usd-n(h.custoTotal);
+      const lucroBrlCalc=n(h.equityBrl)+pagoAcum.brl-n(h.custoTotalBrl);
+      const pmRetorno=n(h.precoMedio)>0?n(h.precoMedio):(n(h.btcTotal)>0?n(h.custoTotal)/n(h.btcTotal):0);
+      const lucroBtcCalc=pmRetorno>0?lucroUsdCalc/pmRetorno:n(h.lucroBtc);
+      const lucroReady=temLucroFonte&&!equityPending&&!pagoPending&&n(h.custoTotalBrl)>0&&pagoAcum.brl>0;
+      const lucro=(cur==='BRL'?lucroBrlCalc:lucroUsdCalc)>=0?'pos':'neg';
       const atual=!!(abertoAtual&&String(h.abertoEm||'').slice(0,10)===abertoAtual&&String(h.tipo||'')==='Parcial');
       const recente=!!(recenteRow!==null&&n(h.row)===n(recenteRow));
       const tag=atual?'atual':(recente?'recente':'');
@@ -3656,9 +3662,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         td('BTC vendido',aaveQty_(h.btcVendido,7))+
         td('PM retorno '+moedaMain,brlCell(h.precoMedioBrl,h.precoMedio,0,readyCusto,rowHasData))+
         td('Equity final '+moedaMain,brlCell(h.equityBrl,h.equityUsd,h.equityBtc,readyLiq,rowHasData))+
-        td('Lucro '+moedaMain,brlCell(h.lucroBrl,h.lucroUsd,0,lucroReady,rowHasData),lucro)+
-        td('Lucro BTC',aaveQty_(h.lucroBtc,7),lucro)+
-        td('ROI',(cur==='BRL'?(lucroReady?((n(h.lucroBrl)/n(h.custoTotalBrl)*100).toFixed(1).replace('.',',')+'%'):pend):(n(h.roi).toFixed(1).replace('.',',')+'%')),lucro)+
+        td('Lucro '+moedaMain,brlCell(lucroBrlCalc,lucroUsdCalc,0,lucroReady,rowHasData),lucro)+
+        td('Lucro BTC',aaveQty_(lucroBtcCalc,7),lucro)+
+        td('ROI',(cur==='BRL'?(lucroReady?((lucroBrlCalc/n(h.custoTotalBrl)*100).toFixed(1).replace('.',',')+'%'):pend):(n(h.roi).toFixed(1).replace('.',',')+'%')),lucro)+
       '</tr>';
     }).join('');
     var fiscal = list.filter(function(h){return h.tipo==='Parcial';});
@@ -6036,6 +6042,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.38',d:'13/12',t:'Aave: acumulado por ciclo, lucro e BTC recalculados',b:[
+      'Pago acumulado reinicia após cada Total e não repete ciclos antigos.',
+      'Lucro exibido = equity + pagoAcumCiclo − custoTotal (USD/BRL).',
+      'Lucro BTC = lucro US$ / PM retorno; zero real não é câmbio pendente.']},
     {v:'4.5.36',d:'13/12',t:'DCA 2024 venda: preço/câmbio atuais e última semana',b:[
       'SellPlan usa spot/câmbio atuais e zera cota após encerramento.',
       'Venda no último dia cai na última semana do gráfico.',

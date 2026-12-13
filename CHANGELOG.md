@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.38 · 13/12/2026 — Aave acumulado por ciclo/lucro/BTC
+
+- Pago acumulado reinicia após cada Total (`accAntesPorLinha`).
+- Lucro exibido = equity + pagoAcumCiclo − custoTotal (USD/BRL).
+- ROI BRL sobre custoTotalBrl; Lucro BTC = lucro US$ / PM retorno.
+- `brlCell`: zero real mostra R$0; pendente só se há US$ sem BRL.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.37 · 13/12/2026 — Integração final dos patches novos
 
 - Mensal em BRL usa `retBrl` no mapa e no gráfico.
