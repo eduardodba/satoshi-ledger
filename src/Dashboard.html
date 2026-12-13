@@ -2042,6 +2042,26 @@
       if(!cycleBuys.length)return{active:false,reason:'closed-by-sale',closedBySaleIso:primeiraVenda};
     }
 
+    // Janela de aportes do halving: saldo novo (ou qualquer compra) DEPOIS do
+    // buyEnd não entra no ciclo já encerrado — nem no resumo, nem no gráfico.
+    {
+      const knownHalvings=['2012-11-28','2016-07-09','2020-05-11','2024-04-20','2028-04-20','2032-04-20'];
+      const hTarget=state.data&&state.data.halving&&state.data.halving.targetDate?String(state.data.halving.targetDate).slice(0,10):'';
+      if(hTarget&&!knownHalvings.includes(hTarget))knownHalvings.push(hTarget);
+      const startIso=cycleBuys[0].iso;
+      let buyEndIso='';
+      knownHalvings.sort().forEach(function(hs){
+        const bs=dcaIso(new Date(parseDate(hs).getTime()-725*86400000));
+        const be=dcaIso(new Date(parseDate(hs).getTime()-500*86400000));
+        if(startIso>=bs&&startIso<=be)buyEndIso=be;
+        else if(!buyEndIso&&startIso>be&&startIso<hs)buyEndIso=be;
+      });
+      if(buyEndIso){
+        cycleBuys=cycleBuys.filter(b=>b.iso<=buyEndIso);
+        if(!cycleBuys.length)return{active:false,reason:'after-window',windowEndIso:buyEndIso};
+      }
+    }
+
     // Condição de início: o ciclo só é válido se tiver 2 SEMANAS SEGUIDAS de
     // aportes (semana seg–dom). Sem isso, é aporte esparso, não um DCA — não aparece.
     const cycleWeeks=[...new Set(cycleBuys.map(b=>dcaWeekKey(b.date)))].map(k=>parseDate(k)).sort((a,b)=>a-b);
@@ -5990,6 +6010,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.26',d:'13/12',t:'DCA: compra após a janela não entra no ciclo encerrado',b:[
+      'buildDca filtra cycleBuys até o buyEnd do halving.',
+      'Se só houver compra após a janela, retorna after-window.',
+      'Zero-state já substitui state.view.dca no fluxo atual.']},
     {v:'4.5.25',d:'13/12',t:'Caixa BRL e patrimônio na mesma base',b:[
       'Caixa BRL usa balanceBrl histórico; normal = total − especial.',
       'Patrimônio BRL soma posição BRL + equity + caixa BRL, sem reconverter o caixa pelo câmbio atual.']},

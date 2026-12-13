@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.26 · 13/12/2026 — DCA após a janela não entra no ciclo encerrado
+
+- `buildDca` filtra `cycleBuys` até o `buyEnd` do halving.
+- Se só houver compra depois da janela, retorna `after-window`.
+- Zero-state do DCA substitui `state.view.dca` no fluxo atual.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.25 · 13/12/2026 — Caixa BRL e patrimônio na mesma base
 
 - `cashBrlFields_`: `specialBrl` pelo câmbio do caixa e `normalBrl = balanceBrl − specialBrl`.
