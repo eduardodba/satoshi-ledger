@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.46 · 13/12/2026 — Aave histórico antigo: câmbio/equity/lucro
+
+- Preço do evento: liquidação > pago/BTC vendido > dívida/BTC vendido > PM.
+- Equity US$ derivado e gravado quando ausente.
+- Câmbio: PTAX > ledger > movimentação mais próxima > Diário mais próximo.
+- Lucro/ROI/lucro BTC recalculados no backfill sobre aporte total.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.45 · 13/12/2026 — Fiscal: prévia/salvar/e-mail só Reportar
 
 - Prévia e aviso de limite ignoram venda sem Reportar.
