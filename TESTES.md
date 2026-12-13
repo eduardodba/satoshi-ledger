@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 4.4.3
+**Versão alvo:** 4.4.4
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -177,6 +177,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.4.1-01 | P3 | Backup limpo | Configurações → Backup | Sem “Destino/Origem/Trocar”, sem nome repetido abaixo do select e sem a frase “Escolha uma versão acima…” |
 | R-4.4.2-01 | P1 | Backup do upgrade | Configurações → Upgrade → Atualizar | Backup independente tenta Backup/projeto/raiz; falha mostra motivo e “Atualizar sem backup” |
 | R-4.4.3-01 | P2 | Grid Aave em uma linha | Editar empréstimo com vários aportes | Data/BTC/Custo/Cotação/Investidor/Origem/Editar/Excluir na mesma linha; sem linha extra de prévia |
+| R-4.4.4-01 | P2 | Validação sem falso erro | Validar backup sem planilha.xlsx | Relatório verde “íntegro”, sem caixa âmbar; Planilha aparece como opcional/não incluída; restore liberado |
 
 ---
 
