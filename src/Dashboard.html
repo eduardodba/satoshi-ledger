@@ -3678,7 +3678,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const fallbackWarn=fallbackCount?'<div class="form-help tax-warn" style="margin:0 0 8px">⚠ '+fallbackCount+' linha(s) com câmbio pendente no servidor. Abra novamente após a PTAX ser gravada; não usamos o câmbio de hoje.</div>':'';
       fiscalHtml='<details class="av-fiscal" style="margin-top:16px"><summary><b>Fiscal Aave — parciais</b> · fora do R$ 35 mil comum <span>abrir</span></summary><div class="form-help" style="margin:8px 0">Resultado <b>parcial</b>; o ciclo continua aberto até a liquidação total. Estes valores não são o fechamento final.</div>'+fallbackWarn+'<div class="av-hist-wrap"><table class="av-hist"><thead><tr><th>Data</th><th>Investidor</th><th>BTC vendido</th><th>Pago '+moedaFiscal+'</th><th>Custo vendido '+moedaFiscal+'</th><th>Lucro '+moedaFiscal+'</th><th>ROI</th></tr></thead><tbody>'+frows+'</tbody></table></div></details>';
     }
-    box.innerHTML=sel+atualBar+fallbackMainWarn+'<div class="form-help" style="margin:0 0 8px">Lucro R$ = equity final R$ + pago acumulado R$ − custo próprio R$. Cada parcela usa o câmbio gravado do evento; por isso o sinal em R$ pode diferir do US$.</div>'+'<div class="av-hist-hint">↔ Role para o lado para ver Lucro e ROI</div>'+'<table class="av-hist"><thead><tr><th>Tipo</th><th>Liquidado</th><th>Aberto</th><th>Investidor</th><th>BTC saldo existente</th><th>BTC novo</th><th>Aporte saldo existente '+moedaMain+'</th><th>Aporte total '+moedaMain+'</th><th>Principal pago '+moedaMain+'</th><th>Juros pago '+moedaMain+'</th><th>Pago nesta parcela '+moedaMain+'</th><th>Pago acumulado '+moedaMain+'</th><th>Restante '+moedaMain+'</th><th>BTC vendido</th><th>PM retorno '+moedaMain+'</th><th>Equity final '+moedaMain+'</th><th>Lucro '+moedaMain+'</th><th>Lucro BTC</th><th>ROI</th></tr></thead><tbody>'+linhas+'</tbody></table>'+fiscalHtml;
+    box.innerHTML=sel+atualBar+fallbackMainWarn+'<div class="form-help" style="margin:0 0 8px">Lucro R$ = equity final R$ + pago acumulado R$ − aporte total R$ (saldo existente + novo). Cada parcela usa o câmbio gravado do evento; por isso o sinal em R$ pode diferir do US$.</div>'+'<div class="av-hist-hint">↔ Role para o lado para ver Lucro e ROI</div>'+'<table class="av-hist"><thead><tr><th>Tipo</th><th>Liquidado</th><th>Aberto</th><th>Investidor</th><th>BTC saldo existente</th><th>BTC novo</th><th>Aporte saldo existente '+moedaMain+'</th><th>Aporte total '+moedaMain+'</th><th>Principal pago '+moedaMain+'</th><th>Juros pago '+moedaMain+'</th><th>Pago nesta parcela '+moedaMain+'</th><th>Pago acumulado '+moedaMain+'</th><th>Restante '+moedaMain+'</th><th>BTC vendido</th><th>PM retorno '+moedaMain+'</th><th>Equity final '+moedaMain+'</th><th>Lucro '+moedaMain+'</th><th>Lucro BTC</th><th>ROI</th></tr></thead><tbody>'+linhas+'</tbody></table>'+fiscalHtml;
     restaurarBusca();
   }
 
@@ -6021,6 +6021,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.31',d:'13/12',t:'Aave: lucro BRL e origem próprio/novo por investidor',b:[
+      'Lucro/ROI usam o aporte total (próprio + novo), não só o custo próprio.',
+      'Aporte próprio/novo do ciclo usa prev por investidor, sem rateio global por share.',
+      'Texto do histórico corrigido para aporte total.']},
     {v:'4.5.30',d:'13/12',t:'Aave: pago nesta parcela e acumulado com a final',b:[
       'Pago acumulado inclui a parcela final; lucro do ciclo continua sem duplicá-la.',
       'Pago nesta parcela BRL usa o valor do ramo (parcial ou final).',

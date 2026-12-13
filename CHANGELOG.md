@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.31 · 13/12/2026 — Aave: lucro BRL e origem por investidor
+
+- Lucro/ROI BRL usam o aporte total (próprio + novo).
+- Aporte próprio/novo do ciclo usa `prev` por investidor, sem rateio global por share.
+- Texto do histórico corrigido para “aporte total”.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.30 · 13/12/2026 — Aave: pago da parcela x acumulado
 
 - Pago acumulado inclui a parcela final; lucro do ciclo continua sem duplicá-la.

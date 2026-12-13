@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.30',
+  VERSION: '4.5.31',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -3265,10 +3265,10 @@ function registrarCicloAave_(loan, ctx) {
     // não entram como custo de novo: eles são resultado recebido (pago) no ciclo.
     var btcI = g.btc + prev.btc;
     var custoI = g.custo + prev.custo;
-    var propBtcI = g.propBtc + pPropBtc * share;
-    var propCustoI = g.propCusto + pPropCusto * share;
-    var novoBtcI = g.novoBtc + pNovoBtc * share;
-    var novoCustoI = g.novoCusto + pNovoCusto * share;
+    var propBtcI = g.propBtc + prev.propBtc;
+    var propCustoI = g.propCusto + prev.propCusto;
+    var novoBtcI = g.novoBtc + prev.novoBtc;
+    var novoCustoI = g.novoCusto + prev.novoCusto;
     // A linha Total é a PARCELA FINAL: principal/juros/pago que fecharam o ciclo.
     var principalFinalI = cleanNumber_(loan.borrowedUsd) * share;
     var jurosFinalI = Math.max(0, debt - cleanNumber_(loan.borrowedUsd)) * share;
