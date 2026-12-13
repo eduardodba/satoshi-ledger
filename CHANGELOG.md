@@ -19,6 +19,15 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.2.0 · 13/12/2026 — Aba Backup e restauração nas Configurações
+
+- Nova aba Backup e restauração no dashboard.
+- Lista backups da pasta escolhida do Drive, com Validar e Restaurar.
+- Backup pontual em qualquer pasta escolhida (link/ID), sem mudar a pasta dos automáticos.
+- Automáticos continuam diários às 03:00 na pasta Backup do projeto.
+- Restore manual valida o zip, cria backup de segurança e usa o mesmo fluxo do menu.
+- Nenhum cálculo do ledger alterado.
+
 ## 4.1.3 · 12/12/2026 — Eixo Y com passos redondos e legenda DCA padrão
 
 - Patrimônio usa ticks redondos (ex.: 0, 20k…120k), sem 108,1k quebrado.

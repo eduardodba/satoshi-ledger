@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.1.3',
+  VERSION: '4.2.0',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -7762,23 +7762,109 @@ function garantirTriggerBackup_() {
   return true;
 }
 
-/** Lista os dias disponíveis na pasta. */
-function backupsDisponiveis_() {
-  var pasta = pastaBackup_();
+/** Lista backups (automáticos, pontuais e de segurança) de uma pasta. */
+function backupsDaPasta_(pasta) {
   var lista = [];
+  if (!pasta) return lista;
   var it = pasta.getFiles();
   while (it.hasNext()) {
     var f = it.next();
     var nome = f.getName();
-    if (nome.indexOf(BACKUP.PREFIXO) !== 0) continue;
+    if (!/^Backup/i.test(nome) || !/\.zip$/i.test(nome)) continue;
     var m = nome.match(/(\d{4}-\d{2}-\d{2})/);
     if (!m) continue;
     var atualizado = f.getLastUpdated();
-    var tipo = /\(antes de restaurar\)/.test(nome) ? 'seguranca' : (/\(anterior /.test(nome) ? 'anterior' : 'principal');
-    lista.push({ dia: m[1], nome: nome, id: f.getId(), tamanho: f.getSize(), temporario: tipo !== 'principal', tipo: tipo, atualizado: atualizado.getTime(), hora: Utilities.formatDate(atualizado, Session.getScriptTimeZone(), 'HH:mm') });
+    var tipo = /pontual/i.test(nome) ? 'manual' : (/\(antes de restaurar\)/.test(nome) ? 'seguranca' : (/\(anterior /.test(nome) ? 'anterior' : 'automatico'));
+    lista.push({
+      dia: m[1], nome: nome, id: f.getId(), tamanho: f.getSize(),
+      temporario: tipo !== 'automatico' && tipo !== 'manual', tipo: tipo,
+      source: tipo === 'manual' ? 'Manual' : (tipo === 'seguranca' ? 'Segurança' : (tipo === 'anterior' ? 'Anterior' : 'Automático')),
+      atualizado: atualizado.getTime(),
+      hora: Utilities.formatDate(atualizado, Session.getScriptTimeZone(), 'HH:mm')
+    });
   }
   lista.sort(function (a, b) { return b.dia.localeCompare(a.dia) || (b.atualizado || 0) - (a.atualizado || 0); });
   return lista;
+}
+
+/** Lista os dias disponíveis na pasta padrão (compatibilidade do menu). */
+function backupsDisponiveis_() {
+  return backupsDaPasta_(pastaBackup_());
+}
+
+/** Resolve uma pasta por ID, URL do Drive ou nome. */
+function resolverPastaBackup_(valor) {
+  var raw = String(valor || '').trim();
+  if (!raw) return pastaBackup_();
+  var m = raw.match(/\/folders\/([A-Za-z0-9_-]+)/);
+  var id = m ? m[1] : raw;
+  try { return DriveApp.getFolderById(id); } catch (e) {}
+  try {
+    var it = DriveApp.getFoldersByName(raw);
+    if (it.hasNext()) return it.next();
+  } catch (e2) {}
+  throw new Error('Pasta não encontrada. Use o link/ID de uma pasta do Drive que você possa editar.');
+}
+
+/** Pastas oferecidas no seletor: raiz + pasta do projeto + Backup automático. */
+function pastasBackupDisponiveis_() {
+  var out = {}, arr = [];
+  function add(f, kind) {
+    if (!f) return;
+    try {
+      var id = f.getId();
+      if (out[id]) return;
+      out[id] = true;
+      arr.push({ id: id, name: f.getName(), url: f.getUrl(), kind: kind || 'drive' });
+    } catch (e) {}
+  }
+  var auto = pastaBackup_();
+  add(auto, 'auto');
+  try {
+    var pais = DriveApp.getFileById(getSpreadsheet_().getId()).getParents();
+    if (pais.hasNext()) add(pais.next(), 'projeto');
+  } catch (e) {}
+  try {
+    var root = DriveApp.getFolders();
+    while (root.hasNext()) add(root.next(), 'drive');
+  } catch (e2) {}
+  return arr;
+}
+
+/** Dados da aba Backup do dashboard. */
+function getBackupPanel(folderId) {
+  exigirDonoWeb_();
+  var auto = pastaBackup_();
+  var selecionada = folderId ? resolverPastaBackup_(folderId) : auto;
+  var pastas = pastasBackupDisponiveis_();
+  return {
+    ok: true,
+    automatico: { id: auto.getId(), name: auto.getName(), url: auto.getUrl(), retencaoDias: BACKUP.DIAS, horario: '03:00' },
+    selecionada: { id: selecionada.getId(), name: selecionada.getName(), url: selecionada.getUrl() },
+    pastas: pastas,
+    backups: backupsDaPasta_(selecionada)
+  };
+}
+
+/** Backup pontual na pasta escolhida; não altera a pasta dos automáticos. */
+function makeBackupPontual(folderId, label) {
+  exigirDonoWeb_();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var pasta = resolverPastaBackup_(folderId);
+    var ss = getSpreadsheet_();
+    var zip = zipDoDia_(ss);
+    var validacao = validarConteudoBackup_(zip);
+    if (!validacao.ok) throw new Error('Backup incompleto: ' + validacao.erro);
+    var carimbo = agoraBackup_().replace(/:/g, '-').replace(/\s+/g, ' ');
+    var nome = 'Backup pontual · ' + carimbo + '.zip';
+    var existente = pasta.getFilesByName(nome);
+    if (existente.hasNext()) nome = 'Backup pontual · ' + carimbo + ' · ' + Utilities.getUuid().slice(0, 6) + '.zip';
+    var file = pasta.createFile(zip.setName(nome));
+    try { PropertiesService.getScriptProperties().setProperty('BACKUP_MANUAL_FOLDER', pasta.getId()); } catch (eProp) {}
+    return { ok: true, message: 'Backup pontual criado em "' + pasta.getName() + '".', id: file.getId(), nome: nome, folderId: pasta.getId(), folderUrl: pasta.getUrl() };
+  } finally { lock.releaseLock(); }
 }
 
 /** Janela de verificação/restauração. */
@@ -7855,12 +7941,12 @@ function reidratarData_(v) {
  */
 function arquivoBackupValido_(arquivo, pasta) {
   if (!arquivo) return false;
-  try { if (String(arquivo.getName() || '').indexOf(BACKUP.PREFIXO) !== 0) return false; } catch (e) { return false; }
   try {
-    var pais = arquivo.getParents();
-    while (pais.hasNext()) { if (pais.next().getId() === pasta.getId()) return true; }
-  } catch (e2) {}
-  return false;
+    var nome = String(arquivo.getName() || '');
+    // Aceita backup automático e pontual, em qualquer pasta que o dono escolher.
+    if (!/^Backup/i.test(nome) || !/\.zip$/i.test(nome)) return false;
+    return true;
+  } catch (e) { return false; }
 }
 
 /** Aplica as abas do backup (whitelist). Usado no restore e no rollback. */
