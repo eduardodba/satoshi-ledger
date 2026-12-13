@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 4.4.1
+**Versão alvo:** 4.4.2
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -175,6 +175,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.3.9-01 | P3 | Upgrade sem versão×versão | Configurações → Upgrade na última versão | Só “Você está atualizado / em dia”; nenhum par de números; atualização disponível mantém par+notas |
 | R-4.4.0-01 | P2 | Hastes da régua | Bases de custo com Spot×LTH próximos | Sem linha comprida do “agora”; hastes de 14px; um rótulo acima e outro abaixo; título com ≥25px |
 | R-4.4.1-01 | P3 | Backup limpo | Configurações → Backup | Sem “Destino/Origem/Trocar”, sem nome repetido abaixo do select e sem a frase “Escolha uma versão acima…” |
+| R-4.4.2-01 | P1 | Backup do upgrade | Configurações → Upgrade → Atualizar | Backup independente tenta Backup/projeto/raiz; falha mostra motivo e “Atualizar sem backup” |
 
 ---
 
