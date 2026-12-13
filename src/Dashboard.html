@@ -1569,7 +1569,7 @@
       <label class="bandit-toggle" for="tradeIrpf">
         <span class="bt-ico"><svg class="bandit-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6c4.3 0 7.1 3 7.1 7v3c0 3.4-3.1 6.2-7.1 6.2s-7.1-2.8-7.1-6.2v-3c0-4 2.8-7 7.1-7Z" mask="url(#banditMask)"/></svg></span>
         <span class="bt-txt"><b>Reportar para a Receita</b></span>
-        <input type="checkbox" class="bt-input" id="tradeIrpf">
+        <input type="checkbox" class="bt-input" id="tradeIrpf" onchange="updateTradeTaxPreview()">
       </label>
     </div>
     <div class="field"><label>Moeda informada</label><select id="tradeCurrency" onchange="onTradeCurrencyChange()"><option value="USD">USD</option><option value="BRL">BRL</option></select></div><div class="field"><label>Investidor</label><input id="tradeInvestor" list="investorList" maxlength="50" placeholder="Ex.: João"><datalist id="investorList"></datalist></div>
@@ -4329,7 +4329,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         '<div><span class="td-k">Custo R$</span><b class="td-v private">'+directMoney(n(d.costBrl),'BRL')+'</b></div>'+
         '<div><span class="td-k">Receita R$</span><b class="td-v private">'+directMoney(n(d.revenueBrl),'BRL')+'</b></div>'+
         '<div><span class="td-k">Lucro R$</span><b class="td-v private '+(p>=0?'pos':'neg')+'">'+(p>=0?'+':'-')+directMoney(Math.abs(p),'BRL')+'</b></div>'+
-        '<div><span class="td-k">Origem</span><b class="td-v">'+esc(d.origem||(d.aave?'Aave · reportar':'Comum · reportar'))+'</b></div>'+
+        '<div><span class="td-k">Origem</span><b class="td-v">'+esc(d.origem||(d.aave?'Aave · reportar':(d.irpf?'Comum · reportar':'Comum · não reportar')))+'</b></div>'+
         '</div></div>';
     }).join('');
     const custo=ds.reduce((a,d)=>a+n(d.costBrl),0),receita=ds.reduce((a,d)=>a+n(d.revenueBrl),0),lucro=ds.reduce((a,d)=>a+n(d.profitBrl),0);
@@ -5817,16 +5817,17 @@ function filterTradeRange(rows){
     let oldSaleBrl=0;
     if(editRow){
       const old=(state.data.contributions||[]).find(x=>n(x.row)===editRow&&(n(x.amountUsd)<0||n(x.quantity)<0));
-      if(old&&String(old.date).slice(0,7)===month&&(investor==='all'||old.investor===investor)){
+      if(old&&old.irpf&&String(old.date).slice(0,7)===month&&(investor==='all'||old.investor===investor)){
         let ofx=n(old.usdBrl)>0?n(old.usdBrl):((n(old.priceUsd)>0&&n(old.priceBrl)>0)?n(old.priceBrl)/n(old.priceUsd):fx);
         oldSaleBrl=Math.abs(n(old.amountUsd))*ofx;
       }
     }
+    const reportar=!!($('tradeIrpf')&&$('tradeIrpf').checked);
     const base=Math.max(0,n(t.salesBrl)-oldSaleBrl);
-    const novo=base+saleBrl;
+    const novo=base+(reportar?saleBrl:0);
     const over=novo>TAX_LIMIT_BRL;
     el.className='form-help '+(over?'tax-warn':'tax-ok');
-    el.innerHTML='Vendas em '+monthName(month)+': <b>'+directMoney(base,'BRL')+'</b> · esta venda: <b>'+directMoney(saleBrl,'BRL')+'</b> · total: <b>'+directMoney(novo,'BRL')+'</b>'+(over?' · <b>passa '+directMoney(novo-TAX_LIMIT_BRL,'BRL')+'</b> do limite de R$ 35.000':' · dentro do limite de R$ 35.000');
+    el.innerHTML=reportar?('Vendas reportadas em '+monthName(month)+': <b>'+directMoney(base,'BRL')+'</b> · esta venda: <b>'+directMoney(saleBrl,'BRL')+'</b> · total: <b>'+directMoney(novo,'BRL')+'</b>'+(over?' · <b>passa '+directMoney(novo-TAX_LIMIT_BRL,'BRL')+'</b> do limite de R$ 35.000':' · dentro do limite de R$ 35.000')):'Sem “Reportar à Receita”: esta venda não entra no limite de R$ 35.000 nem no subtotal IRPF.';
   }
   function clearTradePreview(){
     state.tradePreviewStale=true;
@@ -5883,14 +5884,14 @@ function filterTradeRange(rows){
       const saleBrl=payload.currency==='BRL'?payload.amount:payload.amount*fx;
       const oldTx=payload.row?((state.data.contributions||[]).find(x=>n(x.row)===n(payload.row)&&(n(x.amountUsd)<0||n(x.quantity)<0))):null;
       let oldSaleBrl=0;
-      if(oldTx&&String(oldTx.date).slice(0,7)===mes&&(payload.investor==='all'||oldTx.investor===payload.investor)){
+      if(oldTx&&oldTx.irpf&&String(oldTx.date).slice(0,7)===mes&&(payload.investor==='all'||oldTx.investor===payload.investor)){
         let ofx=n(oldTx.usdBrl)>0?n(oldTx.usdBrl):0;
         if(!(ofx>0)&&n(oldTx.priceUsd)>0&&n(oldTx.priceBrl)>0)ofx=n(oldTx.priceBrl)/n(oldTx.priceUsd);
         if(!(ofx>0))ofx=fxDaData_(oldTx.date)||mkt;
         oldSaleBrl=Math.abs(n(oldTx.amountUsd))*ofx;
       }
       const base=Math.max(0,t.salesBrl-oldSaleBrl);
-      const novo=base+saleBrl;
+      const novo=base+(payload.irpf?saleBrl:0);
       if(novo>TAX_LIMIT_BRL){
         avisoLimite='Vendas de '+monthName(mes)+': sem esta venda, o mês está em '+directMoney(base,'BRL')+'. Com '+directMoney(saleBrl,'BRL')+', o total vai para '+directMoney(novo,'BRL')+' — passa '+directMoney(novo-TAX_LIMIT_BRL,'BRL')+' do limite de R$ 35.000. A isenção será perdida e o lucro das vendas passará a ser tributável. Estimativa visual; não substitui a apuração oficial.';
       }
@@ -6050,6 +6051,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.45',d:'13/12',t:'Fiscal: prévia/salvar só Reportar',b:[
+      'Prévia e aviso de limite ignoram venda sem Reportar.',
+      'Origem no detalhe: Comum · reportar / Comum · não reportar.',
+      'E-mail e confirmação usam a mesma regra.']},
     {v:'4.5.44',d:'13/12',t:'Gráficos “Tudo” com histórico completo',b:[
       'Período Tudo não corta mais meses (antes 18/12).',
       'Patrimônio começa na 1ª movimentação, mesmo antes do diário.',

@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.45 · 13/12/2026 — Fiscal: prévia/salvar/e-mail só Reportar
+
+- Prévia e aviso de limite ignoram venda sem Reportar.
+- `saveTrade` inclui no limite só se `payload.irpf`.
+- E-mail/confirmação e `vendidoMes` usam a mesma regra.
+- Origem no detalhe: Comum · reportar / Comum · não reportar.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.44 · 13/12/2026 — Gráficos “Tudo” completos
 
 - Período Tudo não corta meses (antes 18/12).
