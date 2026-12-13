@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.9 · 13/12/2026 — Salvar canais persiste na primeira vez
+
+- Se o `updatedAt` local estiver velho, o salvamento busca o atual e repete o mesmo payload.
+- Desligar um canal e salvar uma vez persiste após recarregar.
+- `renderNotif` usa `st`; nenhuma referência a `s.lastDelivery`.
+- Nenhum cálculo de posição/histórico alterado.
+
 ## 4.5.8 · 13/12/2026 — Última entrega das notificações
 
 - Servidor grava `NOTIFY_LAST_<tipo>` ao testar (data, ok/falha e mensagem).

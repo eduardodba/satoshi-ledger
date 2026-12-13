@@ -5947,6 +5947,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.9',d:'13/12',t:'Salvar canais desligados persiste na primeira vez',b:[
+      'Se o updatedAt local estiver velho, o salvamento busca o atual e repete o mesmo payload.',
+      'Desligar um canal e salvar uma vez já persiste após recarregar.']},
     {v:'4.5.8',d:'13/12',t:'Testar notificação grava e mostra a última entrega',b:[
       'Servidor registra NOTIFY_LAST_<tipo> com data, ok/falha e mensagem.',
       'Painel mostra a última entrega em cada tipo, inclusive mensal e confirmação.']},
@@ -6973,7 +6976,17 @@ let _settingsPrefetched = false;
     if (ch) payload.telegramChatId = ch;
     btn.disabled = true; btn.textContent = 'Salvando…';
     try {
-      const r = await gas('saveNotificationSettings', payload);
+      let r;
+      try {
+        r = await gas('saveNotificationSettings', payload);
+      } catch (eSave) {
+        // Cache local pode estar velho na primeira gravação. Atualiza só o
+        // updatedAt no servidor e repete o mesmo payload, sem perder os toggles.
+        if (!/mudaram em outra aba|reabra o painel/i.test(eSave.message || '')) throw eSave;
+        const fresh = await gas('getNotificationSettings');
+        payload.updatedAt = fresh && fresh.updatedAt !== undefined ? fresh.updatedAt : '';
+        r = await gas('saveNotificationSettings', payload);
+      }
       if (r && r.settings) { _settingsCache.notif = limparEmailNotif_(r.settings); _settingsCache.notifAt = Date.now(); _settingsCache.notifDirty = false; salvarSettingsStore_(); }
       toast(r.message || 'Notificações salvas.');
       closeModal('settingsModal');
