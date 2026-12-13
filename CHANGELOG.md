@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.4.1 · 13/12/2026 — Backup/restore mais limpo
+
+- Removidos “Destino/Origem/Trocar” e o nome do zip repetido abaixo do select.
+- Removida a frase “Escolha uma versão acima…”.
+- O nome completo do zip fica no próprio select.
+- Nenhum cálculo alterado.
+
 ## 4.4.0 · 13/12/2026 — Marcadores da régua com hastes curtas
 
 - Removida a linha vertical comprida do “agora”.

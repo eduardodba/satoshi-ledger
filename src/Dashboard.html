@@ -5910,6 +5910,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.4.1',d:'13/12',t:'Backup/restore mais limpo, sem metadados redundantes',b:[
+      'Removidos “Destino/Origem/Trocar” e o nome do zip repetido abaixo do select.',
+      'Removida a frase “Escolha uma versão acima…”.']},
     {v:'4.4.0',d:'13/12',t:'Marcadores da régua com hastes curtas, um para cima/um para baixo',b:[
       'Removida a linha vertical comprida do “agora”.',
       'Próximos: um marcador com haste/label para cima e outro para baixo, como o padrão.']},
@@ -6913,25 +6916,18 @@ let _settingsPrefetched = false;
     const destName = _backupCache.destName || auto.name || 'Backup';
     const defaultActive = destId === auto.id;
     const opts = backups.length ? backups.map(function(b){
-      return '<option value="' + esc(b.id) + '" data-dia="' + esc(b.dia) + '" data-name="' + esc(b.nome) + '" title="' + esc(b.nome) + '">' + esc(fmtDate(b.dia)) + ' · ' + esc(b.source || b.tipo) + ' · ' + Math.round((b.tamanho || 0) / 1024) + ' KB</option>';
+      return '<option value="' + esc(b.id) + '" data-dia="' + esc(b.dia) + '" title="' + esc(b.nome) + '">' + esc(fmtDate(b.dia)) + ' · ' + esc(b.source || b.tipo) + ' · ' + esc(b.nome) + ' (' + Math.round((b.tamanho || 0) / 1024) + ' KB)</option>';
     }).join('') : '<option value="">Nenhum backup nesta pasta</option>';
     box.innerHTML =
       '<div class="backup-dashboard">' +
         '<div class="backup-auto"><div><span class="k">Backup automático</span><b>' + esc(auto.name || 'Backup') + '</b><small>Diário às ' + esc(auto.horario || '03:00') + ' · retenção de ' + (auto.retencaoDias || 7) + ' dias</small></div><a class="soft-btn backup-link" href="' + esc(auto.url || '#') + '" target="_blank" rel="noopener">Abrir pasta ↗</a></div>' +
         '<div class="backup-grid">' +
-          '<section class="backup-pane"><div class="backup-step"><span>1</span><h4>Fazer backup</h4></div><div class="backup-field"><span>Destino</span><b>' + esc(destName) + '</b></div><div class="backup-row"><button type="button" class="soft-btn' + (defaultActive ? ' active' : '') + '" onclick="backupDestDefault()">Pasta padrão</button><button type="button" class="soft-btn" onclick="openBackupFolderPicker(\'dest\')">Escolher outra pasta…</button></div><button type="button" class="primary-btn" id="backupNowBtn" style="width:100%;justify-content:center;margin-top:8px" onclick="backupPontualUI()">Fazer backup agora</button><p class="backup-hint">O backup pontual não muda a pasta dos automáticos.</p></section>' +
-          '<section class="backup-pane"><div class="backup-step"><span>2</span><h4>Restaurar uma versão</h4></div><div class="backup-field"><span>Origem</span><b>' + esc(sel.name || '') + '</b><button type="button" class="mini-btn" onclick="openBackupFolderPicker(\'source\')">Trocar</button></div><div class="backup-row"><select id="backupRestoreSelect" aria-label="Backup para restaurar" onchange="backupSelectChanged()">' + opts + '</select></div><div id="backupSelectedName" class="backup-hint"></div><div class="backup-actions"><button type="button" class="soft-btn" onclick="validarBackupSelecionado()">Validar</button><button type="button" class="soft-btn" onclick="restaurarBackupSelecionado()">Restaurar</button></div><p class="backup-hint">Escolha uma versão acima; validar não altera nada.</p></section>' +
+          '<section class="backup-pane"><div class="backup-step"><span>1</span><h4>Fazer backup</h4></div><div class="backup-row"><button type="button" class="soft-btn' + (defaultActive ? ' active' : '') + '" onclick="backupDestDefault()">Pasta padrão</button><button type="button" class="soft-btn' + (!defaultActive ? ' active' : '') + '" onclick="openBackupFolderPicker(\'dest\')">Escolher outra pasta…</button></div><button type="button" class="primary-btn" id="backupNowBtn" style="width:100%;justify-content:center;margin-top:8px" onclick="backupPontualUI()">Fazer backup agora</button><p class="backup-hint">O backup pontual não muda a pasta dos automáticos.</p></section>' +
+          '<section class="backup-pane"><div class="backup-step"><span>2</span><h4>Restaurar uma versão</h4></div><div class="backup-row"><select id="backupRestoreSelect" aria-label="Backup para restaurar">' + opts + '</select></div><div class="backup-actions"><button type="button" class="soft-btn" onclick="validarBackupSelecionado()">Validar</button><button type="button" class="soft-btn" onclick="restaurarBackupSelecionado()">Restaurar</button></div></section>' +
         '</div>' +
         '<div id="backupResult"></div>' +
         '<div class="backup-warning">Restaurar substitui os dados atuais. Antes de aplicar, o sistema cria um backup de segurança na pasta automática.</div>' +
       '</div>';
-    backupSelectChanged();
-  }
-  function backupSelectChanged(){
-    const sel = $('backupRestoreSelect'), out = $('backupSelectedName');
-    if (!sel || !out) return;
-    const opt = sel.options[sel.selectedIndex];
-    out.textContent = opt && opt.value ? (opt.getAttribute('data-name') || '') : '';
   }
   async function backupPontualUI(){
     const btn = $('backupNowBtn');
@@ -7306,7 +7302,7 @@ let _settingsPrefetched = false;
   async function init(){state.theme=localStorage.getItem('satoshi-theme')||'dark';state.privacy=localStorage.getItem('satoshi-privacy')==='true';state.wealthScale='linear';document.body.dataset.theme=state.theme;bindControls();bindExplainers();bindSpecialModal();initPrivacyTitlesObserver();await refreshData()}
 
   // Expõe no escopo global os handlers usados por onclick inline (necessário no iframe do Apps Script).
-  Object.assign(window,{goToSection,openTradeModal,editTrade,askDelete,saveTrade,openCoinModal,updateCoinDelta,saveCoin,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,backupSelectChanged,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearTradePreview,clearIrpfPreview,clearIrpfPm});
+  Object.assign(window,{goToSection,openTradeModal,editTrade,askDelete,saveTrade,openCoinModal,updateCoinDelta,saveCoin,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearTradePreview,clearIrpfPreview,clearIrpfPm});
 
   document.addEventListener('DOMContentLoaded',init);
 </script>
