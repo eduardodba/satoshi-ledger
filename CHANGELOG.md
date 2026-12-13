@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.11 · 13/12/2026 — Dashboard mais rápido
+
+- Gatilhos conferidos no máximo a cada 6h (`TRIGGERS_CHECKED_AT`).
+- Histórico Aave lido uma vez por carga do dashboard.
+- Grid de movimentações começa com 40 registros; Mostrar mais continua.
+- Nenhum cálculo de posição/PM/histórico alterado.
+
 ## 4.5.10 · 13/12/2026 — Automações com snapshot fresco
 
 - Abrir a aba Automações chama `loadAutomations(true)`.

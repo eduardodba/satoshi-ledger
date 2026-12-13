@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.10',
+  VERSION: '4.5.11',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -3586,11 +3586,21 @@ function getAaveHistory() {
 // DASHBOARD DATA
 // -----------------------------------------------------------------------------
 
-function getDashboardData() {
-  exigirDonoWeb_();
+/** Confere/cria os gatilhos no máximo a cada 6h, em vez de a cada abertura. */
+function garantirTriggersDashboard_() {
+  var props = PropertiesService.getScriptProperties();
+  var ultimo = Number(props.getProperty('TRIGGERS_CHECKED_AT') || 0);
+  if (Date.now() - ultimo <= 21600000) return false;
   garantirTriggerHalving_();
   garantirTriggerAaveDebt_();
   garantirTriggerMonitor_();
+  try { props.setProperty('TRIGGERS_CHECKED_AT', String(Date.now())); } catch (e) {}
+  return true;
+}
+
+function getDashboardData() {
+  exigirDonoWeb_();
+  garantirTriggersDashboard_();
   var ss = getSpreadsheet_();
   var market = getMarketSnapshot_();
   var aaveMarket = { btcUsd: getAaveWbtcPrice_(market.btcUsd) };
@@ -3613,8 +3623,6 @@ function getDashboardData() {
     plan = { active: false, reason: 'error' };
   }
 
-  try { ensureAaveTrigger_(); } catch (eTrigger) {}
-
   return {
     version: APP.VERSION,
     generatedAt: new Date().toISOString(),
@@ -3635,7 +3643,7 @@ function getDashboardData() {
     irpfMissingDates: irpfMissingDates_(),
     accumulationPlan: plan,
     aaveLoan: getAaveLoan_(),
-    aaveHistory: (function(){ try { backfillAaveHistoryBrl_(lerHistoricoAave_()); } catch (eBf) { console.warn('Backfill Aave BRL: ' + eBf.message); } return lerHistoricoAave_(); })(),
+    aaveHistory: (function(){ var h=lerHistoricoAave_(); try { backfillAaveHistoryBrl_(h); } catch (eBf) {} return h; })(),
     aavePending: !!(PropertiesService.getScriptProperties().getProperty('AAVE_SETTLEMENT_PENDING') || PropertiesService.getScriptProperties().getProperty('AAVE_PARTIAL_PENDING')),
     integrationStatus: getIntegrationStatus()
   };

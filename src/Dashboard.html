@@ -1804,7 +1804,7 @@
   })();
 </script>
 <script>
-  const state={data:null,currency:'USD',period:'all',rangeStart:null,rangeEnd:null,rangeTarget:'period',investor:'all',tradeRange:'30',tradeRangeStart:null,tradeRangeEnd:null,tradeOp:'all',wealthScale:'linear',privacy:false,theme:'dark',charts:{},view:null,goalBtc:0,fullChart:null,tradeRequestId:null,irpfRequestId:null,tradeLimit:120,dcaCycleYear:null,dcaCurrentYear:null,goalsBtc:{}};
+  const state={data:null,currency:'USD',period:'all',rangeStart:null,rangeEnd:null,rangeTarget:'period',investor:'all',tradeRange:'30',tradeRangeStart:null,tradeRangeEnd:null,tradeOp:'all',wealthScale:'linear',privacy:false,theme:'dark',charts:{},view:null,goalBtc:0,fullChart:null,tradeRequestId:null,irpfRequestId:null,tradeLimit:40,dcaCycleYear:null,dcaCurrentYear:null,goalsBtc:{}};
   const $=id=>document.getElementById(id); const n=v=>Number(v)||0;
   /**
    * Parser único de números digitados: aceita pt-BR e en.
@@ -5947,6 +5947,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.11',d:'13/12',t:'Dashboard mais rápido: gatilhos 6h, Aave 1 leitura, grid 40',b:[
+      'Gatilhos são conferidos no máximo a cada 6 horas.',
+      'Histórico Aave é lido uma vez por carga.',
+      'Grid de movimentações começa com 40 registros; Mostrar mais continua.']},
     {v:'4.5.10',d:'13/12',t:'Automações abrem/executam com snapshot fresco',b:[
       'Abrir a aba Automações força loadAutomations(true).',
       'getAutomationStatus é chamado com force=true; snapshot não fica stale após executar.']},
