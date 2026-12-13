@@ -5923,6 +5923,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.4.9',d:'13/12',t:'Upgrade explica Apps Script API desativada',b:[
+      'Detecta o 403 de API desativada e mostra o link do projeto no Google Cloud.',
+      'Botão “Ativar API” e “Já ativei, tentar de novo”.']},
     {v:'4.4.8',d:'13/12',t:'Corrige clique da aba Backup (token inválido)',b:[
       'O onclick estático tinha barras invertidas; a aba lançava SyntaxError.',
       '“Ir para Backup” usa função própria, sem entidade no onclick.']},
@@ -7116,7 +7119,17 @@ let _settingsPrefetched = false;
       const reload = r.deploymentUpdated;
       if (box) box.innerHTML = '<div class="backup-card"><h4>Atualização aplicada</h4><p>' + esc(r.message) + '</p><div class="backup-row"><button type="button" class="primary-btn" onclick="location.reload()">Recarregar agora</button><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button></div></div>' + (reload ? '' : '<div class="backup-result tax-warn">O código foi atualizado, mas a implantação /exec não foi republicada automaticamente. Abra o app novamente e, se o manifest tiver novos escopos, autorize; depois use Upgrade de novo.</div>');
       _upgradeCache = null;
-    } catch (e) { if (box) box.innerHTML = '<div class="backup-result tax-warn">Erro ao atualizar: ' + esc(e.message) + '</div>'; }
+    } catch (e) {
+      const msg = String(e && e.message ? e.message : e);
+      const m = msg.match(/APPS_SCRIPT_API_DISABLED\|([^|]*)\|/);
+      if (m) {
+        const pid = m[1] || '';
+        const url = 'https://console.developers.google.com/apis/api/script.googleapis.com/overview' + (pid ? '?project=' + encodeURIComponent(pid) : '');
+        if (box) box.innerHTML = '<div class="upgrade-available"><h4>Ative a Apps Script API</h4><p style="font-size:9.5px;color:var(--soft);line-height:1.55">A atualização automática precisa da Apps Script API ativada no projeto do Google Cloud. Ative, aguarde alguns minutos e tente de novo.</p><div class="backup-row"><a class="primary-btn" style="text-decoration:none;display:inline-flex;align-items:center" href="' + url + '" target="_blank" rel="noopener">Ativar API no Google Cloud ↗</a><button type="button" class="soft-btn" onclick="aplicarUpgradeUI()">Já ativei, tentar de novo</button></div><p style="font-size:8.5px;color:var(--soft);margin:8px 0 0">Projeto: ' + esc(pid || 'do script') + ' · Apps Script API (script.googleapis.com)</p></div>';
+        return;
+      }
+      if (box) box.innerHTML = '<div class="backup-result tax-warn">Erro ao atualizar: ' + esc(msg) + '</div>';
+    }
   }
   async function loadAutomations(force){
     if (!force && _settingsCache.auto && _settingsCache.autoRendered) return;

@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.4.9 · 13/12/2026 — Upgrade explica Apps Script API desativada
+
+- Detecta o 403 “API has not been used/disabled” e mostra o projeto e o link do Google Cloud.
+- Botão “Ativar API” e “Já ativei, tentar de novo”.
+- Publicado só no GitHub; não aplicado automaticamente na implantação.
+- Nenhum cálculo alterado.
+
 ## 4.4.8 · 13/12/2026 — Corrige clique da aba Backup (token inválido)
 
 - O onclick estático tinha barras invertidas; a aba lançava `SyntaxError: Invalid or unexpected token`.

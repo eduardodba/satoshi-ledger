@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.4.8',
+  VERSION: '4.4.9',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -7969,6 +7969,10 @@ function scriptApi_(method, path, payload) {
   if (code < 200 || code >= 300) {
     var msg = text;
     try { msg = JSON.parse(text).error.message || text; } catch (e) {}
+    if (code === 403 && /has not been used in project|it is disabled|API has not been used/i.test(msg)) {
+      var pm = msg.match(/project\s+(\d+)/i);
+      throw new Error('APPS_SCRIPT_API_DISABLED|' + (pm ? pm[1] : '') + '|' + msg);
+    }
     throw new Error('Apps Script API ' + code + ': ' + msg);
   }
   return text ? JSON.parse(text) : {};
