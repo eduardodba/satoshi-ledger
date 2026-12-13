@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 4.4.6
+**Versão alvo:** 4.4.7
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -180,6 +180,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.4.4-01 | P2 | Validação sem falso erro | Validar backup sem planilha.xlsx | Relatório verde “íntegro”, sem caixa âmbar; Planilha aparece como opcional/não incluída; restore liberado |
 | R-4.4.5-01 | P3 | Versão atual no Upgrade | Configurações → Upgrade em dia | Bloco “Versão atual vX” visível; sem par de números; desatualizado mantém atual→destino |
 | R-4.4.6-01 | P3 | Layout Upgrade compacto | Configurações → Upgrade | Versão dentro do card de status; sem card gigante separado; ações/nota compactas |
+| R-4.4.7-01 | P1 | Upgrade sem backup automático | Configurações → Upgrade → Atualizar | Aviso para fazer backup; confirmação; atualização segue sem criar backup; mais espaço select→botões no restore |
 
 ---
 
