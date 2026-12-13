@@ -2256,6 +2256,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     state.projCenarios=cenarios.map(c=>({rot:c.rot,mult:c.mult}));
     const moedaPreco=cur==='BRL'?'BRL':'USD';
     const fxCur=n(state.data.market.usdBrl)||1;
+    const fxHistData=function(date){const v=n(fxDaDataHistory_(date));return v>0?v:fxCur};
     const valorHoje=p.qty*spot;
     const custoCur=cur==='BRL'?n(p.costBrl):n(p.cost);
     const valorHojeCur=cur==='BRL'?valorHoje*fxCur:valorHoje;
@@ -2265,7 +2266,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     // Valores em BRL já estão em reais: não aplicar o câmbio de novo.
     const showCur=v=>cur==='BRL'?directMoney(v,'BRL'):money(v,'USD');
     // linha de referência: onde estamos hoje
-    const linhaHoje='<tr class="an-now"><td>hoje</td><td>'+directMoney(spot,moedaPreco)+'</td>'+
+    const linhaHoje='<tr class="an-now"><td>hoje</td><td>'+directMoney(cur==='BRL'?spot*fxCur:spot,moedaPreco)+'</td>'+
       '<td>'+showCur(custoCur)+'</td><td>'+showCur(valorHojeCur)+'</td>'+
       '<td style="color:'+(lucroHojeCur>=0?'var(--green)':'var(--red)')+'">'+(lucroHojeCur>=0?'+':'−')+showCur(Math.abs(lucroHojeCur))+'</td>'+
       '<td>—</td></tr>';
@@ -2285,7 +2286,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const semanaTxt=dca.active?('semana '+n(plan.weeksDone)+' de '+n(plan.totalWeeks)+(n(plan.weeksRemaining)?' · faltam '+n(plan.weeksRemaining)+' semanas':' · ciclo encerrado')):'fora da janela';
 
     $('analiseBody').innerHTML=
-      '<div class="an-sec"><div class="an-h">Sua carteira <em>preço agora '+directMoney(spot,cur==='BRL'?'BRL':'USD')+'</em></div>'+
+      '<div class="an-sec"><div class="an-h">Sua carteira <em>preço agora '+directMoney(cur==='BRL'?spot*fxCur:spot,cur==='BRL'?'BRL':'USD')+'</em></div>'+
         '<div class="an-grid">'+
           cell('Bitcoin',p.qty.toFixed(8).replace('.',',')+' BTC')+
           cell('Preço médio',showCur(pmCur))+
@@ -2298,8 +2299,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         '</div></div>'+
 
       '<div class="an-sec"><div class="an-h">Projeção <em>hipotética, a partir do preço atual</em></div>'+
-        '<p class="an-note">Referência: topo do ciclo anterior em <b>'+directMoney(topo.p,cur==='BRL'?'BRL':'USD')+'</b> ('+fmtDate(topo.d)+'), '+
-          'que representou <b>'+multCiclo.toFixed(1).replace('.',',')+'x</b> o fundo de '+directMoney(fundo.p,cur==='BRL'?'BRL':'USD')+' ('+fmtDate(fundo.d)+').</p>'+
+        '<p class="an-note">Referência: topo do ciclo anterior em <b>'+directMoney(cur==='BRL'?topo.p*fxHistData(topo.d):topo.p,cur==='BRL'?'BRL':'USD')+'</b> ('+fmtDate(topo.d)+'), '+
+          'que representou <b>'+multCiclo.toFixed(1).replace('.',',')+'x</b> o fundo de '+directMoney(cur==='BRL'?fundo.p*fxHistData(fundo.d):fundo.p,cur==='BRL'?'BRL':'USD')+' ('+fmtDate(fundo.d)+').</p>'+
         '<div class="an-tab-scroll"><table class="an-tab an-tab-proj"><thead><tr><th>Cenário</th><th>Preço do BTC</th><th>Aportado</th><th>Você teria</th><th>Lucro</th><th>A mais vs hoje</th></tr></thead><tbody>'+linhaHoje+linhasProj+'</tbody></table></div>'+
         '<div class="an-chart"><canvas id="projChart"></canvas></div>'+
         '<p class="an-note">Com <b class="private">'+p.qty.toFixed(8).replace('.',',')+' BTC</b>: cada 1% de alta vale aproximadamente <span class="private">'+showCur(cur==='BRL'?p.qty*spot*0.01*fxCur:p.qty*spot*0.01)+'</span>'+

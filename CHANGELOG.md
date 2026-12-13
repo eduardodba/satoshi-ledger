@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.34 · 13/12/2026 — Análise BRL: preço, cenários e topo/fundo
+
+- Preço atual e cenários BRL usam o câmbio atual.
+- Topo/fundo do ciclo usam o câmbio da data histórica.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.33 · 13/12/2026 — Bases BRL em cards, DCA e mensal
 
 - `fxLinha_` por movimentação.
