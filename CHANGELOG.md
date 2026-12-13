@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.10 · 13/12/2026 — Automações com snapshot fresco
+
+- Abrir a aba Automações chama `loadAutomations(true)`.
+- `getAutomationStatus` é chamado com `force=true`, sem cache.
+- Snapshot/last run atualiza logo após executar, sem clicar em Atualizar.
+- Nenhum cálculo de posição/histórico alterado.
+
 ## 4.5.9 · 13/12/2026 — Salvar canais persiste na primeira vez
 
 - Se o `updatedAt` local estiver velho, o salvamento busca o atual e repete o mesmo payload.

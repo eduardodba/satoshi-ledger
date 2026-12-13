@@ -5947,6 +5947,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.10',d:'13/12',t:'Automações abrem/executam com snapshot fresco',b:[
+      'Abrir a aba Automações força loadAutomations(true).',
+      'getAutomationStatus é chamado com force=true; snapshot não fica stale após executar.']},
     {v:'4.5.9',d:'13/12',t:'Salvar canais desligados persiste na primeira vez',b:[
       'Se o updatedAt local estiver velho, o salvamento busca o atual e repete o mesmo payload.',
       'Desligar um canal e salvar uma vez já persiste após recarregar.']},
@@ -6863,7 +6866,7 @@ let _settingsPrefetched = false;
     if ($('notifSaveBtn')) $('notifSaveBtn').style.display = tab === 'notif' ? '' : 'none';
     if ($('settingsCloseBtn')) $('settingsCloseBtn').textContent = tab === 'notif' ? 'Cancelar' : 'Fechar';
     if (tab === 'notif') loadNotifSettings(false);
-    else if (tab === 'auto') loadAutomations(false);
+    else if (tab === 'auto') loadAutomations(true);
     else loadBackupTab('');
   }
   async function loadNotifSettings(force){
@@ -7220,7 +7223,7 @@ let _settingsPrefetched = false;
       if (!force) return _settingsCache.autoPromise;
       await _settingsCache.autoPromise;
     }
-    _settingsCache.autoPromise = gas('getAutomationStatus', !!force).then(function(st){
+    _settingsCache.autoPromise = gas('getAutomationStatus', true).then(function(st){
       _settingsCache.auto = st;
       _settingsCache.autoAt = Date.now();
       _settingsCache.autoRendered = true;
