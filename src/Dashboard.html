@@ -235,6 +235,49 @@
     .backup-report-status{margin-top:9px;padding:8px 10px;border-radius:9px;font-size:9.5px;font-weight:650}
     .backup-report-status.ok{color:var(--green);background:color-mix(in srgb,var(--green) 10%,transparent);border:1px solid color-mix(in srgb,var(--green) 25%,transparent)}
     .backup-report-status.bad{color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent);border:1px solid color-mix(in srgb,var(--red) 25%,transparent)}
+    .backup-dashboard{display:flex;flex-direction:column;gap:10px}
+    .backup-auto{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:11px 13px;flex-wrap:wrap}
+    .backup-auto .k{display:block;font-size:8px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:800}
+    .backup-auto b{display:block;font-size:12px;margin-top:2px}
+    .backup-auto small{display:block;font-size:9px;color:var(--soft);margin-top:2px}
+    .backup-link{text-decoration:none!important;color:var(--text)!important;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:9px;padding:6px 9px}
+    .backup-link:hover{border-color:var(--border-strong)!important;color:var(--text)!important}
+    .backup-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .backup-pane{border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:12px 13px;min-width:0}
+    .backup-step{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+    .backup-step span{width:18px;height:18px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--btc) 16%,transparent);color:var(--btc);font-size:9px;font-weight:900}
+    .backup-step h4{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:0}
+    .backup-field{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:9.5px;color:var(--soft);margin-bottom:7px;min-height:18px}
+    .backup-field b{font-size:10px;color:var(--text);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .backup-field .mini-btn{border:1px solid var(--border);background:var(--surface);color:var(--muted);border-radius:6px;padding:3px 6px;font:inherit;font-size:8px;font-weight:700;cursor:pointer}
+    .backup-field .mini-btn:hover{color:var(--text);border-color:var(--border-strong)}
+    .backup-pane .backup-row{gap:6px;margin-top:7px}
+    .backup-pane .backup-row select{height:34px;font-size:9.5px;min-width:0}
+    .backup-pane .backup-row .primary-btn{width:100%;justify-content:center;margin-top:2px}
+    .backup-pane .backup-actions{display:flex;gap:6px;flex-wrap:wrap}
+    .backup-pane .backup-actions .soft-btn{flex:1;justify-content:center;padding:7px 8px;font-size:9px}
+    .backup-hint{font-size:8.5px;color:var(--soft);line-height:1.45;margin:8px 0 0}
+    .backup-warning{border:1px solid color-mix(in srgb,var(--red) 28%,transparent);background:color-mix(in srgb,var(--red) 5%,transparent);border-radius:10px;padding:9px 11px;color:var(--soft);font-size:9px;line-height:1.5}
+    @media(max-width:700px){.backup-grid{grid-template-columns:1fr}}
+    .upgrade-shell{display:flex;flex-direction:column;gap:10px}
+    .upgrade-hero{border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:12px 14px}
+    .upgrade-hero-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+    .upgrade-kicker{font-size:8px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:800}
+    .upgrade-versions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .upgrade-versions>div{min-width:92px}
+    .upgrade-versions span{display:block;font-size:8px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:750}
+    .upgrade-versions b{display:block;font-size:17px;letter-spacing:-.5px;margin-top:2px}
+    .upgrade-versions .arrow{color:var(--soft);font-size:14px;min-width:auto}
+    .upgrade-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:11px}
+    .upgrade-actions .soft-btn,.upgrade-actions .primary-btn{padding:7px 10px;font-size:9.5px;text-decoration:none!important;display:inline-flex;align-items:center;gap:4px}
+    .upgrade-actions a.soft-btn{color:var(--text)!important}
+    .upgrade-note{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:9px 11px;font-size:9px;line-height:1.5;color:var(--soft)}
+    .upgrade-note a{color:var(--btc);text-decoration:none}
+    .upgrade-available{border:1px solid color-mix(in srgb,var(--btc) 30%,transparent);background:color-mix(in srgb,var(--btc) 6%,transparent);border-radius:12px;padding:12px 14px}
+    .upgrade-available h4{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--btc);margin:0 0 6px}
+    .upgrade-available .backup-row{margin-top:9px}
+    .upgrade-available .primary-btn{padding:8px 11px;font-size:10px}
+
     .upgrade-notes{white-space:pre-wrap;max-height:220px;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:9px 11px;font-size:10px;line-height:1.55;color:var(--soft);margin:8px 0}
     .upgrade-badge{display:inline-block;padding:2px 7px;border-radius:6px;background:var(--surface-3);font-size:9px;font-weight:800;color:var(--muted)}
     .upgrade-badge.ok{color:var(--green);background:color-mix(in srgb,var(--green) 12%,transparent)}
@@ -4038,35 +4081,15 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
 
     // --- régua (desktop) com desvio de colisão medido ---
     if(stage){
-      // Agrupa valores praticamente idênticos (ex.: Spot e LTH a 0,1%) num
-      // único marcador com dois rótulos; evita dois pontos colados e texto em cima.
-      const grupos=[];
-      items.forEach(function(i){
-        const x=pos(i.v);
-        const ult=grupos[grupos.length-1];
-        if(ult && x-ult.x<1.2){ult.items.push(i);ult.x=(ult.x*(ult.items.length-1)+x)/ult.items.length;}
-        else grupos.push({x:x,items:[i]});
-      });
-      const pins=grupos.map(function(g){
-        const temNow=g.items.some(function(i){return i.now});
-        const temMine=g.items.some(function(i){return i.mine});
-        const cl='cr-mk'+(temMine?' mine':'')+(temNow?' now':'')+(g.items.length>1?' cluster':'');
-        let dotStyle;
-        if(g.items.length>1){
-          dotStyle='background:linear-gradient(90deg,'+g.items[0].color+' 0 50%,'+g.items[1].color+' 50% 100%);border-color:var(--surface)';
-        }else{
-          dotStyle='border-color:'+g.items[0].color;
-        }
-        const diffs=g.items.map(function(i){return i.now?null:((spot/i.v)-1)*100});
-        const label=g.items.length>1
-          ? '<div class="val">'+g.items.map(function(i){return usd0(i.v)}).join(' <span class="cr-cluster-sep">·</span> ')+'</div>'+
-            '<div class="lab">'+g.items.map(function(i){return esc(i.long)}).join(' · ')+'</div>'+
-            '<div class="delta">'+g.items.map(function(i,k){return diffs[k]===null?'mercado':pct(diffs[k],1)}).join(' · ')+'</div>'
-          : '<div class="val">'+usd0(g.items[0].v)+'</div><div class="lab">'+esc(g.items[0].long)+'</div><div class="delta">'+(diffs[0]===null?'mercado':pct(diffs[0],1))+'</div>';
-        return {now:temNow,left:g.x,html:'<div class="'+cl+'" style="left:'+g.x.toFixed(2)+'%">'+
-          '<div class="dot" style="'+dotStyle+'"></div>'+
-          '<div class="stem" style="background:'+g.items[0].color+'"></div>'+
-          '<div class="lbl">'+label+'</div></div>'};
+      const pins=items.map(function(i){
+        const diff=i.now?null:((spot/i.v)-1)*100;
+        const cls='cr-mk'+(i.mine?' mine':'')+(i.now?' now':'')+(i._dotRow?' dot-'+i._dotRow:'');
+        return {now:!!i.now,left:pos(i.v),html:'<div class="'+cls+'" style="left:'+pos(i.v).toFixed(2)+'%">'+
+          '<div class="dot" style="border-color:'+i.color+'"></div>'+
+          '<div class="stem" style="background:'+i.color+'"></div>'+
+          '<div class="lbl"><div class="val">'+usd0(i.v)+'</div>'+
+          '<div class="lab">'+esc(i.long)+'</div>'+
+          '<div class="delta">'+(diff===null?'mercado':pct(diff,1))+'</div></div></div>'};
       });
 
       const nowMk=pins.filter(p=>p.now)[0];
@@ -5872,6 +5895,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.3.7',d:'13/12',t:'Layout de Backup e Upgrade mais limpo',b:[
+      'Backup/restore em duas colunas, link da pasta sem roxo e avisos compactos.',
+      'Upgrade com versões lado a lado, status e ações no cabeçalho.']},
     {v:'4.3.6',d:'13/12',t:'Bases de custo: valores quase iguais num marcador só',b:[
       'Spot e LTH a 0,1% viram um marcador com os dois valores, sem dois pontos colados.',
       'Barra do empréstimo: rótulos abaixo, “hoje” com o mesmo ponto dos demais.']},
@@ -6866,11 +6892,15 @@ let _settingsPrefetched = false;
       return '<option value="' + esc(b.id) + '" data-dia="' + esc(b.dia) + '">' + esc(fmtDate(b.dia)) + ' · ' + esc(b.source || b.tipo) + ' · ' + esc(b.nome) + ' (' + Math.round((b.tamanho || 0) / 1024) + ' KB)</option>';
     }).join('') : '<option value="">Nenhum backup nesta pasta</option>';
     box.innerHTML =
-      '<div class="backup-card"><h4>Backup automático</h4><p>Sempre em <b>' + esc(auto.name || 'Backup') + '</b> · diário às ' + esc(auto.horario || '03:00') + ' · retenção de ' + (auto.retencaoDias || 7) + ' dias.</p><div class="backup-row"><a class="soft-btn" href="' + esc(auto.url || '#') + '" target="_blank" rel="noopener">Abrir pasta automática</a></div></div>' +
-      '<div class="backup-card"><h4>1. Fazer backup</h4><p>Destino: <b>' + esc(destName) + '</b></p><div class="backup-row"><button type="button" class="soft-btn' + (defaultActive ? ' active' : '') + '" onclick="backupDestDefault()">Pasta padrão</button><button type="button" class="soft-btn" onclick="openBackupFolderPicker(\'dest\')">Escolher outra pasta…</button><button type="button" class="primary-btn" id="backupNowBtn" onclick="backupPontualUI()">Fazer backup agora</button></div><p style="margin-top:8px">O pontual não muda a pasta dos automáticos.</p></div>' +
-      '<div class="backup-card"><h4>2. Restaurar uma versão</h4><p>Pasta de origem: <b>' + esc(sel.name || '') + '</b> <button type="button" class="soft-btn" style="margin-left:6px;padding:4px 8px;font-size:9px" onclick="openBackupFolderPicker(\'source\')">Trocar pasta…</button></p><div class="backup-row"><select id="backupRestoreSelect" aria-label="Backup para restaurar">' + opts + '</select></div><div class="backup-row" style="margin-top:8px"><button type="button" class="soft-btn" onclick="validarBackupSelecionado()">Validar selecionado</button><button type="button" class="soft-btn" onclick="restaurarBackupSelecionado()">Restaurar selecionado</button></div></div>' +
-      '<div id="backupResult"></div>' +
-      '<div class="backup-result" style="border-color:color-mix(in srgb,var(--red) 30%,transparent)">Restaurar substitui os dados atuais. Antes de aplicar, o sistema cria um backup de segurança na pasta automática.</div>';
+      '<div class="backup-dashboard">' +
+        '<div class="backup-auto"><div><span class="k">Backup automático</span><b>' + esc(auto.name || 'Backup') + '</b><small>Diário às ' + esc(auto.horario || '03:00') + ' · retenção de ' + (auto.retencaoDias || 7) + ' dias</small></div><a class="soft-btn backup-link" href="' + esc(auto.url || '#') + '" target="_blank" rel="noopener">Abrir pasta ↗</a></div>' +
+        '<div class="backup-grid">' +
+          '<section class="backup-pane"><div class="backup-step"><span>1</span><h4>Fazer backup</h4></div><div class="backup-field"><span>Destino</span><b>' + esc(destName) + '</b></div><div class="backup-row"><button type="button" class="soft-btn' + (defaultActive ? ' active' : '') + '" onclick="backupDestDefault()">Pasta padrão</button><button type="button" class="soft-btn" onclick="openBackupFolderPicker(\'dest\')">Escolher outra pasta…</button></div><button type="button" class="primary-btn" id="backupNowBtn" style="width:100%;justify-content:center;margin-top:8px" onclick="backupPontualUI()">Fazer backup agora</button><p class="backup-hint">O backup pontual não muda a pasta dos automáticos.</p></section>' +
+          '<section class="backup-pane"><div class="backup-step"><span>2</span><h4>Restaurar uma versão</h4></div><div class="backup-field"><span>Origem</span><b>' + esc(sel.name || '') + '</b><button type="button" class="mini-btn" onclick="openBackupFolderPicker(\'source\')">Trocar</button></div><div class="backup-row"><select id="backupRestoreSelect" aria-label="Backup para restaurar">' + opts + '</select></div><div class="backup-actions"><button type="button" class="soft-btn" onclick="validarBackupSelecionado()">Validar</button><button type="button" class="soft-btn" onclick="restaurarBackupSelecionado()">Restaurar</button></div><p class="backup-hint">Escolha uma versão acima; validar não altera nada.</p></section>' +
+        '</div>' +
+        '<div id="backupResult"></div>' +
+        '<div class="backup-warning">Restaurar substitui os dados atuais. Antes de aplicar, o sistema cria um backup de segurança na pasta automática.</div>' +
+      '</div>';
   }
   async function backupPontualUI(){
     const btn = $('backupNowBtn');
@@ -6994,11 +7024,18 @@ let _settingsPrefetched = false;
     r = r || {};
     if (!r.ok) { box.innerHTML = '<div class="backup-result tax-warn">' + esc(r.message || 'Falha ao verificar.') + '</div>'; return; }
     const newV = !!r.updateAvailable;
+    const ahead = !!r.ahead;
+    const status = newV ? 'atualização disponível' : (ahead ? 'à frente do público' : 'última versão');
+    const badge = newV ? 'new' : 'ok';
     box.innerHTML =
-      '<div class="backup-card"><h4>Versão</h4><p>Instalada: <b>v' + esc(r.current || '—') + '</b> · pública: <b>v' + esc(r.latest || '—') + '</b> <span class="upgrade-badge ' + (newV ? 'new' : 'ok') + '">' + (newV ? 'atualização disponível' : 'última versão') + '</span></p>' +
-      (newV ? '<div class="upgrade-notes">' + esc(r.notes || 'Sem notas publicadas.') + '</div><div class="backup-row"><button type="button" class="primary-btn" id="upgradeApplyBtn" onclick="aplicarUpgradeUI()">Atualizar para v' + esc(r.latest) + '</button><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button></div>' : '<div class="backup-row"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button></div>') +
-      '</div>' +
-      '<div class="backup-result">O Upgrade baixa os arquivos de <b>github.com/eduardodba/satoshi-ledger-guia</b>, faz um backup automático antes de aplicar e tenta publicar a implantação atual. Se o Google pedir reautorização por causa de novos escopos, recarregue o app e repita.</div>';
+      '<div class="upgrade-shell">' +
+        '<div class="upgrade-hero"><div class="upgrade-hero-top"><span class="upgrade-kicker">Versão</span><span class="upgrade-badge ' + badge + '">' + status + '</span></div>' +
+          '<div class="upgrade-versions"><div><span>Instalada</span><b>v' + esc(r.current || '—') + '</b></div><span class="arrow">→</span><div><span>Pública</span><b>v' + esc(r.latest || '—') + '</b></div></div>' +
+          '<div class="upgrade-actions"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button><a class="soft-btn" href="' + esc(r.repo || 'https://github.com/eduardodba/satoshi-ledger-guia') + '" target="_blank" rel="noopener">Abrir repositório ↗</a></div>' +
+        '</div>' +
+        (newV ? '<div class="upgrade-available"><h4>Atualização disponível</h4><div class="upgrade-notes">' + esc(r.notes || 'Sem notas publicadas.') + '</div><div class="backup-row"><button type="button" class="primary-btn" id="upgradeApplyBtn" onclick="aplicarUpgradeUI()">Atualizar para v' + esc(r.latest) + '</button></div></div>' : '') +
+        '<div class="upgrade-note">O Upgrade baixa os arquivos de <a href="https://github.com/eduardodba/satoshi-ledger-guia" target="_blank" rel="noopener">github.com/eduardodba/satoshi-ledger-guia</a>, faz backup antes de aplicar e tenta publicar a implantação atual. Se o Google pedir reautorização, recarregue o app e repita.</div>' +
+      '</div>';
   }
   async function aplicarUpgradeUI(){
     if (!_upgradeCache || !_upgradeCache.updateAvailable) { toast('Verifique a versão primeiro.','error'); return; }

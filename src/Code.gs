@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.3.6',
+  VERSION: '4.3.7',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -7930,6 +7930,7 @@ function verificarUpgrade() {
     current: atual,
     latest: latest,
     updateAvailable: compararVersoes_(latest, atual) > 0,
+    ahead: compararVersoes_(atual, latest) > 0,
     notes: changelogRecente_(latest),
     repo: 'https://github.com/eduardodba/satoshi-ledger-guia',
     checkedAt: new Date().toISOString()

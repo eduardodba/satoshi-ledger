@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.3.7 · 13/12/2026 — Layout de Backup e Upgrade mais limpo
+
+- Bases de custo: valores próximos ficam um em cima e outro embaixo, sem cluster.
+- Backup/restore em duas colunas; link da pasta sem roxo; avisos compactos.
+- Upgrade com versões lado a lado, status e ações no cabeçalho.
+- Nenhum cálculo alterado.
+
 ## 4.3.6 · 13/12/2026 — Bases de custo: valores quase iguais num marcador só
 
 - Spot e LTH a 0,1% viram um marcador com os dois valores, sem dois pontos colados.
