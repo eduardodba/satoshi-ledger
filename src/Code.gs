@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.4.7',
+  VERSION: '4.4.8',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -976,8 +976,27 @@ var AAVE_MARKET = Object.freeze({
 // Semente do empréstimo: aplicada sempre que AAVE_SEED_REV muda. Serve para
 // cadastrar o que o dono informou sem pedir que ele digite tudo na mão; depois
 // disso a Script Property manda e nenhuma edição do dashboard é sobrescrita.
-var AAVE_SEED_REV = '';
-var AAVE_LOAN_SEED = null;
+var AAVE_SEED_REV = '2026-12-05b';
+var AAVE_LOAN_SEED = {
+  lots: [
+    { btc: 0.0156619, price: 53257.31, date: '', collateral: true },  // BTC próprio
+    { btc: 0.00597618, price: 50199.29, date: '', collateral: true }, // comprado com 300 USDT
+    { btc: 0.00193423, price: 51700.16, date: '', collateral: true }, // comprado com 100 USDT
+    { btc: 0.0065898, price: 49613.87, date: '2026-12-04', collateral: true },  // aporte de garantia
+    { btc: 0.00212349, price: 47092.29, date: '2026-12-04', collateral: true }  // swap (pool a 47.068)
+  ],
+  collateralBtc: 0.0322856,
+  btcOff: 0,
+  costUsd: 1661.06,
+  pricePaidUsd: 51448.82,
+  borrowedUsd: 500,
+  debtUsd: 509.42,
+  rate: 3.80,
+  btcBought: 0.0100339,
+  ltvMax: 81,
+  liqThreshold: 85,
+  openedAt: ''
+};
 
 /** Empréstimo salvo, já normalizado (schema 2, totais calculados), ou null. */
 function getAaveLoan_(skipLock) {

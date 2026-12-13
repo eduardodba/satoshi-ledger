@@ -1660,7 +1660,7 @@
     </div></div></div>
 
   <div class="modal" id="settingsModal" onclick="modalBackdrop(event,'settingsModal')"><div class="modal-box" style="max-width:900px"><div class="modal-head"><h3>Configurações</h3><button class="close-btn" onclick="closeModal('settingsModal')">×</button></div>
-    <div class="settings-tabs"><button type="button" class="settings-tab active" id="settingsTabNotif" onclick="setSettingsTab('notif')">Notificações</button><button type="button" class="settings-tab" id="settingsTabAuto" onclick="setSettingsTab('auto')">Automações</button><button type="button" class="settings-tab" id="settingsTabBackup" onclick="setSettingsTab(\'backup\')">Backup e restauração</button><button type="button" class="settings-tab" id="settingsTabUpgrade" onclick="setSettingsTab('upgrade')">Upgrade</button></div>
+    <div class="settings-tabs"><button type="button" class="settings-tab active" id="settingsTabNotif" onclick="setSettingsTab('notif')">Notificações</button><button type="button" class="settings-tab" id="settingsTabAuto" onclick="setSettingsTab('auto')">Automações</button><button type="button" class="settings-tab" id="settingsTabBackup" onclick="setSettingsTab('backup')">Backup e restauração</button><button type="button" class="settings-tab" id="settingsTabUpgrade" onclick="setSettingsTab('upgrade')">Upgrade</button></div>
     <div class="settings-pane" id="settingsNotif">
       <p class="form-help" style="margin:0 0 14px">Escolha por onde quer receber e quais avisos fazem sentido para você.</p>
       <div id="notifBody"><div class="empty">Carregando…</div></div>
@@ -5923,6 +5923,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.4.8',d:'13/12',t:'Corrige clique da aba Backup (token inválido)',b:[
+      'O onclick estático tinha barras invertidas; a aba lançava SyntaxError.',
+      '“Ir para Backup” usa função própria, sem entidade no onclick.']},
     {v:'4.4.7',d:'13/12',t:'Upgrade sem backup automático + aviso',b:[
       'O upgrade não tenta mais criar backup automático; mostra aviso para fazer o backup antes.',
       'Confirmação deixa claro que não haverá backup automático; segue se o usuário aceitar.',
@@ -7078,6 +7081,7 @@ let _settingsPrefetched = false;
       box.innerHTML = '<div class="backup-result tax-warn">Não consegui verificar: ' + esc(e.message) + '</div><div class="backup-card"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Tentar de novo</button></div>';
     }
   }
+  function irParaBackup(){ setSettingsTab('backup'); }
   function renderUpgradePanel(r){
     const box = $('upgradeBody'); if (!box) return;
     r = r || {};
@@ -7093,7 +7097,7 @@ let _settingsPrefetched = false;
         ? '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Sua instalação está à frente</h4><p>O repositório público ainda não tem uma versão mais nova que a sua.</p></div>' + vblock + '<span class="upgrade-pill ok">sem atualização</span></div>'
         : '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Você está atualizado</h4><p>Nenhuma atualização disponível no repositório público.</p></div>' + vblock + '<span class="upgrade-pill ok">em dia</span></div>');
     const update = newV
-      ? '<div class="upgrade-warning"><span>⚠</span><div><b>Faça um backup antes de atualizar.</b> O Upgrade não cria backup automático. Use Configurações → Backup e restaurar.</div><button type="button" onclick="setSettingsTab(&#39;backup&#39;)">Ir para Backup</button></div>' +
+      ? '<div class="upgrade-warning"><span>⚠</span><div><b>Faça um backup antes de atualizar.</b> O Upgrade não cria backup automático. Use Configurações → Backup e restaurar.</div><button type="button" onclick="irParaBackup()">Ir para Backup</button></div>' +
         '<div class="upgrade-available"><h4>Notas da versão v' + esc(r.latest) + '</h4><div class="upgrade-notes">' + esc(r.notes || 'Sem notas publicadas.') + '</div><div class="backup-row"><button type="button" class="primary-btn" id="upgradeApplyBtn" onclick="aplicarUpgradeUI()">Atualizar para v' + esc(r.latest) + '</button></div></div>'
       : '';
     box.innerHTML = '<div class="upgrade-shell">' + state + update +
@@ -7336,7 +7340,7 @@ let _settingsPrefetched = false;
   async function init(){state.theme=localStorage.getItem('satoshi-theme')||'dark';state.privacy=localStorage.getItem('satoshi-privacy')==='true';state.wealthScale='linear';document.body.dataset.theme=state.theme;bindControls();bindExplainers();bindSpecialModal();initPrivacyTitlesObserver();await refreshData()}
 
   // Expõe no escopo global os handlers usados por onclick inline (necessário no iframe do Apps Script).
-  Object.assign(window,{goToSection,openTradeModal,editTrade,askDelete,saveTrade,openCoinModal,updateCoinDelta,saveCoin,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearTradePreview,clearIrpfPreview,clearIrpfPm});
+  Object.assign(window,{goToSection,openTradeModal,editTrade,askDelete,saveTrade,openCoinModal,updateCoinDelta,saveCoin,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,irParaBackup,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearTradePreview,clearIrpfPreview,clearIrpfPm});
 
   document.addEventListener('DOMContentLoaded',init);
 </script>

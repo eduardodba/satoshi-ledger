@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.4.8 · 13/12/2026 — Corrige clique da aba Backup (token inválido)
+
+- O onclick estático tinha barras invertidas; a aba lançava `SyntaxError: Invalid or unexpected token`.
+- “Ir para Backup” usa função própria, sem entidade no onclick.
+- Publicado só no GitHub; não aplicado automaticamente na implantação.
+- Nenhum cálculo alterado.
+
 ## 4.4.7 · 13/12/2026 — Upgrade sem backup automático + aviso
 
 - O Upgrade não cria mais backup automático; mostra aviso para fazer o backup antes.
