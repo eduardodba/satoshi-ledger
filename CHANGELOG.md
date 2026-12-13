@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.1.3 · 12/12/2026 — Eixo Y com passos redondos e legenda DCA padrão
+
+- Patrimônio usa ticks redondos (ex.: 0, 20k…120k), sem 108,1k quebrado.
+- Legenda do DCA com o mesmo estilo das outras: traços, texto neutro, sem seleção.
+- Nenhum cálculo alterado.
+
 ## 4.1.2 · 12/12/2026 — Eixo X do patrimônio termina no mês atual
 
 - Patrimônio×custo usa eixo linear, como o BTC×PM.

@@ -530,10 +530,10 @@
     .dca-a.dca-sell .dca-a-label{color:var(--muted)}
     .dca-a.dca-sell .dca-a-left{background:transparent}
     .dca-a.dca-sell .dca-a-done{background:rgba(247,147,26,.14);color:#d97706;border-color:rgba(247,147,26,.32)}
-    .dca-mini-leg{display:inline-flex;align-items:center;gap:5px;font-size:8.5px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--soft)}
-    .dca-mini-leg i{width:9px;height:3px;border-radius:2px;display:inline-block}
+    .dca-mini-leg{display:inline-flex;align-items:center;gap:7px;font-size:9px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--muted);user-select:none}
+    .dca-mini-leg i{width:14px;height:2px;border-radius:99px;display:inline-block}
     .dca-mini-leg i.l1{background:var(--btc)}
-    .dca-mini-leg i.l2{background:rgba(247,147,26,.45);margin-left:6px}.dca-mini-leg.buy i.l1{background:#a78bfa}.dca-mini-leg.buy i.l2{background:#f59e0b}
+    .dca-mini-leg i.l2{background:rgba(247,147,26,.45);margin-left:12px}.dca-mini-leg.buy i.l1{background:#a78bfa}.dca-mini-leg.buy i.l2{background:#f59e0b}
     .dca-a-big.done{color:var(--green)}
     .dca-a-meta{font-size:10px;color:var(--soft);margin-top:8px}
     .dca-a-two{display:flex;gap:18px;margin-top:14px;flex-wrap:wrap;row-gap:8px}
@@ -3834,6 +3834,18 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     if(dt&&!isNaN(dt))return String(dt.getMonth()+1).padStart(2,'0')+'/'+dt.getFullYear();
     return raw;
   }
+  function niceAxis_(mn,mx){
+    const span=Math.max(mx-mn,Math.abs(mx)*0.02,1);
+    const raw=span/6;
+    const mag=Math.pow(10,Math.floor(Math.log10(raw)));
+    const n=raw/mag;
+    const step=(n<=1?1:n<=2?2:n<=5?5:10)*mag;
+    let min=Math.floor(mn/step)*step;
+    let max=Math.ceil(mx/step)*step;
+    if(max===mx)max+=step;
+    if(min>0&&min<step*0.5)min=0;
+    return {min:min,max:max,step:step};
+  }
   function renderWealthChart(target){const key=target?'full':'wealth';destroyChart(key);document.querySelectorAll('#wealthScale button').forEach(function(b){b.classList.toggle('active',b.dataset.scale===state.wealthScale)});const h=state.view.history,c=chartColors(),opts=baseChartOptions(),curr=state.currency,wealth=wealthSeries_(h,curr),cost=h.map(d=>{const usd=n(d.costBasis)||n(d.quantityBtc)*n(d.averagePrice);if(curr==='BTC')return n(d.btcPrice)?usd/n(d.btcPrice):0;if(curr==='BRL'){const fx=n(d.balanceUsd)>0?n(d.balanceBrl)/n(d.balanceUsd):state.data.market.usdBrl;return usd*fx}return usd});// Garante o último ponto = card (posição + caixa, conforme a moeda).
     if(state.investor==='all'&&state.view&&state.view.position&&wealth.length){
       const p=state.view.position,cash=n(state.data&&state.data.cash&&state.data.cash.balanceUsd),fx=n(state.data&&state.data.market&&state.data.market.usdBrl)||1,btc=n(state.data&&state.data.market&&state.data.market.btcUsd);
@@ -3846,10 +3858,10 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const vals=wealth.concat(cost).filter(function(v){return isFinite(v)});
     if(vals.length){
       const mn=Math.min.apply(null,vals),mx=Math.max.apply(null,vals);
-      const span=Math.max(mx-mn,Math.abs(mx)*0.02,1);
-      // Não cria faixa negativa artificial quando o menor valor do período é >= 0.
-      opts.scales.y.min=mn<0?mn-span*0.10:Math.max(0,mn-span*0.10);
-      opts.scales.y.max=mx+span*0.10;
+      const ax=niceAxis_(mn,mx);
+      opts.scales.y.min=ax.min;
+      opts.scales.y.max=ax.max;
+      opts.scales.y.ticks.stepSize=ax.step;
       opts.scales.y.beginAtZero=false;
       opts.scales.y.grace='0%';
     }
@@ -5771,6 +5783,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.1.3',d:'12/12',t:'Eixo Y com passos redondos e legenda DCA padrão',b:[
+      'Patrimônio usa ticks redondos (ex.: 0, 20k…120k), sem 108,1k quebrado.',
+      'Legenda do DCA com o mesmo estilo das outras: traços, texto neutro, sem seleção.']},
     {v:'4.1.2',d:'12/12',t:'Eixo X do patrimônio termina no mês atual',b:[
       'Patrimônio×custo usa eixo linear, como o BTC×PM.',
       'Último rótulo do eixo acompanha o último ponto (mês atual), não para em 05/2026.']},
