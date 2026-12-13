@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.34',
+  VERSION: '4.5.35',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -4069,9 +4069,7 @@ function getSpecialCashUsd_(totalCashUsd) {
   return v;
 }
 
-function setSpecialCashUsd_(v) {
-  PropertiesService.getScriptProperties().setProperty(APP.PROPERTIES.CASH_SPECIAL, String(Math.max(0, cleanNumber_(v))));
-}
+function setSpecialCashUsd_(v) { PropertiesService.getScriptProperties().setProperty(APP.PROPERTIES.CASH_SPECIAL, String(round2_(Math.max(0, cleanNumber_(v))))); }
 
 /**
  * Soma (USD) dos aportes do caixa NORMAL feitos na semana corrente (domingo→sábado).
@@ -5646,12 +5644,12 @@ function saveContribution_(payload, rowNumber) {
       var special = getSpecialCashUsd_(cleanNumber_(before.balanceUsd));
       if (useSpecial) {
         var specialDisponivel = special + oldSpecial;
-        if (Math.abs(amountUsd) > specialDisponivel + 1e-6) {
+        if (Math.abs(amountUsd) > specialDisponivel + 0.005) {
           throw new Error('Caixa especial insuficiente. Disponível: ' + formatMoney_(specialDisponivel, 'USD') + '.');
         }
       } else {
         var normalDisponivel = Math.max(0, cleanNumber_(before.balanceUsd) - special - oldSpecial + oldCaixa);
-        if (Math.abs(amountUsd) > normalDisponivel + 1e-6) {
+        if (Math.abs(amountUsd) > normalDisponivel + 0.005) {
           throw new Error('Caixa normal insuficiente. Disponível: ' + formatMoney_(normalDisponivel, 'USD') + '.');
         }
       }

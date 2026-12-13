@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.35 · 13/12/2026 — Caixa especial com arredondamento
+
+- `setSpecialCashUsd_` grava `round2_`.
+- Validações especial/normal usam tolerância de meio centavo (0,005).
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.34 · 13/12/2026 — Análise BRL: preço, cenários e topo/fundo
 
 - Preço atual e cenários BRL usam o câmbio atual.
