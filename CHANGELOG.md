@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.25 · 13/12/2026 — Caixa BRL e patrimônio na mesma base
+
+- `cashBrlFields_`: `specialBrl` pelo câmbio do caixa e `normalBrl = balanceBrl − specialBrl`.
+- `getDashboardData`, `reconcileCash_` e `getCashBalance` devolvem normal/especial BRL.
+- Hero BRL usa `balanceBrl` e o patrimônio soma posição BRL + equity + caixa BRL.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.24 · 13/12/2026 — Análise BRL: lucro = patrimônio − custo
 
 - Análise detalhada usa `costBrl` e patrimônio BRL na mesma moeda.

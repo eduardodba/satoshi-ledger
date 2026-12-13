@@ -3847,8 +3847,13 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     if($('heroEyebrow'))$('heroEyebrow').innerHTML='<span class="live-dot"></span>'+(caixaGlobal?'Posição de '+esc(state.investor)+' (sem caixa global)':'Patrimônio total');
     const aaveEquityUsd=aq?n(aq.equityUsd):0;
     const totalBtc=p.qty+aqGoal;
+    const fxHero=n(state.data.market&&state.data.market.usdBrl)||1;
+    const cashBrlHero=state.data.cash&&n(state.data.cash.balanceBrl)!==0?n(state.data.cash.balanceBrl):cashUsdHero*fxHero;
+    const cashSpecialBrl=state.data.cash&&state.data.cash.specialBrl!==undefined?n(state.data.cash.specialBrl):cashSpecialHero*(cashBrlHero/(cashUsdHero||1));
+    const cashNormalBrl=cashBrlHero-cashSpecialBrl;
     const totalWealthUsd=p.value+aaveEquityUsd+(caixaGlobal?0:cashUsdHero);
-    $('heroValue').textContent=state.currency==='BTC'?totalBtc.toFixed(8)+' BTC':money(totalWealthUsd);
+    const totalWealthBrl=n(p.valueBrl||p.value*fxHero)+aaveEquityUsd*fxHero+(caixaGlobal?0:cashBrlHero);
+    $('heroValue').textContent=state.currency==='BTC'?totalBtc.toFixed(8)+' BTC':(state.currency==='BRL'?directMoney(totalWealthBrl,'BRL'):money(totalWealthUsd,'USD'));
     $('heroBtc').textContent=totalBtc.toFixed(8)+' BTC';
     if($('goalScope'))$('goalScope').textContent=state.investor==='all'?'':'(meta de '+state.investor+')';
     // Selo de variação (percentual sobre o capital líquido investido).
@@ -3873,7 +3878,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const metrics=[
       {label:'Aportado',value:money(p.newMoneyInvestedUsd!==undefined?p.newMoneyInvestedUsd:p.gross),cls:'',action:helpBtn(helpAportado)},
       {label:'Resultado não realizado',value:(up?'+':'-')+money(Math.abs(p.unreal)),cls:up?'positive':'negative',action:helpBtn(helpResultado)},
-      {label:'Caixa total',value:money(cashUsd,state.currency),sub:'Normal '+money(cashNormalHero,state.currency)+' · Especial '+money(cashSpecialHero,state.currency),cls:cashUsd<-1e-6?'negative':'',action:caixaGlobal?'':`<button class="hm-gear" onclick="openCashModal()" title="Editar caixa" aria-label="Editar caixa">${editSvg}</button>`}
+      {label:'Caixa total',value:state.currency==='BRL'?directMoney(cashBrlHero,'BRL'):money(cashUsd,'USD'),sub:'Normal '+(state.currency==='BRL'?directMoney(cashNormalBrl,'BRL'):money(cashNormalHero,'USD'))+' · Especial '+(state.currency==='BRL'?directMoney(cashSpecialBrl,'BRL'):money(cashSpecialHero,'USD')),cls:cashUsd<-1e-6?'negative':'',action:caixaGlobal?'':`<button class="hm-gear" onclick="openCashModal()" title="Editar caixa" aria-label="Editar caixa">${editSvg}</button>`}
     ];
     if(tax.count>0){
       const estado=taxWorst.over?'over':(taxWorst.pct>=80?'warn':'ok');
@@ -5985,6 +5990,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.25',d:'13/12',t:'Caixa BRL e patrimônio na mesma base',b:[
+      'Caixa BRL usa balanceBrl histórico; normal = total − especial.',
+      'Patrimônio BRL soma posição BRL + equity + caixa BRL, sem reconverter o caixa pelo câmbio atual.']},
     {v:'4.5.24',d:'13/12',t:'Análise BRL: lucro = patrimônio − custo histórico',b:[
       'Custo, patrimônio e lucro usam a mesma moeda; BRL usa costBrl.',
       'Cenários e % BRL usam unrealPctBrl, sem converter lucro US$ pelo câmbio atual.']},

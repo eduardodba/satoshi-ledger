@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.24',
+  VERSION: '4.5.25',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -3627,6 +3627,7 @@ function getDashboardData() {
   var cash = calculateCash_(contributions, market);
   cash.specialUsd = getSpecialCashUsd_(cash.balanceUsd);
   cash.normalUsd = Math.max(0, cash.balanceUsd - cash.specialUsd);
+  cashBrlFields_(cash, market);
   cash.audit = cashAudit_(cash);
 
   // O plano NUNCA pode derrubar o dashboard: qualquer falha vira plano inativo.
@@ -6056,6 +6057,16 @@ function calculateCash_(contributions, market) {
   };
 }
 
+/** Deriva normal/especial em BRL da mesma base histórica do caixa. */
+function cashBrlFields_(cash, market) {
+  var totalUsd = cleanNumber_(cash && cash.balanceUsd);
+  var totalBrl = cleanNumber_(cash && cash.balanceBrl);
+  var fx = totalUsd > 0 && totalBrl !== 0 ? totalBrl / totalUsd : (cleanNumber_(market && market.usdBrl) || 1);
+  cash.specialBrl = cleanNumber_(cash && cash.specialUsd) * fx;
+  cash.normalBrl = totalBrl - cash.specialBrl; // normal + especial = total BRL
+  return cash;
+}
+
 function cashAudit_(cash) {
   var sales = cleanNumber_(cash && cash.salesUsd);
   var used = cleanNumber_(cash && cash.usedUsd);
@@ -6082,6 +6093,7 @@ function reconcileCash_(ss, market) {
   setSpecialCashUsd_(special);
   cash.specialUsd = special;
   cash.normalUsd = Math.max(0, total - special);
+  cashBrlFields_(cash, market);
   cash.audit = cashAudit_(cash);
   return cash;
 }
@@ -6654,9 +6666,11 @@ function setIrpfPm_(value, investor) {
 function getCashBalance() {
   exigirDonoWeb_();
   var ss = getSpreadsheet_();
-  var cash = calculateCash_(readContributions_(ss), getMarketSnapshot_());
+  var market = getMarketSnapshot_();
+  var cash = calculateCash_(readContributions_(ss), market);
   cash.specialUsd = getSpecialCashUsd_(cash.balanceUsd);
   cash.normalUsd = Math.max(0, cash.balanceUsd - cash.specialUsd);
+  cashBrlFields_(cash, market);
   return cash;
 }
 
