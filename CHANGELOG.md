@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.4.6 · 13/12/2026 — Upgrade compacto: versão dentro do card de status
+
+- Versão atual/par instalada→pública entrou no card de status.
+- Removido o card gigante de versão separado; ações e nota mais próximas.
+- Nenhum cálculo alterado.
+
 ## 4.4.5 · 13/12/2026 — Upgrade mostra a versão atual mesmo em dia
 
 - Na última versão, aparece um bloco “Versão atual vX”, sem par de números.

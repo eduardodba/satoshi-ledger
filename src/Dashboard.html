@@ -269,6 +269,14 @@
     .upgrade-state-text{flex:1;min-width:0}
     .upgrade-state-text h4{font-size:14px;margin:1px 0 2px;letter-spacing:-.2px}
     .upgrade-state-text p{font-size:9.5px;color:var(--muted);line-height:1.45;margin:0}
+    .upgrade-version-block{flex:none;padding-left:16px;border-left:1px solid var(--border);min-width:118px}
+    .upgrade-version-block>span{display:block;font-size:8px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:750}
+    .upgrade-version-block>b{display:block;font-size:20px;letter-spacing:-.6px;margin-top:2px}
+    .upgrade-version-pair{display:flex;align-items:center;gap:9px}
+    .upgrade-version-pair>div{min-width:70px}.upgrade-version-pair>div span{display:block;font-size:8px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:750}.upgrade-version-pair>div b{display:block;font-size:18px;letter-spacing:-.5px;margin-top:2px}
+    .upgrade-version-pair .arrow{color:var(--soft);font-size:13px;margin-top:10px}
+    @media(max-width:640px){.upgrade-state{flex-wrap:wrap}.upgrade-version-block{width:100%;padding-left:0;border-left:0;border-top:1px solid var(--border);padding-top:9px;margin-top:2px}}
+
     .upgrade-pill{flex:none;padding:3px 8px;border-radius:999px;font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:.4px}
     .upgrade-pill.ok{color:var(--green);background:color-mix(in srgb,var(--green) 12%,transparent)}
     .upgrade-pill.new{color:var(--btc);background:color-mix(in srgb,var(--btc) 12%,transparent)}
@@ -5910,6 +5918,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.4.6',d:'13/12',t:'Upgrade compacto: versão dentro do card de status',b:[
+      'Versão atual/par instalada→pública entrou no card de status.',
+      'Removido o card gigante de versão separado; ações e nota mais próximas.']},
     {v:'4.4.5',d:'13/12',t:'Upgrade mostra a versão atual mesmo em dia',b:[
       'Na última versão, aparece “Versão atual vX”, sem par de números.',
       'Desatualizado continua mostrando atual → destino.']},
@@ -7064,19 +7075,18 @@ let _settingsPrefetched = false;
     if (!r.ok) { box.innerHTML = '<div class="backup-result tax-warn">' + esc(r.message || 'Falha ao verificar.') + '</div>'; return; }
     const newV = !!r.updateAvailable;
     const ahead = !!r.ahead;
-    let main = '';
-    if (newV) {
-      main = '<div class="upgrade-state new"><div class="upgrade-state-icon">↑</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Atualização disponível</h4><p>Uma nova versão pública está pronta para instalar.</p></div><span class="upgrade-pill new">nova</span></div>' +
-        '<div class="upgrade-versions-box"><div class="upgrade-versions"><div><span>Instalada</span><b>v' + esc(r.current) + '</b></div><span class="arrow">→</span><div><span>Pública</span><b>v' + esc(r.latest) + '</b></div></div></div>' +
-        '<div class="upgrade-available"><h4>Notas da versão v' + esc(r.latest) + '</h4><div class="upgrade-notes">' + esc(r.notes || 'Sem notas publicadas.') + '</div><div class="backup-row"><button type="button" class="primary-btn" id="upgradeApplyBtn" onclick="aplicarUpgradeUI()">Atualizar para v' + esc(r.latest) + '</button></div></div>';
-    } else if (ahead) {
-      main = '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Sua instalação está à frente</h4><p>O repositório público ainda não tem uma versão mais nova que a sua.</p></div><span class="upgrade-pill ok">sem atualização</span></div>' +
-        '<div class="upgrade-versions-box"><div class="upgrade-versions"><div><span>Versão atual</span><b>v' + esc(r.current) + '</b></div></div></div>';
-    } else {
-      main = '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Você está atualizado</h4><p>Nenhuma atualização disponível no repositório público.</p></div><span class="upgrade-pill ok">em dia</span></div>' +
-        '<div class="upgrade-versions-box"><div class="upgrade-versions"><div><span>Versão atual</span><b>v' + esc(r.current) + '</b></div></div></div>';
-    }
-    box.innerHTML = '<div class="upgrade-shell">' + main +
+    const vblock = newV
+      ? '<div class="upgrade-version-block"><div class="upgrade-version-pair"><div><span>Instalada</span><b>v' + esc(r.current) + '</b></div><span class="arrow">→</span><div><span>Pública</span><b>v' + esc(r.latest) + '</b></div></div></div>'
+      : '<div class="upgrade-version-block"><span>Versão atual</span><b>v' + esc(r.current) + '</b></div>';
+    const state = newV
+      ? '<div class="upgrade-state new"><div class="upgrade-state-icon">↑</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Atualização disponível</h4><p>Uma nova versão pública está pronta para instalar.</p></div>' + vblock + '<span class="upgrade-pill new">nova</span></div>'
+      : (ahead
+        ? '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Sua instalação está à frente</h4><p>O repositório público ainda não tem uma versão mais nova que a sua.</p></div>' + vblock + '<span class="upgrade-pill ok">sem atualização</span></div>'
+        : '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Você está atualizado</h4><p>Nenhuma atualização disponível no repositório público.</p></div>' + vblock + '<span class="upgrade-pill ok">em dia</span></div>');
+    const update = newV
+      ? '<div class="upgrade-available"><h4>Notas da versão v' + esc(r.latest) + '</h4><div class="upgrade-notes">' + esc(r.notes || 'Sem notas publicadas.') + '</div><div class="backup-row"><button type="button" class="primary-btn" id="upgradeApplyBtn" onclick="aplicarUpgradeUI()">Atualizar para v' + esc(r.latest) + '</button></div></div>'
+      : '';
+    box.innerHTML = '<div class="upgrade-shell">' + state + update +
       '<div class="upgrade-actions"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button><a class="soft-btn" href="' + esc(r.repo || 'https://github.com/eduardodba/satoshi-ledger-guia') + '" target="_blank" rel="noopener">Abrir repositório ↗</a></div>' +
       '<div class="upgrade-note">O Upgrade baixa os arquivos de <a href="https://github.com/eduardodba/satoshi-ledger-guia" target="_blank" rel="noopener">github.com/eduardodba/satoshi-ledger-guia</a>, faz backup antes de aplicar e tenta publicar a implantação atual. Se o Google pedir reautorização, recarregue o app e repita.</div>' +
       '</div>';
