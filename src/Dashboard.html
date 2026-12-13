@@ -1899,10 +1899,26 @@
     let realized=0,removedTotal=0,realizedBrl=0,removedBrlTotal=0;
     Object.keys(grupos).forEach(function(inv){
       let qty=0,cost=0,costBrl=0;
+      // Parcial Aave: par compra(custo)+venda isolado. O lucro entra no
+      // P&L realizado, sem tocar quantidade/PM/custo da posição comum.
+      let parcQty=0,parcCost=0,parcCostBrl=0;
       grupos[inv].slice().sort(function(a,b){
         return String(a.createdAt||'').localeCompare(String(b.createdAt||''))||String(a.date||'').localeCompare(String(b.date||''))||(a.row||0)-(b.row||0);
       }).forEach(function(t){
-        if(isAdjustment(t)||normOrigin(t.origin)==='Aave parcial')return;
+        if(normOrigin(t.origin)==='Aave parcial'){
+          const pq=n(t.quantity),pa=n(t.amountUsd),pfx=fxLinha_(t);
+          if(pq>0&&pa>0){parcQty+=pq;parcCost+=pa;parcCostBrl+=pa*pfx}
+          else if(pq<0||pa<0){
+            const soldP=Math.min(Math.abs(pq),Math.max(0,parcQty));
+            const avgP=parcQty>0?parcCost/parcQty:0,avgPB=parcQty>0?parcCostBrl/parcQty:0;
+            const remP=avgP*soldP,remPB=avgPB*soldP;
+            realized+=Math.abs(pa)-remP;
+            realizedBrl+=Math.abs(pa)*pfx-remPB;
+            parcQty=Math.max(0,parcQty-soldP);parcCost=Math.max(0,parcCost-remP);parcCostBrl=Math.max(0,parcCostBrl-remPB);
+          }
+          return;
+        }
+        if(isAdjustment(t))return;
         if(isCoinAdjustment(t)){const pm=qty>0?cost/qty:0,pmB=qty>0?costBrl/qty:0;qty=Math.max(0,qty+n(t.quantity));cost=pm*qty;costBrl=pmB*qty;return}
         const q=n(t.quantity),amount=n(t.amountUsd),fxL=fxLinha_(t);
         if(q>0&&amount>0){qty+=q;cost+=amount;costBrl+=amount*fxL;return}
@@ -6051,6 +6067,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.47',d:'13/12',t:'P&L realizado inclui parcial Aave',b:[
+      'Par compra/venda parcial entra no realizado isolado.',
+      'Não altera quantidade, PM, custo, capital, caixa nem removed comum.']},
     {v:'4.5.45',d:'13/12',t:'Fiscal: prévia/salvar só Reportar',b:[
       'Prévia e aviso de limite ignoram venda sem Reportar.',
       'Origem no detalhe: Comum · reportar / Comum · não reportar.',

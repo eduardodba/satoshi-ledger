@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.47 · 13/12/2026 — P&L realizado com parcial Aave
+
+- `calculateRealizedEntry` processa o par compra/venda Aave parcial isolado.
+- Realizado US$/BRL entra no card, sem tocar quantidade/PM/custo/capital/caixa.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.46 · 13/12/2026 — Aave histórico antigo: câmbio/equity/lucro
 
 - Preço do evento: liquidação > pago/BTC vendido > dívida/BTC vendido > PM.
