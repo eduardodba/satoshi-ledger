@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 4.3.2 · **Atualizado em:** 12/12/2026
+**Versão alvo:** 4.3.3 · **Atualizado em:** 12/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação
@@ -87,3 +87,7 @@
 - **Atualizar para vX** baixa Code/Cotacao/Dashboard/Email/GravaHistorico/appsscript, faz backup automático e aplica via Apps Script API.
 - Depois tenta criar versão e atualizar a implantação `/exec`; se o Google pedir novo escopo, recarregar, autorizar e repetir.
 - Se a publicação automática falhar, o código já foi atualizado; a tela informa o motivo.
+
+## Backup destino/restore por seleção (4.3.3)
+- **1. Fazer backup**: botão “Pasta padrão” ou “Escolher outra pasta…” abre a janela com busca por nome e link/ID; “Fazer backup agora” usa o destino mostrado.
+- **2. Restaurar uma versão**: “Trocar pasta…” muda a origem; o dropdown lista os zips; “Validar selecionado” mostra o relatório; “Restaurar selecionado” aplica com confirmação e backup de segurança.
