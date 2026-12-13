@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.2 · 13/12/2026 — Documentação, imagens novas e ajustes de layout
+
+- Novas capturas do dashboard (PC e celular) com dados fictícios.
+- Guia de atualização manual para qualquer versão, apontando sempre `main/src`.
+- Layout: notas de seção quebram linha; DCA e abas de Configurações no celular.
+- Nenhum cálculo alterado.
+
 ## 4.5.1 · 13/12/2026 — Restore usando o modal próprio
 
 - O confirm() nativo podia ser bloqueado no iframe do Apps Script.

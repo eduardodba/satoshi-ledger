@@ -12,7 +12,7 @@ a planilha é o banco de dados, o Google Apps Script é o servidor e o dashboard
 uma página web publicada por ele (funciona no computador e no celular).
 
 Este repositório é um **guia de montagem do zero**, para quem nunca programou.
-Você vai copiar cinco arquivos de código (mais o manifesto), colar no Google, publicar e usar. Nenhuma
+Você vai copiar seis arquivos de código (os cinco scripts e o manifesto), colar no Google, publicar e usar. Nenhuma
 assinatura, nenhum servidor, nenhum cartão de crédito — só uma conta Google
 (e, opcionalmente, um bot no Telegram).
 
@@ -81,7 +81,7 @@ chave de API paga ou conhecimento em programação.
 | O que | Onde | Ação |
 |---|---|---|
 | 4 abas com cabeçalhos | Google Sheets | **CRIAR** |
-| 7 arquivos de código | Apps Script | **CRIAR + COLAR** (conteúdo de `src/`) |
+| 6 arquivos de código | Apps Script | **CRIAR + COLAR** (conteúdo de `src/`) |
 | Fuso horário | Configurações do projeto | **SUBSTITUIR** (opcional) |
 | Janela do DCA e % do caixa especial | `Code.gs` → `var DCA_PLAN` | **SUBSTITUIR** (opcional) |
 | Token e chat id do Telegram | dashboard → Configurações | **SUBSTITUIR** (opcional) |
@@ -325,18 +325,26 @@ médio do que foi declarado.
 
 ## Como a versão é numerada
 
-O selo no topo mostra `2.REC.PATCH`:
+O selo no topo mostra `4.REC.PATCH`:
 
 - **REC** sobe quando entra **recurso novo** (seção, funcionalidade, regra de cálculo) — e o PATCH volta a 0;
 - **PATCH** sobe quando é **acabamento** (cor, botão, espaçamento, texto, privacidade).
 
-Exemplo: `2.59.0` → `2.60.0` (recurso) → `2.60.1` (acabamento) → `2.60.2` (outro acabamento).
+Exemplo: `4.5.0` → `4.5.1` (correção) → `4.5.2` (acabamento).
 
 ## Já tem instalado? Atualizar
 
 Vale para **qualquer versão**, da mais antiga à penúltima: atualizar é trocar o
-código — seus dados não são tocados. A receita de 5 passos, a lista de arquivos
-por versão e o que fazer se der erro estão em **[ATUALIZAR.md](ATUALIZAR.md)**.
+código — seus dados não são tocados.
+
+> A partir da **4.5.0**, o botão **Upgrade** dentro do dashboard foi removido.
+> A atualização é **manual** e funciona de qualquer versão. Use o guia:
+> **[ATUALIZAR.md](ATUALIZAR.md)**.
+>
+> **Fonte oficial e sempre atual:** [`main/src`](https://github.com/eduardodba/satoshi-ledger-guia/tree/main/src)
+> — não use uma release antiga.
+>
+> Baixe o zip atual: [main.zip](https://github.com/eduardodba/satoshi-ledger-guia/archive/refs/heads/main.zip).
 
 ## Novidades
 
@@ -347,7 +355,7 @@ O histórico completo, incluindo acabamentos, está em **[CHANGELOG.md](CHANGELO
 
 ## Telas do dashboard
 
-Todas as capturas abaixo usam o **tema escuro** e **dados fictícios** — nenhum valor real.
+Todas as capturas abaixo usam o **tema escuro** e **dados fictícios** — nenhum valor real. Foram geradas na versão **4.5.2**.
 
 ### Computador
 
@@ -358,6 +366,10 @@ Todas as capturas abaixo usam o **tema escuro** e **dados fictícios** — nenhu
 | DCA | Rentabilidade mensal |
 |---|---|
 | ![DCA](images/pc-dca.jpg) | ![Mensal](images/pc-mensal.jpg) |
+
+**Empréstimo Aave** (quando cadastrado) — P&L, health factor, LTV, dívida e liquidação
+
+![Empréstimo Aave](images/pc-aave.jpg)
 
 **Movimentações**
 
@@ -396,6 +408,11 @@ Cada aporte é colateral (**Supply**) e pede só **data**, **BTC**, **valor em U
 <img src="images/celular-movimentacoes.jpg" width="240" alt="Movimentações no celular">
 </p>
 
+<p>
+<img src="images/celular-aave.jpg" width="240" alt="Empréstimo Aave no celular">
+<img src="images/celular-notificacoes.jpg" width="240" alt="Configurações no celular">
+</p>
+
 ## Rotina de uso
 
 | Frequência | O que fazer |
@@ -417,7 +434,7 @@ hospedada**.
 |---|---|
 | Frequência | diária, às 3h — roda no servidor do Google, sem depender do computador |
 | Formato | **um zip por dia**: `Backup · AAAA-MM-DD.zip` |
-| Conteúdo | `planilha.xlsx`, `dados.json`, `propriedades.json` e o código do projeto |
+| Conteúdo | `dados.json`, `propriedades.json`, código e, quando possível, `planilha.xlsx` (opcional) |
 | Retenção | **7 dias** — o que passa disso é apagado sozinho |
 
 ### Menu ₿ Satoshi Ledger
@@ -487,7 +504,7 @@ images/                    → capturas com dados fictícios
 Se tudo estiver certo, estes itens passam:
 
 - [ ] as 4 abas existem com os cabeçalhos exatos
-- [ ] os 7 arquivos de script estão no projeto (`Code`, `Dashboard`, `Email`,
+- [ ] os 6 arquivos de script estão no projeto (`Code`, `Dashboard`, `Email`,
       `GravaHistoricoMensal`, `Cotacao`)
 - [ ] `setupProject` roda sem erro e o menu **₿ Satoshi Ledger** aparece
 - [ ] a URL `/exec` abre o dashboard e mostra seus números
@@ -502,7 +519,7 @@ Se algum item falhar, veja [`docs/10-problemas.md`](docs/10-problemas.md).
 | Etapa | Tempo |
 |---|---|
 | planilha + abas | 5 min |
-| colar os 7 arquivos | 10 min |
+| colar os 6 arquivos | 10 min |
 | autorizar + `setupProject` | 5 min |
 | publicar o web app | 3 min |
 | Telegram (opcional) | 10 min |

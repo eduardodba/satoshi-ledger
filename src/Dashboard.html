@@ -1407,6 +1407,16 @@
   .privacy .modal .modal-box .av-hist-wrap,
   .privacy .modal .modal-box .av-stats,
   .privacy .modal .modal-box .av-list{filter:blur(8px)!important;-webkit-filter:blur(8px)!important;pointer-events:none;user-select:none}
+
+    .section-head .section-note{max-width:48%;text-align:right;line-height:1.4;padding-right:6px}
+    @media(max-width:820px){.section-head{flex-wrap:wrap}.section-head .section-note{max-width:100%;text-align:left}}
+    @media(max-width:520px){
+      .settings-tab{font-size:9px!important;padding:6px 7px!important}
+      #dca .section-head{display:block}
+      #dca .dca-head-right{width:100%;margin:8px 0 0;justify-content:flex-start}
+      #dca .dca-cycle-picker{width:100%}
+      #dca .dca-cycle-select,#dca .dca-cycle-select select{width:100%}
+    }
 </style>
 </head>
 <body data-theme="dark">
@@ -5922,6 +5932,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.2',d:'13/12',t:'Ajustes de layout: notas, DCA e abas no celular',b:[
+      'Notas de seção quebram linha em vez de cortar.',
+      'Título do DCA não espreme o seletor de ciclo no celular.',
+      'Abas de Configurações cabem no celular.']},
     {v:'4.5.1',d:'13/12',t:'Restore usando o modal próprio (sem confirm nativo)',b:[
       'O confirm() nativo podia ser bloqueado no iframe do Apps Script.',
       'Restaurar abre o confirmModal do dashboard e executa ao confirmar.']},
