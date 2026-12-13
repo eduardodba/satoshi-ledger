@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.4.3 · 13/12/2026 — Grid do empréstimo em uma linha
+
+- A prévia deixou de ocupar uma linha inteira.
+- Editar/excluir ficam na mesma linha dos campos.
+- Prévia/erro só aparece como overlay quando o formato é inválido.
+- Nenhum cálculo alterado.
+
 ## 4.4.2 · 13/12/2026 — Upgrade: backup de segurança mais robusto
 
 - O backup do upgrade não depende mais do backup diário; tenta pasta Backup, pasta do projeto e raiz.
