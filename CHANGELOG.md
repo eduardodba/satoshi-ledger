@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.3.1 · 13/12/2026 — Bases de custo: pontos dentro da linha
+
+- Todos os marcadores da régua ficam dentro da linha.
+- Rótulos sobem/descem em faixas e não se sobrepõem.
+- Valores quase iguais usam dois pontos pequenos na linha, um acima do outro.
+- Nenhum cálculo alterado.
+
 ## 4.3.0 · 13/12/2026 — Aba Upgrade: verificar e atualizar pelo GitHub
 
 - Nova aba Upgrade nas Configurações.
