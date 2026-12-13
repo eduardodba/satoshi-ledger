@@ -19,6 +19,15 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.15 · 13/12/2026 — Multi-investidor sem fantasma
+
+- Lista de investidores ignora ajustes e ajustes de moeda; sem Principal fantasma.
+- Servidor exige investidor na movimentação.
+- Hero mostra “Posição de X (sem caixa global)” no investidor filtrado.
+- DCA filtrado mostra só o ciclo, sem cota/aporte/caixa especial.
+- Mensal separa fluxo interno de Caixa/Especial.
+- Nenhum cálculo de posição/histórico alterado.
+
 ## 4.5.14 · 13/12/2026 — Parcial Aave IRPF nas vendas/fiscal
 
 - `calcSalesTax` trata a parcial isolada: receita da venda e custo da compra fictícia, sem pool de PM.

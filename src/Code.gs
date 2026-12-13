@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.14',
+  VERSION: '4.5.15',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -5526,7 +5526,8 @@ function saveContribution_(payload, rowNumber) {
     if (isSpecialBuy && origin === CONTRIBUTION_ORIGIN.CASH) origin = CONTRIBUTION_ORIGIN.CASH_SPECIAL;
 
     var date = fromIsoDate_(payload.date);
-    var investor = sanitizeText_(payload.investor || 'Principal', 50);
+    var investor = sanitizeText_(payload.investor || '', 50);
+    if (!investor) throw new Error('Informe o investidor da movimentação.');
 
     var ledger = readContributions_(ss);
     var retryNovo = false, retrySpecialDone = false;

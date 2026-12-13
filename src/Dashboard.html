@@ -1467,7 +1467,7 @@
         <div class="hero">
           <div class="hero-main">
             <div id="taxAlert" class="tax-alert hidden"></div>
-            <div class="eyebrow"><span class="live-dot"></span>Patrimônio total</div>
+            <div class="eyebrow" id="heroEyebrow"><span class="live-dot"></span>Patrimônio total</div>
             <div class="hero-headline">
               <div class="hero-value-wrap"><span class="hero-accent"></span><div class="hero-value private" id="heroValue">—</div></div>
               <div class="hero-seal" id="heroSeal"><span class="hero-seal-arrow" id="heroSealArrow">▲</span><span class="hero-seal-pct private" id="heroPnlPct">—</span><span class="hero-seal-label">Sobre o investido</span></div>
@@ -3823,6 +3823,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     // Em modo BTC o total em dinheiro não se aplica, então mostramos a quantidade.
     const cashUsdHero=state.data.cash?n(state.data.cash.balanceUsd):0;
     const caixaGlobal=state.investor!=='all';
+    if($('heroEyebrow'))$('heroEyebrow').innerHTML='<span class="live-dot"></span>'+(caixaGlobal?'Posição de '+esc(state.investor)+' (sem caixa global)':'Patrimônio total');
     const aaveEquityUsd=aq?n(aq.equityUsd):0;
     const totalBtc=p.qty+aqGoal;
     const totalWealthUsd=p.value+aaveEquityUsd+(caixaGlobal?0:cashUsdHero);
@@ -4394,7 +4395,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const fimJanela=plan.windowEndIso?parseDate(plan.windowEndIso):null;
     const hojeDia=(()=>{const d=new Date();d.setHours(0,0,0,0);return d})();
     // Fora da janela (ou sem caixa) o card vira resumo do ciclo — o gráfico fica.
-    const somenteCiclo=plan.reason==='after-window'||semCaixaAviso||(fimJanela?((hojeDia-fimJanela)/86400000)>7:false);
+    const somenteCiclo=plan.reason==='after-window'||semCaixaAviso||state.investor!=='all'||(fimJanela?((hojeDia-fimJanela)/86400000)>7:false);
 
     // fita do ciclo: uma marca por semana
     // Semanas do ciclo com o total aportado em cada uma (para o tooltip da barra).
@@ -4465,11 +4466,11 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
           ${mostrarOrigemEspecial?`<div class="dca-summary-row"><span class="k"><i class="dot caixa"></i>Caixa especial usado no ciclo</span><b class="v">${money(n(dcaV&&dcaV.investedEspecial),cur)}</b><em class="p">${pctEspecial}</em></div>`:''}
           <div class="dca-summary-row"><span class="k">BTC no ciclo</span><b class="v">${plan.zeroCycle?'0,00000000 BTC':(btcCiclo>0?btcCiclo.toFixed(8).replace('.',',')+' BTC':'—')}</b><em class="p">BTC</em></div>
           <div class="dca-summary-row"><span class="k">PM do ciclo</span><b class="v">${plan.zeroCycle?'$0,00':(pmCiclo>0?money(pmCiclo,cur):'—')}</b><em class="p"></em></div>
-          <div class="dca-summary-row"><span class="k">Cota da semana</span><b class="v">${alvoFmt}</b><em class="p">${complete?'concluída':'alvo'}</em></div>
+          ${somenteCiclo?'':`<div class="dca-summary-row"><span class="k">Cota da semana</span><b class="v">${alvoFmt}</b><em class="p">${complete?'concluída':'alvo'}</em></div>
           <div class="dca-summary-row"><span class="k">Aporte sugerido</span><b class="v">${valorMostrado}</b><em class="p">${complete?'concluída':'alvo'}</em></div>
-          ${metaResumo?'<div class="dca-summary-sub" title="'+esc(metaResumo)+'">'+esc(metaResumo)+'</div>':''}
+          ${metaResumo?'<div class="dca-summary-sub" title="'+esc(metaResumo)+'">'+esc(metaResumo)+'</div>':''}`}
         </div>
-        ${plan.historical?'':`<div class="dca-summary-special" role="button" tabindex="0" onclick="openSpecialModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSpecialModal()}" title="Editar caixa especial">
+        ${(plan.historical||somenteCiclo)?'':`<div class="dca-summary-special" role="button" tabindex="0" onclick="openSpecialModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSpecialModal()}" title="Editar caixa especial">
           <div class="dca-special-label"><b>Caixa especial disponível</b><span>próxima semana</span></div>
           <div class="dca-special-value">${money(specialCurrentUsd(),cur)}</div>
           ${semCaixa?'':`<div class="dca-special-pct">${specialPct}</div>`}
@@ -5631,7 +5632,7 @@ function filterTradeRange(rows){
     }
     updateEstimate();
   }
-  function openTradeModal(){if(!state.data)return;$('tradeModalTitle').textContent='Nova movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=false;$('tradeRow').value='';$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();$('tradeType').value='buy';$('tradeCurrency').value=state.currency==='BRL'?'BRL':'USD';const invs=[...new Set((state.data.contributions||[]).map(t=>String(t.investor||'Principal')).filter(Boolean))];$('tradeInvestor').value=state.investor==='all'?(invs.length===1?invs[0]:''):state.investor;if(!$('tradeInvestor').value.trim())$('tradeInvestor').value='Principal';const brl=$('tradeCurrency').value==='BRL';const fxIni=n(fxDaData_(todayIso()))||n(state.data.market.usdBrl)||0;$('tradeFx').value=fxIni>0?fxIni.toFixed(4):'';$('tradeFx').dataset.source='today';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=todayIso();setTradeFxHint(fxIni>0?'Câmbio de hoje aplicado automaticamente.':'Informe o câmbio R$/US$ da data.',fxIni>0?'':'tax-warn');$('tradePrice').value=(brl?state.data.market.btcBrl:state.data.market.btcUsd).toFixed(2);$('tradeAmount').value='';setTradeOrigin('Novo');$('tradePriceLabel').textContent='Cotação do BTC ('+(brl?'R$':'US$')+')';$('tradeAmountLabel').textContent='Valor da movimentação ('+(brl?'R$':'US$')+')';$('tradePrice').placeholder=brl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=brl?'Ex.: 2500':'Ex.: 500';state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;updateEstimate();openModal('tradeModal')}
+  function openTradeModal(){if(!state.data)return;$('tradeModalTitle').textContent='Nova movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=false;$('tradeRow').value='';$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();$('tradeType').value='buy';$('tradeCurrency').value=state.currency==='BRL'?'BRL':'USD';const invs=[...new Set((state.data.contributions||[]).filter(t=>!isAdjustment(t)&&!isCoinAdjustment(t)).map(t=>String(t.investor||'').trim()).filter(Boolean))];$('tradeInvestor').value=state.investor==='all'?(invs.length===1?invs[0]:''):state.investor;if(!$('tradeInvestor').value.trim())$('tradeInvestor').value='Principal';const brl=$('tradeCurrency').value==='BRL';const fxIni=n(fxDaData_(todayIso()))||n(state.data.market.usdBrl)||0;$('tradeFx').value=fxIni>0?fxIni.toFixed(4):'';$('tradeFx').dataset.source='today';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=todayIso();setTradeFxHint(fxIni>0?'Câmbio de hoje aplicado automaticamente.':'Informe o câmbio R$/US$ da data.',fxIni>0?'':'tax-warn');$('tradePrice').value=(brl?state.data.market.btcBrl:state.data.market.btcUsd).toFixed(2);$('tradeAmount').value='';setTradeOrigin('Novo');$('tradePriceLabel').textContent='Cotação do BTC ('+(brl?'R$':'US$')+')';$('tradeAmountLabel').textContent='Valor da movimentação ('+(brl?'R$':'US$')+')';$('tradePrice').placeholder=brl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=brl?'Ex.: 2500':'Ex.: 500';state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;updateEstimate();openModal('tradeModal')}
   function tradeRowClick(ev,row){
     if(!row||!ev||!ev.target||!ev.target.closest)return;
     if(ev.target.closest('button,a,input,select,textarea,label'))return;
@@ -5960,6 +5961,11 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.15',d:'13/12',t:'Multi-investidor sem fantasma e caixa claro',b:[
+      'Lista de investidores ignora ajustes/moeda e não cria Principal fantasma.',
+      'Servidor exige investidor na movimentação.',
+      'Hero mostra Posição de X (sem caixa global); DCA filtrado só o ciclo.',
+      'Mensal separa fluxo interno de Caixa/Especial.']},
     {v:'4.5.14',d:'13/12',t:'Parcial Aave IRPF entra nas vendas/fiscal',b:[
       'calcSalesTax trata a parcial isolada: receita da venda e custo da compra fictícia, sem pool de PM.',
       'Mensal soma a venda Aave marcada em sells, sem fluxo/Dietz.',
