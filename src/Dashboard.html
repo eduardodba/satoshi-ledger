@@ -91,7 +91,7 @@
 .cr-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .cr-top .k{font-size:9.5px;font-weight:750;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
 .cr-top .d{margin-left:auto;font-size:9px;color:var(--soft);text-align:right}
-.cr-stage{position:relative;height:170px;margin-top:60px}
+.cr-stage{position:relative;height:190px;margin-top:28px}
 .cr-track{position:absolute;left:0;right:0;top:60px;height:12px;border-radius:99px;background:linear-gradient(90deg,rgba(52,211,153,.16) 0%,rgba(52,211,153,.22) 8%,rgba(247,147,26,.20) 22%,rgba(247,147,26,.24) 42%,rgba(167,139,250,.26) 76%,rgba(167,139,250,.42) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 -1px 0 rgba(0,0,0,.35)}
 .cr-track:after{content:"";position:absolute;left:0;right:0;top:0;height:1px;border-radius:99px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.10),transparent)}
 .cr-mk{position:absolute;top:66px;transform:translateX(-50%);width:0;height:0;display:block}
@@ -101,8 +101,8 @@
 .cr-mk .val{font-size:13.5px;font-weight:800;letter-spacing:-.3px;font-variant-numeric:tabular-nums;color:var(--text)}
 .cr-mk .lab{margin-top:2px;font-size:8px;font-weight:750;letter-spacing:.75px;text-transform:uppercase;color:var(--muted)}
 .cr-mk .delta{margin-top:1px;font-size:8.5px;color:var(--soft)}
-.cr-mk.up .stem{top:auto;bottom:4.5px;height:40px}
-.cr-mk.up .lbl{top:auto;bottom:50px;padding-top:0;padding-bottom:8px}
+.cr-mk.up .stem{top:auto;bottom:4.5px;height:14px}
+.cr-mk.up .lbl{top:auto;bottom:22px;padding-top:0;padding-bottom:6px}
 .cr-mk.row2 .stem{height:70px}.cr-mk.row2 .lbl{top:80px;padding-top:6px}
 .cr-mk.row3 .stem{height:104px}.cr-mk.row3 .lbl{top:114px;padding-top:8px}
 .cr-mk.mine .lab{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue);padding:1px 6px;border-radius:5px;margin-top:2px}
@@ -4110,7 +4110,6 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
 
       const nowMk=pins.filter(p=>p.now)[0];
       stage.innerHTML='<div class="cr-track"></div>'+
-        (nowMk?'<div class="cr-now-line" style="left:'+nowMk.left.toFixed(2)+'%"></div>':'')+
         pins.map(p=>p.html).join('');
 
       // mede a largura real de cada rótulo e sobe quem colide
@@ -5911,6 +5910,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.4.0',d:'13/12',t:'Marcadores da régua com hastes curtas, um para cima/um para baixo',b:[
+      'Removida a linha vertical comprida do “agora”.',
+      'Próximos: um marcador com haste/label para cima e outro para baixo, como o padrão.']},
     {v:'4.3.9',d:'13/12',t:'Upgrade mais claro: sem versão×versão quando atualizado',b:[
       'Na última versão, mostra só “Você está atualizado”, sem os números.',
       'Atualização disponível mantém instalada → pública, notas e botão.']},

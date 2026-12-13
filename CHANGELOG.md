@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.4.0 · 13/12/2026 — Marcadores da régua com hastes curtas
+
+- Removida a linha vertical comprida do “agora”.
+- Hastes de 14px, iguais ao padrão; próximo: um rótulo/haste para cima e outro para baixo.
+- Título com 27px de respiro; sem cruzar rótulos.
+- Nenhum cálculo alterado.
+
 ## 4.3.9 · 13/12/2026 — Upgrade mais claro: sem versão×versão quando atualizado
 
 - Na última versão, mostra só “Você está atualizado”, sem os números.
