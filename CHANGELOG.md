@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.39 · 13/12/2026 — Caixa BRL no mesmo câmbio
+
+- `cashBrlFields_` usa `market.usdBrl` atual para total/especial/normal.
+- Hero, Editar caixa e patrimônio BRL usam o mesmo câmbio.
+- `normal + especial = total` em BRL.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.38 · 13/12/2026 — Aave acumulado por ciclo/lucro/BTC
 
 - Pago acumulado reinicia após cada Total (`accAntesPorLinha`).

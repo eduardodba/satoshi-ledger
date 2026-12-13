@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.38',
+  VERSION: '4.5.39',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -6058,11 +6058,11 @@ function calculateCash_(contributions, market) {
 
 /** Deriva normal/especial em BRL da mesma base histórica do caixa. */
 function cashBrlFields_(cash, market) {
-  var totalUsd = cleanNumber_(cash && cash.balanceUsd);
-  var totalBrl = cleanNumber_(cash && cash.balanceBrl);
-  var fx = totalUsd > 0 && totalBrl !== 0 ? totalBrl / totalUsd : (cleanNumber_(market && market.usdBrl) || 1);
+  // Mesmo câmbio atual em card, Editar caixa e patrimônio BRL.
+  var fx = cleanNumber_(market && market.usdBrl) || cleanNumber_(cash && cash.usdBrl) || 1;
+  cash.balanceBrl = cleanNumber_(cash && cash.balanceUsd) * fx;
   cash.specialBrl = cleanNumber_(cash && cash.specialUsd) * fx;
-  cash.normalBrl = totalBrl - cash.specialBrl; // normal + especial = total BRL
+  cash.normalBrl = cash.balanceBrl - cash.specialBrl; // normal + especial = total BRL
   return cash;
 }
 

@@ -3897,8 +3897,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const aaveEquityUsd=aq?n(aq.equityUsd):0;
     const totalBtc=p.qty+aqGoal;
     const fxHero=n(state.data.market&&state.data.market.usdBrl)||1;
-    const cashBrlHero=state.data.cash&&n(state.data.cash.balanceBrl)!==0?n(state.data.cash.balanceBrl):cashUsdHero*fxHero;
-    const cashSpecialBrl=state.data.cash&&state.data.cash.specialBrl!==undefined?n(state.data.cash.specialBrl):cashSpecialHero*(cashBrlHero/(cashUsdHero||1));
+    const cashBrlHero=cashUsdHero*fxHero; // mesmo câmbio atual do Editar caixa e do patrimônio
+    const cashSpecialBrl=cashSpecialHero*fxHero;
     const cashNormalBrl=cashBrlHero-cashSpecialBrl;
     const totalWealthUsd=p.value+aaveEquityUsd+(caixaGlobal?0:cashUsdHero);
     const totalWealthBrl=n(p.valueBrl||p.value*fxHero)+aaveEquityUsd*fxHero+(caixaGlobal?0:cashBrlHero);
@@ -6042,6 +6042,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.39',d:'13/12',t:'Caixa BRL no mesmo câmbio do Editar e do patrimônio',b:[
+      'Card, modal Editar caixa e patrimônio usam o câmbio atual.',
+      'normal + especial = total BRL sempre.']},
     {v:'4.5.38',d:'13/12',t:'Aave: acumulado por ciclo, lucro e BTC recalculados',b:[
       'Pago acumulado reinicia após cada Total e não repete ciclos antigos.',
       'Lucro exibido = equity + pagoAcumCiclo − custoTotal (USD/BRL).',
