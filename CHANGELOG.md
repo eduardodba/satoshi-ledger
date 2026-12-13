@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.21 · 13/12/2026 — Ajuste de caixa: motivo na coluna certa
+
+- `adjustCash` grava investidor vazio e motivo em **Observação**; criado/moeda preenchidos.
+- `readContributions_` de ajustes legados lê o motivo da coluna Investidor e devolve investidor vazio.
+- Nenhum cálculo/histórico alterado.
+
 ## 4.5.20 · 13/12/2026 — Caixa total com normal/especial
 
 - Hero mostra **Caixa total** e o sub “Normal X · Especial Y”.

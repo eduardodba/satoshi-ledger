@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.20',
+  VERSION: '4.5.21',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -3670,12 +3670,12 @@ function readContributions_(ss) {
       priceUsd: cleanNumber_(row[3]),
       priceBrl: cleanNumber_(row[4]),
       quantity: cleanNumber_(row[5]),
-      investor: String(row[6] || 'Principal').trim(),
+      investor: origin === CONTRIBUTION_ORIGIN.ADJUSTMENT ? '' : String(row[6] || 'Principal').trim(),
       origin: origin,
       originRaw: originRaw,
       usdBrl: cleanNumber_(row[8]),
       createdAt: row[9] ? (row[9] instanceof Date ? row[9].toISOString() : String(row[9])) : '',
-      note: String(row[10] || '').trim(),
+      note: String(row[10] || '').trim() || (origin === CONTRIBUTION_ORIGIN.ADJUSTMENT ? String(row[6] || '').trim() : ''),
       currency: String(row[11] || 'USD').toUpperCase(),
       isSupplyOut: supplyOut,
       isSupplyIn: supplyIn,
@@ -6709,10 +6709,13 @@ function adjustCash(payload) {
       priceUsd,
       priceBrl,
       0,
-      note,
+      '',
       CONTRIBUTION_ORIGIN.ADJUSTMENT,
       fx
     ]]);
+    try { sheet.getRange(targetRow, CREATED_COLUMN).setValue(new Date()); } catch (eCreatedAdj) {}
+    try { sheet.getRange(targetRow, NOTE_COLUMN).setValue(note); } catch (eNoteAdj) {}
+    try { sheet.getRange(targetRow, CURRENCY_COLUMN).setValue(currency); } catch (eCurAdj) {}
     formatContributionRow_(sheet, targetRow);
 
     // Ajuste de caixa não muda posição nem histórico; não precisa rebuild.

@@ -5966,6 +5966,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.21',d:'13/12',t:'Ajuste de caixa grava motivo na coluna certa',b:[
+      'adjustCash deixa investidor vazio; motivo vai em Observação, com criado/moeda.',
+      'Leitura antiga recupera motivo da coluna Investidor e mantém investidor vazio.']},
     {v:'4.5.20',d:'13/12',t:'Caixa total com normal e especial explícitos',b:[
       'Card mostra Caixa total e o sub “Normal X · Especial Y”.',
       'Patrimônio continua usando o caixa total.']},
