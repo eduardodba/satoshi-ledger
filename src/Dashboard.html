@@ -184,7 +184,7 @@
     .nt-status{font-size:9.5px;color:var(--soft);margin-top:2px}
     .nt-status.ok{color:var(--green)}
     /* Configurações · abas e automações */
-    #settingsModal .modal-box{width:min(760px,96vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
+    #settingsModal .modal-box{width:min(900px,96vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
     #settingsModal .modal-head{flex:none;margin-bottom:14px}
     #settingsModal .settings-tabs{flex:none}
     #settingsModal .settings-pane{flex:1;min-height:0;overflow:auto;padding-right:16px;scrollbar-gutter:stable}
@@ -213,6 +213,8 @@
     .backup-tag{display:inline-block;padding:1px 5px;border-radius:5px;background:var(--surface-3);color:var(--muted);font-size:7px;font-weight:800;text-transform:uppercase;letter-spacing:.35px;margin-left:5px}
     .backup-tag.manual{color:var(--btc);background:color-mix(in srgb,var(--btc) 12%,transparent)}
     .backup-result{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface-2);font-size:10px;line-height:1.55}.soft-btn.active{border-color:color-mix(in srgb,var(--btc) 45%,transparent);color:var(--btc);background:color-mix(in srgb,var(--btc) 10%,transparent)}#backupFolderModal .modal-box{max-height:80vh}
+    #backupResult:empty{display:none}
+    #settingsModal .settings-pane{min-height:0}
     .backup-result img{max-width:100%}
     .backup-validation-light{background:var(--surface-2);color:var(--text);border-radius:10px;padding:10px 12px;font-size:10px;line-height:1.55}
     .backup-validation-light table{width:100%}
@@ -236,14 +238,14 @@
     .backup-report-status.ok{color:var(--green);background:color-mix(in srgb,var(--green) 10%,transparent);border:1px solid color-mix(in srgb,var(--green) 25%,transparent)}
     .backup-report-status.bad{color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent);border:1px solid color-mix(in srgb,var(--red) 25%,transparent)}
     .backup-dashboard{display:flex;flex-direction:column;gap:10px}
-    .backup-auto{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:11px 13px;flex-wrap:wrap}
+    .backup-auto{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:10px 14px;flex-wrap:wrap}
     .backup-auto .k{display:block;font-size:8px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:800}
     .backup-auto b{display:block;font-size:12px;margin-top:2px}
     .backup-auto small{display:block;font-size:9px;color:var(--soft);margin-top:2px}
     .backup-link{text-decoration:none!important;color:var(--text)!important;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:9px;padding:6px 9px}
     .backup-link:hover{border-color:var(--border-strong)!important;color:var(--text)!important}
-    .backup-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-    .backup-pane{border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:12px 13px;min-width:0}
+    .backup-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .backup-pane{border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:14px 15px;min-width:0}
     .backup-step{display:flex;align-items:center;gap:8px;margin-bottom:8px}
     .backup-step span{width:18px;height:18px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--btc) 16%,transparent);color:var(--btc);font-size:9px;font-weight:900}
     .backup-step h4{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:0}
@@ -253,11 +255,11 @@
     .backup-field .mini-btn:hover{color:var(--text);border-color:var(--border-strong)}
     .backup-pane .backup-row{gap:6px;margin-top:7px}
     .backup-pane .backup-row select{height:34px;font-size:9.5px;min-width:0}
-    .backup-pane .backup-row .primary-btn{width:100%;justify-content:center;margin-top:2px}
+    .backup-pane .backup-row .primary-btn,.backup-pane>.primary-btn{height:38px;padding:0 12px;font-size:10px;width:100%;justify-content:center;margin-top:8px}
     .backup-pane .backup-actions{display:flex;gap:6px;flex-wrap:wrap}
     .backup-pane .backup-actions .soft-btn{flex:1;justify-content:center;padding:7px 8px;font-size:9px}
     .backup-hint{font-size:8.5px;color:var(--soft);line-height:1.45;margin:8px 0 0}
-    .backup-warning{border:1px solid color-mix(in srgb,var(--red) 28%,transparent);background:color-mix(in srgb,var(--red) 5%,transparent);border-radius:10px;padding:9px 11px;color:var(--soft);font-size:9px;line-height:1.5}
+    .backup-warning{margin-top:0;border:1px solid color-mix(in srgb,var(--red) 28%,transparent);background:color-mix(in srgb,var(--red) 5%,transparent);border-radius:10px;padding:9px 11px;color:var(--soft);font-size:9px;line-height:1.5}
     @media(max-width:700px){.backup-grid{grid-template-columns:1fr}}
     .upgrade-shell{display:flex;flex-direction:column;gap:10px}
     .upgrade-hero{border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:12px 14px}
@@ -1630,7 +1632,7 @@
       <button class="primary-btn" id="goalSaveBtn" onclick="saveGoal()">Salvar meta</button>
     </div></div></div>
 
-  <div class="modal" id="settingsModal" onclick="modalBackdrop(event,'settingsModal')"><div class="modal-box" style="max-width:760px"><div class="modal-head"><h3>Configurações</h3><button class="close-btn" onclick="closeModal('settingsModal')">×</button></div>
+  <div class="modal" id="settingsModal" onclick="modalBackdrop(event,'settingsModal')"><div class="modal-box" style="max-width:900px"><div class="modal-head"><h3>Configurações</h3><button class="close-btn" onclick="closeModal('settingsModal')">×</button></div>
     <div class="settings-tabs"><button type="button" class="settings-tab active" id="settingsTabNotif" onclick="setSettingsTab('notif')">Notificações</button><button type="button" class="settings-tab" id="settingsTabAuto" onclick="setSettingsTab('auto')">Automações</button><button type="button" class="settings-tab" id="settingsTabBackup" onclick="setSettingsTab('backup')">Backup e restauração</button><button type="button" class="settings-tab" id="settingsTabUpgrade" onclick="setSettingsTab('upgrade')">Upgrade</button></div>
     <div class="settings-pane" id="settingsNotif">
       <p class="form-help" style="margin:0 0 14px">Escolha por onde quer receber e quais avisos fazem sentido para você.</p>
@@ -5895,6 +5897,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.3.8',d:'13/12',t:'Backup com campos maiores e espaçamento melhor',b:[
+      'Modal mais largo, colunas com mais respiro e select sem texto cortado.',
+      'Arquivo completo aparece embaixo do select; botão de backup com altura padrão.']},
     {v:'4.3.7',d:'13/12',t:'Layout de Backup e Upgrade mais limpo',b:[
       'Backup/restore em duas colunas, link da pasta sem roxo e avisos compactos.',
       'Upgrade com versões lado a lado, status e ações no cabeçalho.']},
@@ -6889,18 +6894,25 @@ let _settingsPrefetched = false;
     const destName = _backupCache.destName || auto.name || 'Backup';
     const defaultActive = destId === auto.id;
     const opts = backups.length ? backups.map(function(b){
-      return '<option value="' + esc(b.id) + '" data-dia="' + esc(b.dia) + '">' + esc(fmtDate(b.dia)) + ' · ' + esc(b.source || b.tipo) + ' · ' + esc(b.nome) + ' (' + Math.round((b.tamanho || 0) / 1024) + ' KB)</option>';
+      return '<option value="' + esc(b.id) + '" data-dia="' + esc(b.dia) + '" data-name="' + esc(b.nome) + '" title="' + esc(b.nome) + '">' + esc(fmtDate(b.dia)) + ' · ' + esc(b.source || b.tipo) + ' · ' + Math.round((b.tamanho || 0) / 1024) + ' KB</option>';
     }).join('') : '<option value="">Nenhum backup nesta pasta</option>';
     box.innerHTML =
       '<div class="backup-dashboard">' +
         '<div class="backup-auto"><div><span class="k">Backup automático</span><b>' + esc(auto.name || 'Backup') + '</b><small>Diário às ' + esc(auto.horario || '03:00') + ' · retenção de ' + (auto.retencaoDias || 7) + ' dias</small></div><a class="soft-btn backup-link" href="' + esc(auto.url || '#') + '" target="_blank" rel="noopener">Abrir pasta ↗</a></div>' +
         '<div class="backup-grid">' +
           '<section class="backup-pane"><div class="backup-step"><span>1</span><h4>Fazer backup</h4></div><div class="backup-field"><span>Destino</span><b>' + esc(destName) + '</b></div><div class="backup-row"><button type="button" class="soft-btn' + (defaultActive ? ' active' : '') + '" onclick="backupDestDefault()">Pasta padrão</button><button type="button" class="soft-btn" onclick="openBackupFolderPicker(\'dest\')">Escolher outra pasta…</button></div><button type="button" class="primary-btn" id="backupNowBtn" style="width:100%;justify-content:center;margin-top:8px" onclick="backupPontualUI()">Fazer backup agora</button><p class="backup-hint">O backup pontual não muda a pasta dos automáticos.</p></section>' +
-          '<section class="backup-pane"><div class="backup-step"><span>2</span><h4>Restaurar uma versão</h4></div><div class="backup-field"><span>Origem</span><b>' + esc(sel.name || '') + '</b><button type="button" class="mini-btn" onclick="openBackupFolderPicker(\'source\')">Trocar</button></div><div class="backup-row"><select id="backupRestoreSelect" aria-label="Backup para restaurar">' + opts + '</select></div><div class="backup-actions"><button type="button" class="soft-btn" onclick="validarBackupSelecionado()">Validar</button><button type="button" class="soft-btn" onclick="restaurarBackupSelecionado()">Restaurar</button></div><p class="backup-hint">Escolha uma versão acima; validar não altera nada.</p></section>' +
+          '<section class="backup-pane"><div class="backup-step"><span>2</span><h4>Restaurar uma versão</h4></div><div class="backup-field"><span>Origem</span><b>' + esc(sel.name || '') + '</b><button type="button" class="mini-btn" onclick="openBackupFolderPicker(\'source\')">Trocar</button></div><div class="backup-row"><select id="backupRestoreSelect" aria-label="Backup para restaurar" onchange="backupSelectChanged()">' + opts + '</select></div><div id="backupSelectedName" class="backup-hint"></div><div class="backup-actions"><button type="button" class="soft-btn" onclick="validarBackupSelecionado()">Validar</button><button type="button" class="soft-btn" onclick="restaurarBackupSelecionado()">Restaurar</button></div><p class="backup-hint">Escolha uma versão acima; validar não altera nada.</p></section>' +
         '</div>' +
         '<div id="backupResult"></div>' +
         '<div class="backup-warning">Restaurar substitui os dados atuais. Antes de aplicar, o sistema cria um backup de segurança na pasta automática.</div>' +
       '</div>';
+    backupSelectChanged();
+  }
+  function backupSelectChanged(){
+    const sel = $('backupRestoreSelect'), out = $('backupSelectedName');
+    if (!sel || !out) return;
+    const opt = sel.options[sel.selectedIndex];
+    out.textContent = opt && opt.value ? (opt.getAttribute('data-name') || '') : '';
   }
   async function backupPontualUI(){
     const btn = $('backupNowBtn');
@@ -7272,7 +7284,7 @@ let _settingsPrefetched = false;
   async function init(){state.theme=localStorage.getItem('satoshi-theme')||'dark';state.privacy=localStorage.getItem('satoshi-privacy')==='true';state.wealthScale='linear';document.body.dataset.theme=state.theme;bindControls();bindExplainers();bindSpecialModal();initPrivacyTitlesObserver();await refreshData()}
 
   // Expõe no escopo global os handlers usados por onclick inline (necessário no iframe do Apps Script).
-  Object.assign(window,{goToSection,openTradeModal,editTrade,askDelete,saveTrade,openCoinModal,updateCoinDelta,saveCoin,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearTradePreview,clearIrpfPreview,clearIrpfPm});
+  Object.assign(window,{goToSection,openTradeModal,editTrade,askDelete,saveTrade,openCoinModal,updateCoinDelta,saveCoin,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,backupSelectChanged,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearTradePreview,clearIrpfPreview,clearIrpfPm});
 
   document.addEventListener('DOMContentLoaded',init);
 </script>

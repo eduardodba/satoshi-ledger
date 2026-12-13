@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.3.8 · 13/12/2026 — Backup com campos maiores e espaçamento melhor
+
+- Modal de Configurações mais largo (900px), colunas com mais respiro.
+- Select sem texto cortado: data/origem/tamanho; nome completo embaixo.
+- Botão de backup com altura padrão; aviso e cards mais próximos.
+- Nenhum cálculo alterado.
+
 ## 4.3.7 · 13/12/2026 — Layout de Backup e Upgrade mais limpo
 
 - Bases de custo: valores próximos ficam um em cima e outro embaixo, sem cluster.
