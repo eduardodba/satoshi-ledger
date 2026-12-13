@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.12 · 13/12/2026 — Aportado só dinheiro novo
+
+- Novo campo `newMoneyInvestedUsd`/`aportadoNovo`: compras positivas com origem **Novo**.
+- Hero usa esse campo no **Aportado**.
+- Caixa, caixa especial, Aave e ajustes não entram.
+- `gross`, PM e DCA continuam usando o total comprado.
+- Nenhum outro cálculo alterado.
+
 ## 4.5.11 · 13/12/2026 — Dashboard mais rápido
 
 - Gatilhos conferidos no máximo a cada 6h (`TRIGGERS_CHECKED_AT`).

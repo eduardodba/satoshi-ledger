@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.11',
+  VERSION: '4.5.12',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -4578,6 +4578,7 @@ function calculatePosition_(contributions, currentPrice) {
   var costBasis = 0;
   var costBasisBrl = 0;
   var grossInvested = 0;
+  var newMoneyInvestedUsd = 0;
   var totalWithdrawn = 0;
   var realizedPnl = 0;
   var firstDate = null;
@@ -4609,6 +4610,7 @@ function calculatePosition_(contributions, currentPrice) {
       costBasis += amount;
       costBasisBrl += fx ? amount * fx : 0;
       grossInvested += amount;
+      if (normalizeOrigin_(item.origin) === CONTRIBUTION_ORIGIN.NEW) newMoneyInvestedUsd += amount;
     } else if (qty < 0 || amount < 0) {
       var soldQty = Math.min(Math.abs(qty), Math.max(0, quantity));
       var proceeds = Math.abs(amount);
@@ -4634,6 +4636,8 @@ function calculatePosition_(contributions, currentPrice) {
     averagePriceBrl: quantity > 0 ? costBasisBrl / quantity : 0,
     marketValueUsd: marketValue,
     grossInvestedUsd: grossInvested,
+    newMoneyInvestedUsd: newMoneyInvestedUsd,
+    aportadoNovo: newMoneyInvestedUsd,
     totalWithdrawnUsd: totalWithdrawn,
     netInvestedUsd: grossInvested - totalWithdrawn,
     realizedPnlUsd: realizedPnl,
