@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.4.6',
+  VERSION: '4.4.7',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -7987,7 +7987,7 @@ function backupSegurancaUpgrade_() {
 }
 
 /** Baixa o público, faz backup e aplica no projeto; tenta publicar a implantação /exec. */
-function aplicarUpgrade(force) {
+function aplicarUpgrade() {
   exigirDonoWeb_();
   var check = verificarUpgrade();
   if (!check.updateAvailable) {
@@ -8005,14 +8005,8 @@ function aplicarUpgrade(force) {
   if (!/<html[\s>]/i.test(fontes.Dashboard) || !/settingsModal/.test(fontes.Dashboard)) throw new Error('Dashboard.html público inválido.');
   try { JSON.parse(fontes.appsscript); } catch (e) { throw new Error('appsscript.json público inválido.'); }
 
-  // Segurança: backup do estado atual antes de trocar código.
-  var backup = null;
-  try { backup = backupSegurancaUpgrade_(); } catch (eBk) { backup = { ok: false, erro: eBk.message }; }
-  if (!backup || !backup.ok) {
-    var motivo = (backup && (backup.erro || backup.message)) || 'erro desconhecido';
-    if (!force) return { ok: false, backupFailed: true, message: 'Não consegui criar o backup de segurança: ' + motivo + '. Nada foi alterado. Você pode tentar de novo ou atualizar sem backup.' };
-    backup = { ok: false, erro: motivo };
-  }
+  // O upgrade NÃO cria backup automático; a tela avisa para o usuário fazer
+  // um backup manual antes. O backup diário continua independente.
 
   var id = ScriptApp.getScriptId();
   var current = scriptApi_('GET', 'projects/' + id + '/content');
@@ -8060,7 +8054,6 @@ function aplicarUpgrade(force) {
     contentUpdated: true,
     versionNumber: versionNumber,
     deploymentUpdated: deploymentUpdated,
-    backup: backup && backup.arquivo ? backup.arquivo : '',
     message: 'Código atualizado de ' + check.current + ' para ' + versaoPublica + '.' +
       (deploymentUpdated ? ' Implantação publicada; recarregue a página.' : ' Mas a publicação automática falhou: ' + (deploymentError || 'erro desconhecido') + '. Reabra o app; se o manifest mudou, autorize e tente atualizar de novo.')
   };

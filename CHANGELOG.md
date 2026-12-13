@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.4.7 · 13/12/2026 — Upgrade sem backup automático + aviso
+
+- O Upgrade não cria mais backup automático; mostra aviso para fazer o backup antes.
+- Confirmação deixa claro que não haverá backup automático; segue se o usuário aceitar.
+- Mais espaço entre o select de restore e os botões.
+- Nenhum cálculo alterado.
+
 ## 4.4.6 · 13/12/2026 — Upgrade compacto: versão dentro do card de status
 
 - Versão atual/par instalada→pública entrou no card de status.

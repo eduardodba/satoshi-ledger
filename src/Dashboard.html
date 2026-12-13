@@ -256,7 +256,7 @@
     .backup-pane .backup-row{gap:6px;margin-top:7px}
     .backup-pane .backup-row select{height:34px;font-size:9.5px;min-width:0}
     .backup-pane .backup-row .primary-btn,.backup-pane>.primary-btn{height:38px;padding:0 12px;font-size:10px;width:100%;justify-content:center;margin-top:8px}
-    .backup-pane .backup-actions{display:flex;gap:6px;flex-wrap:wrap}
+    .backup-pane .backup-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
     .backup-pane .backup-actions .soft-btn{flex:1;justify-content:center;padding:7px 8px;font-size:9px}
     .backup-hint{font-size:8.5px;color:var(--soft);line-height:1.45;margin:8px 0 0}
     .backup-warning{margin-top:0;border:1px solid color-mix(in srgb,var(--red) 28%,transparent);background:color-mix(in srgb,var(--red) 5%,transparent);border-radius:10px;padding:9px 11px;color:var(--soft);font-size:9px;line-height:1.5}
@@ -301,6 +301,11 @@
     .upgrade-available h4{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--btc);margin:0 0 6px}
     .upgrade-available .backup-row{margin-top:9px}
     .upgrade-available .primary-btn{padding:8px 11px;font-size:10px}
+    .upgrade-warning{display:flex;align-items:center;gap:9px;border:1px solid color-mix(in srgb,var(--btc) 32%,transparent);background:color-mix(in srgb,var(--btc) 6%,transparent);border-radius:10px;padding:9px 11px;font-size:9.5px;line-height:1.5;color:var(--btc);flex-wrap:wrap}
+    .upgrade-warning b{font-weight:800}
+    .upgrade-warning button{margin-left:auto;border:1px solid color-mix(in srgb,var(--btc) 40%,transparent);background:transparent;color:var(--btc);border-radius:7px;padding:4px 8px;font:inherit;font-size:8.5px;font-weight:800;cursor:pointer}
+    .upgrade-warning button:hover{background:color-mix(in srgb,var(--btc) 12%,transparent)}
+
 
     .upgrade-notes{white-space:pre-wrap;max-height:220px;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:9px 11px;font-size:10px;line-height:1.55;color:var(--soft);margin:8px 0}
     .upgrade-badge{display:inline-block;padding:2px 7px;border-radius:6px;background:var(--surface-3);font-size:9px;font-weight:800;color:var(--muted)}
@@ -1655,7 +1660,7 @@
     </div></div></div>
 
   <div class="modal" id="settingsModal" onclick="modalBackdrop(event,'settingsModal')"><div class="modal-box" style="max-width:900px"><div class="modal-head"><h3>Configurações</h3><button class="close-btn" onclick="closeModal('settingsModal')">×</button></div>
-    <div class="settings-tabs"><button type="button" class="settings-tab active" id="settingsTabNotif" onclick="setSettingsTab('notif')">Notificações</button><button type="button" class="settings-tab" id="settingsTabAuto" onclick="setSettingsTab('auto')">Automações</button><button type="button" class="settings-tab" id="settingsTabBackup" onclick="setSettingsTab('backup')">Backup e restauração</button><button type="button" class="settings-tab" id="settingsTabUpgrade" onclick="setSettingsTab('upgrade')">Upgrade</button></div>
+    <div class="settings-tabs"><button type="button" class="settings-tab active" id="settingsTabNotif" onclick="setSettingsTab('notif')">Notificações</button><button type="button" class="settings-tab" id="settingsTabAuto" onclick="setSettingsTab('auto')">Automações</button><button type="button" class="settings-tab" id="settingsTabBackup" onclick="setSettingsTab(\'backup\')">Backup e restauração</button><button type="button" class="settings-tab" id="settingsTabUpgrade" onclick="setSettingsTab('upgrade')">Upgrade</button></div>
     <div class="settings-pane" id="settingsNotif">
       <p class="form-help" style="margin:0 0 14px">Escolha por onde quer receber e quais avisos fazem sentido para você.</p>
       <div id="notifBody"><div class="empty">Carregando…</div></div>
@@ -5918,6 +5923,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.4.7',d:'13/12',t:'Upgrade sem backup automático + aviso',b:[
+      'O upgrade não tenta mais criar backup automático; mostra aviso para fazer o backup antes.',
+      'Confirmação deixa claro que não haverá backup automático; segue se o usuário aceitar.',
+      'Mais espaço entre o select de restore e os botões.']},
     {v:'4.4.6',d:'13/12',t:'Upgrade compacto: versão dentro do card de status',b:[
       'Versão atual/par instalada→pública entrou no card de status.',
       'Removido o card gigante de versão separado; ações e nota mais próximas.']},
@@ -7084,29 +7093,24 @@ let _settingsPrefetched = false;
         ? '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Sua instalação está à frente</h4><p>O repositório público ainda não tem uma versão mais nova que a sua.</p></div>' + vblock + '<span class="upgrade-pill ok">sem atualização</span></div>'
         : '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Você está atualizado</h4><p>Nenhuma atualização disponível no repositório público.</p></div>' + vblock + '<span class="upgrade-pill ok">em dia</span></div>');
     const update = newV
-      ? '<div class="upgrade-available"><h4>Notas da versão v' + esc(r.latest) + '</h4><div class="upgrade-notes">' + esc(r.notes || 'Sem notas publicadas.') + '</div><div class="backup-row"><button type="button" class="primary-btn" id="upgradeApplyBtn" onclick="aplicarUpgradeUI()">Atualizar para v' + esc(r.latest) + '</button></div></div>'
+      ? '<div class="upgrade-warning"><span>⚠</span><div><b>Faça um backup antes de atualizar.</b> O Upgrade não cria backup automático. Use Configurações → Backup e restaurar.</div><button type="button" onclick="setSettingsTab(&#39;backup&#39;)">Ir para Backup</button></div>' +
+        '<div class="upgrade-available"><h4>Notas da versão v' + esc(r.latest) + '</h4><div class="upgrade-notes">' + esc(r.notes || 'Sem notas publicadas.') + '</div><div class="backup-row"><button type="button" class="primary-btn" id="upgradeApplyBtn" onclick="aplicarUpgradeUI()">Atualizar para v' + esc(r.latest) + '</button></div></div>'
       : '';
     box.innerHTML = '<div class="upgrade-shell">' + state + update +
       '<div class="upgrade-actions"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button><a class="soft-btn" href="' + esc(r.repo || 'https://github.com/eduardodba/satoshi-ledger-guia') + '" target="_blank" rel="noopener">Abrir repositório ↗</a></div>' +
-      '<div class="upgrade-note">O Upgrade baixa os arquivos de <a href="https://github.com/eduardodba/satoshi-ledger-guia" target="_blank" rel="noopener">github.com/eduardodba/satoshi-ledger-guia</a>, faz backup antes de aplicar e tenta publicar a implantação atual. Se o Google pedir reautorização, recarregue o app e repita.</div>' +
+      '<div class="upgrade-note">O Upgrade baixa os arquivos de <a href="https://github.com/eduardodba/satoshi-ledger-guia" target="_blank" rel="noopener">github.com/eduardodba/satoshi-ledger-guia</a> e tenta publicar a implantação atual. Ele NÃO cria backup automático; faça um backup antes. Se o Google pedir reautorização, recarregue o app e repita.</div>' +
       '</div>';
   }
-  async function aplicarUpgradeUI(force){
+  async function aplicarUpgradeUI(){
     if (!_upgradeCache || !_upgradeCache.updateAvailable) { toast('Verifique a versão primeiro.','error'); return; }
-    if (force) {
-      if (!confirm('Atualizar SEM backup de segurança? Se algo der errado, não haverá um ponto de restauração desta versão. Continuar?')) return;
-    } else if (!confirm('Atualizar de v' + _upgradeCache.current + ' para v' + _upgradeCache.latest + '? O app fará backup e baixará o código público.')) return;
+    if (!confirm('Antes de atualizar, faça um backup em Configurações → Backup e restaurar.\n\nO Upgrade NÃO cria backup automático. Deseja continuar de v' + _upgradeCache.current + ' para v' + _upgradeCache.latest + '?')) return;
     const box = $('upgradeBody'); if (box) box.innerHTML = '<div class="empty">Atualizando… baixando o GitHub e publicando. Não feche esta aba.</div>';
     try {
-      const r = await gasLong('aplicarUpgrade', !!force);
-      if (r && r.backupFailed) {
-        if (box) box.innerHTML = '<div class="upgrade-available"><h4>Backup de segurança falhou</h4><p style="font-size:9.5px;color:var(--soft);line-height:1.5">' + esc(r.message || 'Não consegui criar o backup.') + '</p><div class="backup-row"><button type="button" class="primary-btn" onclick="aplicarUpgradeUI(true)">Atualizar sem backup</button><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Tentar de novo</button></div></div>';
-        return;
-      }
+      const r = await gasLong('aplicarUpgrade');
       if (!r || !r.ok) { if (box) box.innerHTML = '<div class="backup-result tax-warn">' + esc((r && r.message) || 'Falha ao atualizar.') + '</div>'; return; }
       if (r.alreadyLatest) { if (box) box.innerHTML = '<div class="backup-result">' + esc(r.message) + '</div>'; return; }
       const reload = r.deploymentUpdated;
-      if (box) box.innerHTML = '<div class="backup-card"><h4>Atualização aplicada</h4><p>' + esc(r.message) + '</p>' + (r.backup ? '<p>Backup de segurança: <b>' + esc(r.backup) + '</b></p>' : '') + '<div class="backup-row"><button type="button" class="primary-btn" onclick="location.reload()">Recarregar agora</button><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button></div></div>' + (reload ? '' : '<div class="backup-result tax-warn">O código foi atualizado, mas a implantação /exec não foi republicada automaticamente. Abra o app novamente e, se o manifest tiver novos escopos, autorize; depois use Upgrade de novo.</div>');
+      if (box) box.innerHTML = '<div class="backup-card"><h4>Atualização aplicada</h4><p>' + esc(r.message) + '</p><div class="backup-row"><button type="button" class="primary-btn" onclick="location.reload()">Recarregar agora</button><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button></div></div>' + (reload ? '' : '<div class="backup-result tax-warn">O código foi atualizado, mas a implantação /exec não foi republicada automaticamente. Abra o app novamente e, se o manifest tiver novos escopos, autorize; depois use Upgrade de novo.</div>');
       _upgradeCache = null;
     } catch (e) { if (box) box.innerHTML = '<div class="backup-result tax-warn">Erro ao atualizar: ' + esc(e.message) + '</div>'; }
   }
