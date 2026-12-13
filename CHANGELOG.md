@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.3 · 13/12/2026 — Restore não recria Aave; seed pessoal removida
+
+- `AAVE_LOAN_SEED = null`: o empréstimo vive só na Script Property/dashboard.
+- Restaurar backup sem `AAVE_LOAN` não recria empréstimo nem mistura meta.
+- Seed pessoal removida do código atual e do histórico dos repositórios.
+- Compras/vendas e cálculos do ledger inalterados.
+
 ## 4.5.2 · 13/12/2026 — Documentação, imagens novas e ajustes de layout
 
 - Novas capturas do dashboard (PC e celular) com dados fictícios.

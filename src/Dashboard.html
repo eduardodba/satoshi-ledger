@@ -5932,6 +5932,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.3',d:'13/12',t:'Restore não recria Aave; seed pessoal removida',b:[
+      'O empréstimo vive só na Script Property/dashboard; sem seed fixa no código.',
+      'Restaurar backup sem AAVE_LOAN deixa o empréstimo vazio.',
+      'Valores de compra/venda não mudam.']},
     {v:'4.5.2',d:'13/12',t:'Ajustes de layout: notas, DCA e abas no celular',b:[
       'Notas de seção quebram linha em vez de cortar.',
       'Título do DCA não espreme o seletor de ciclo no celular.',
