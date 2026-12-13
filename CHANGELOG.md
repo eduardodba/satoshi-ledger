@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.36 · 13/12/2026 — DCA 2024 venda
+
+- SellPlan usa spot/câmbio atuais e zera cota após encerramento.
+- Venda no último dia cai na última semana do gráfico.
+- Canvas de venda não abre o gráfico de compra.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.35 · 13/12/2026 — Caixa especial com arredondamento
 
 - `setSpecialCashUsd_` grava `round2_`.
