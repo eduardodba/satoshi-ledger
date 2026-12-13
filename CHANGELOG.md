@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.32 · 13/12/2026 — DCA zero sem stale
+
+- Ramos zero trocam `state.view.dca` e `state.dcaChartData` juntos.
+- Plano zero mantém semanas, janela e caixa reais.
+- Stack sem ciclo sintetiza o buyPlan zero.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.31 · 13/12/2026 — Aave: lucro BRL e origem por investidor
 
 - Lucro/ROI BRL usam o aporte total (próprio + novo).

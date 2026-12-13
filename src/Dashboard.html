@@ -4916,9 +4916,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       }
     }
     return {
-      plan:{active:false,zeroCycle:true,reason:'not-started',inWindow:false,windowStartIso:start,windowEndIso:end,
-        totalWeeks:totalWeeks,weeksDone:0,weeksRemaining:totalWeeks,cashUsd:0,specialUsd:0,
-        totalCashUsd:0,specialPctOfTotal:0,priceUsd:spot,usdBrl:n(state.data.market&&state.data.market.usdBrl),
+      plan:{active:false,zeroCycle:true,reason:'not-started',inWindow:inWindow,windowStartIso:start,windowEndIso:end,
+        totalWeeks:totalWeeks,weeksDone:weeksDone,weeksRemaining:weeksRemaining,cashUsd:normal,specialUsd:special,
+        totalCashUsd:total,specialPctOfTotal:total>0?Math.round(special/total*1000)/10:0,priceUsd:spot,usdBrl:n(state.data.market&&state.data.market.usdBrl),
         weeklyTargetUsd:0,doneThisWeekUsd:0,weekComplete:false,suggestedUsd:0,suggestedBtc:0,cycleBuys:0},
       dca:{active:true,paused:true,cycleStartIso:start,buys:0,buysList:[],investedUsd:0,investedNovo:0,investedCaixa:0,investedEspecial:0,
         btcInCycle:0,currentValueUsd:0,pnlUsd:0,pnlPct:0,cadenceDays:7,series:series}
@@ -4971,7 +4971,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       if(navM)navM.classList.remove('hidden');
       const zero=dcaZeroForCycle_(sel);
       const oldDca=state.view.dca;
-      state.view.dca=zero.dca;
+      state.view.dca=zero.dca;state.dcaChartData=zero.dca;
       destroyChart('sell');
       renderDcaPlan(zero.plan);
       renderDcaChart();
@@ -4982,7 +4982,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     if(nav)nav.classList.remove('hidden');
     if(navM)navM.classList.remove('hidden');
     if(buyOk&&sellOk){
-      renderDcaStack_(plan,sp,dca);
+      renderDcaStack_(plan&&plan.reason==='no-cycle'?dcaZeroForCycle_(sel).plan:plan,sp,dca);
       return;
     }
     if(sellOk){
@@ -4991,10 +4991,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       renderDcaChartVenda();
       return;
     }
-    if(planActive||noCashInWindow||planEncerrado){renderDcaPlan(plan)}
-    else{const zero=dcaZeroForCycle_(sel);renderDcaPlan(zero.plan)}
-    if(!cycleActive){destroyChart('dca');return}
-    renderDcaChart();
+    if(planActive||noCashInWindow||planEncerrado){renderDcaPlan(plan);if(cycleActive)renderDcaChart();else destroyChart('dca')}
+    else{const zero=dcaZeroForCycle_(sel);const oldDca=state.view.dca;state.view.dca=zero.dca;state.dcaChartData=zero.dca;renderDcaPlan(zero.plan);renderDcaChart();state.view.dca=oldDca}
   }
 
   function renderDcaChart(target){
@@ -6021,6 +6019,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.32',d:'13/12',t:'DCA zero sem view/gráfico stale',b:[
+      'Ramos zero trocam state.view.dca e dcaChartData juntos.',
+      'Plano zero mantém semanas, janela e caixa reais.',
+      'Stack sem ciclo sintetiza o buyPlan zero.']},
     {v:'4.5.31',d:'13/12',t:'Aave: lucro BRL e origem próprio/novo por investidor',b:[
       'Lucro/ROI usam o aporte total (próprio + novo), não só o custo próprio.',
       'Aporte próprio/novo do ciclo usa prev por investidor, sem rateio global por share.',
