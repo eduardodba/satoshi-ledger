@@ -1472,7 +1472,7 @@
             <div class="eyebrow" id="heroEyebrow"><span class="live-dot"></span>Patrimônio total</div>
             <div class="hero-headline">
               <div class="hero-value-wrap"><span class="hero-accent"></span><div class="hero-value private" id="heroValue">—</div></div>
-              <div class="hero-seal" id="heroSeal"><span class="hero-seal-arrow" id="heroSealArrow">▲</span><span class="hero-seal-pct private" id="heroPnlPct">—</span><span class="hero-seal-label">Sobre o investido</span></div>
+              <div class="hero-seal" id="heroSeal"><span class="hero-seal-arrow" id="heroSealArrow">▲</span><span class="hero-seal-pct private" id="heroPnlPct">—</span><span class="hero-seal-label">Sobre o custo</span></div>
             </div>
             <div class="hero-btc"><span class="private" id="heroBtc">— BTC</span><button type="button" class="btc-edit" onclick="openCoinModal()" title="Ajustar quantidade de BTC" aria-label="Ajustar quantidade de BTC">✎</button></div>
             <div class="hero-metrics" id="heroMetrics"></div>
@@ -3969,13 +3969,13 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     // [label, valor, ícone, sub, cor-accent, sinalDoValor, setaDeTendência, explicação]
     const brl=state.currency==='BRL',roiCur=brl?s.roiBrl:s.roi,multCur=brl?s.multipleBrl:s.multiple,retCur=latest?(brl?latest.retBrl:latest.ret):null;
     const cards=[
-      ['ROI total',pct(roiCur),icons.return,(multCur?multCur.toFixed(2)+'x o capital':'Sem posição'),'var(--btc)',roiCur,roiCur,'(P&L total ÷ capital líquido investido) × 100; múltiplo = patrimônio ÷ capital líquido.'],
+      ['ROI total',pct(roiCur),icons.return,(multCur?multCur.toFixed(2)+'x o capital':'Sem posição'),'var(--btc)',roiCur,roiCur,'(P&L total ÷ fluxo líquido) × 100; múltiplo = valor da posição ÷ fluxo líquido (sem caixa/Aave).'],
       ['Capital alocado',moneyPair(p.capitalAlocado,p.capitalAlocadoBrl,state.currency),icons.wallet,'Compras menos custo das vendas já lançadas','var(--violet)',undefined,undefined,'Capital comprado menos o custo das vendas já realizadas; sobe exatamente o valor de cada compra.'],
       ['Preço médio',brl?directMoney(p.avgBrl,'BRL'):money(p.avg,quoteCurrency),icons.avg,(brl?p.avgBrl:p.avg)?pct(brl?p.unrealPctBrl:(spot/p.avg-1)*100)+' até o spot':'Sem posição','var(--blue)',undefined,(brl?p.unrealBrl:(p.avg?spot-p.avg:undefined)),'Custo contábil remanescente ÷ BTC em carteira.'],
       ['P&L não realizado',moneyPair(p.unreal,p.unrealBrl,state.currency),icons.pnl,pct(brl?p.unrealPctBrl:p.unrealPct)+' sobre o custo','var(--green)',brl?p.unrealBrl:p.unreal,brl?p.unrealBrl:p.unreal,'Valor atual da carteira − custo da posição.'],
       ['P&L realizado',moneyPair(p.realized,p.realizedBrl,state.currency),icons.return,'Resultado de vendas','var(--cyan)',brl?p.realizedBrl:p.realized,brl?p.realizedBrl:p.realized,'Valor das vendas − custo contábil dos BTC vendidos.','kpi-hide-mobile'],
       ['Fluxo líquido',moneyPair(p.net,p.netBrl,state.currency),icons.flow,moneyPair(p.gross,p.grossBrl,state.currency)+' em compras','var(--muted)',undefined,undefined,'Total comprado − total retirado/resgatado.'],
-      ['Retorno no mês',retCur!==null&&retCur!==undefined?pct(retCur):'—',icons.cost,'Sem efeito dos aportes','var(--btc-2)',retCur,retCur,'Variação do preço do BTC no mês; aportes/resgates não entram no cálculo.']
+      ['BTC no mês',retCur!==null&&retCur!==undefined?pct(retCur):'—',icons.cost,'Sem efeito dos aportes','var(--btc-2)',retCur,retCur,'Variação do preço do BTC no mês; não é retorno da carteira e aportes/resgates não entram.']
     ];
     $('kpiGrid').innerHTML=cards.map(c=>{const sign=c[5],cls=sign===undefined?'':n(sign)>=0?'positive':'negative',trend=c[6]===undefined?'':`<span class="kpi-trend ${n(c[6])>=0?'positive':'negative'}">${n(c[6])>=0?'▲':'▼'}</span>`,explanation=c[7],extra=c[8]||'',label=`${c[0]}. ${c[1]}. ${explanation}`;return`<article class="kpi ${extra}" style="--kpi-accent:${c[4]}" tabindex="0" title="${esc(explanation)}" aria-label="${esc(label)}"><div class="kpi-top"><span class="kpi-label">${c[0]}</span><span class="kpi-icon">${c[2]}</span></div><div class="kpi-value private ${cls}"><span class="kpi-num">${c[1]}</span>${trend}</div><div class="kpi-sub">${c[3]}</div><span class="kpi-info" aria-hidden="true">i</span><div class="kpi-explainer" aria-hidden="true">${esc(explanation)}</div></article>`}).join('')}
 
@@ -6042,6 +6042,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.43',d:'13/12',t:'Rótulos: Sobre o custo, ROI e BTC no mês',b:[
+      'Selo do hero passa a “Sobre o custo”.',
+      'ROI explica fluxo líquido/posição, sem caixa/Aave.',
+      'Card “Retorno no mês” passa a “BTC no mês”.']},
     {v:'4.5.42',d:'13/12',t:'Fiscal: limite só Reportar e origem no detalhe',b:[
       'Venda comum sem Reportar fora do limite/subtotal/detalhe.',
       'Origem do detalhe: Comum · reportar / Aave · reportar.']},

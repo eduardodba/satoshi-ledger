@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 4.5.42 · **Atualizado em:** 13/12/2026
+**Versão alvo:** 4.5.43 · **Atualizado em:** 13/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação

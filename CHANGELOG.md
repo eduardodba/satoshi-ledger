@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.43 · 13/12/2026 — Rótulos dos cards
+
+- Selo do hero: “Sobre o custo”.
+- ROI: P&L ÷ fluxo líquido; múltiplo = posição ÷ fluxo líquido (sem caixa/Aave).
+- Card “Retorno no mês” passa a “BTC no mês”.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.42 · 13/12/2026 — Fiscal: limite só Reportar/origem
 
 - `calcSalesTax` inclui no limite/subtotal apenas vendas com **Reportar**.
