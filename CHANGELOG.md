@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.1 · 13/12/2026 — Restore usando o modal próprio
+
+- O confirm() nativo podia ser bloqueado no iframe do Apps Script.
+- Restaurar agora abre o confirmModal do dashboard e executa ao confirmar.
+- Nenhum cálculo alterado.
+
 ## 4.5.0 · 13/12/2026 — Upgrade removido e aba Backup corrigida
 
 - Aba Upgrade saiu do dashboard por enquanto.

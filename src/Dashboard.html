@@ -5922,6 +5922,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.1',d:'13/12',t:'Restore usando o modal próprio (sem confirm nativo)',b:[
+      'O confirm() nativo podia ser bloqueado no iframe do Apps Script.',
+      'Restaurar abre o confirmModal do dashboard e executa ao confirmar.']},
     {v:'4.5.0',d:'13/12',t:'Upgrade removido e aba Backup corrigida',b:[
       'Aba Upgrade saiu do dashboard por enquanto.',
       'Corrigido o SyntaxError do onclick da aba Backup.',
@@ -7060,8 +7063,14 @@ let _settingsPrefetched = false;
       if (box) box.innerHTML = (r && r.report) ? renderBackupReport(r.report) : '<div class="backup-result">' + (r && r.html ? r.html : esc(r && r.ok ? 'Backup válido.' : 'Backup reprovado.')) + '</div>';
     } catch (e) { if (box) box.innerHTML = '<div class="backup-result tax-warn">Erro ao validar: ' + esc(e.message) + '</div>'; }
   }
-  async function restaurarBackupUI(dia, id){
-    if (!confirm('Restaurar o backup de ' + dia + '? Os dados atuais serão substituídos. O sistema salva um backup antes.')) return;
+  function restaurarBackupUI(dia, id){
+    $('confirmTitle').textContent='Restaurar backup?';
+    $('confirmText').textContent='Restaurar o backup de ' + dia + '? Os dados atuais serão substituídos. O sistema salva um backup antes.';
+    const b=$('confirmDeleteBtn'); b.textContent='Restaurar'; b.disabled=false;
+    b.onclick=function(){closeModal('confirmModal');executarRestaurarBackupUI(dia,id)};
+    openModal('confirmModal');
+  }
+  async function executarRestaurarBackupUI(dia, id){
     const box = $('backupResult'); if (box) box.innerHTML = '<div class="backup-result">Restaurando ' + esc(dia) + '…</div>';
     try {
       const r = await gas('restaurarBackup', dia, id);
@@ -7069,7 +7078,7 @@ let _settingsPrefetched = false;
       if (box) box.innerHTML = '<div class="backup-result">' + esc(r.mensagem || 'Backup restaurado.') + '</div>';
       toast(r.mensagem || 'Backup restaurado.');
       await refreshData(true);
-      await loadBackupTab(_backupCache.sourceFolder);
+      await loadBackupTab(''); 
     } catch (e) { if (box) box.innerHTML = '<div class="backup-result tax-warn">Erro ao restaurar: ' + esc(e.message) + '</div>'; }
   }
   let _upgradeCache = null;
