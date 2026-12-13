@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.3.2 · 13/12/2026 — Backup abre rápido e sem timeout
+
+- A aba não varre mais todas as pastas da raiz do Drive; lista a pasta automática, o projeto e a última manual.
+- Outras pastas entram por link/ID/nome.
+- HTML com `no-store` para carregar a versão nova; a aba Upgrade aparece após recarregar.
+- Nenhum cálculo alterado.
+
 ## 4.3.1 · 13/12/2026 — Bases de custo: pontos dentro da linha
 
 - Todos os marcadores da régua ficam dentro da linha.

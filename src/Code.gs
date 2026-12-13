@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.3.1',
+  VERSION: '4.3.2',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -7766,9 +7766,10 @@ function garantirTriggerBackup_() {
 function backupsDaPasta_(pasta) {
   var lista = [];
   if (!pasta) return lista;
-  var it = pasta.getFiles();
-  while (it.hasNext()) {
+  var it = pasta.getFiles(), vistos = 0;
+  while (it.hasNext() && vistos < 100) {
     var f = it.next();
+    vistos++;
     var nome = f.getName();
     if (!/^Backup/i.test(nome) || !/\.zip$/i.test(nome)) continue;
     var m = nome.match(/(\d{4}-\d{2}-\d{2})/);
@@ -7807,7 +7808,7 @@ function resolverPastaBackup_(valor) {
 }
 
 /** Pastas oferecidas no seletor: raiz + pasta do projeto + Backup automático. */
-function pastasBackupDisponiveis_() {
+function pastasBackupDisponiveis_(auto) {
   var out = {}, arr = [];
   function add(f, kind) {
     if (!f) return;
@@ -7818,15 +7819,15 @@ function pastasBackupDisponiveis_() {
       arr.push({ id: id, name: f.getName(), url: f.getUrl(), kind: kind || 'drive' });
     } catch (e) {}
   }
-  var auto = pastaBackup_();
-  add(auto, 'auto');
+  // Lista curta e rápida; pastas fora dela entram por link/ID/nome.
+  add(auto || pastaBackup_(), 'auto');
   try {
     var pais = DriveApp.getFileById(getSpreadsheet_().getId()).getParents();
     if (pais.hasNext()) add(pais.next(), 'projeto');
   } catch (e) {}
   try {
-    var root = DriveApp.getFolders();
-    while (root.hasNext()) add(root.next(), 'drive');
+    var salva = PropertiesService.getScriptProperties().getProperty('BACKUP_MANUAL_FOLDER');
+    if (salva) add(DriveApp.getFolderById(salva), 'manual');
   } catch (e2) {}
   return arr;
 }
@@ -7836,7 +7837,7 @@ function getBackupPanel(folderId) {
   exigirDonoWeb_();
   var auto = pastaBackup_();
   var selecionada = folderId ? resolverPastaBackup_(folderId) : auto;
-  var pastas = pastasBackupDisponiveis_();
+  var pastas = pastasBackupDisponiveis_(auto);
   return {
     ok: true,
     automatico: { id: auto.getId(), name: auto.getName(), url: auto.getUrl(), retencaoDias: BACKUP.DIAS, horario: '03:00' },
