@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.42 · 13/12/2026 — Fiscal: limite só Reportar/origem
+
+- `calcSalesTax` inclui no limite/subtotal apenas vendas com **Reportar**.
+- Detalhe fiscal mostra origem “Comum · reportar” ou “Aave · reportar”.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.41 · 13/12/2026 — Ajuda do caixa especial real
 
 - Ajuda DCA injeta o especial e o % reais de hoje.

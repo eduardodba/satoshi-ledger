@@ -4321,7 +4321,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         '<div><span class="td-k">Custo R$</span><b class="td-v private">'+directMoney(n(d.costBrl),'BRL')+'</b></div>'+
         '<div><span class="td-k">Receita R$</span><b class="td-v private">'+directMoney(n(d.revenueBrl),'BRL')+'</b></div>'+
         '<div><span class="td-k">Lucro R$</span><b class="td-v private '+(p>=0?'pos':'neg')+'">'+(p>=0?'+':'-')+directMoney(Math.abs(p),'BRL')+'</b></div>'+
-        '<div><span class="td-k">Origem</span><b class="td-v">'+(d.aave?'Aave':(d.irpf?'IRPF':'Ledger'))+'</b></div>'+
+        '<div><span class="td-k">Origem</span><b class="td-v">'+esc(d.origem||(d.aave?'Aave · reportar':'Comum · reportar'))+'</b></div>'+
         '</div></div>';
     }).join('');
     const custo=ds.reduce((a,d)=>a+n(d.costBrl),0),receita=ds.reduce((a,d)=>a+n(d.revenueBrl),0),lucro=ds.reduce((a,d)=>a+n(d.profitBrl),0);
@@ -4362,7 +4362,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
           const soldQty=Math.abs(q),idx=parcialBuys.findIndex(b=>b.date===t.date&&Math.abs(b.quantity-soldQty)<1e-8),buy=idx>=0?parcialBuys.splice(idx,1)[0]:null;
           const proceedsBrl=Math.abs(amount)*fxP,costBrlP=buy?buy.costBrl:0,profitBrlP=proceedsBrl-costBrlP;
           salesBrl+=proceedsBrl;realizedBrl+=profitBrlP;count++;irpfBrl+=proceedsBrl;aaveBrl+=proceedsBrl;
-          details.push({date:t.date,investor:inv,quantity:soldQty,buyFx:buy?buy.buyFx:0,sellFx:fxP,costBrl:costBrlP,revenueBrl:proceedsBrl,profitBrl:profitBrlP,irpf:true,aave:true});
+          details.push({date:t.date,investor:inv,quantity:soldQty,buyFx:buy?buy.buyFx:0,sellFx:fxP,costBrl:costBrlP,revenueBrl:proceedsBrl,profitBrl:profitBrlP,irpf:true,aave:true,origem:'Aave · reportar'});
         }
         return;
       }
@@ -4385,12 +4385,12 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         const origem=normOrigin(t.origin),aave=isAaveOrigin(origem);
         // Venda da liquidação Aave sem "Reportar à Receita": fica no ledger e
         // reduz a posição, mas não entra em vendas do mês, isenção, fiscal nem avisos.
-        const incluirFiscal=!aave||!!t.irpf;
+        const incluirFiscal=!!t.irpf;
         if((t.date||'').slice(0,7)===month&&incluirFiscal){
           salesBrl+=proceedsBrl;realizedBrl+=profitBrl;count++;
           if(t.irpf)irpfBrl+=proceedsBrl;
           if(aave)aaveBrl+=proceedsBrl;
-          details.push({date:t.date,investor:inv,quantity:sold,buyFx:cost>0?costBrl/cost:0,sellFx:fx,costBrl:removedBrl,revenueBrl:proceedsBrl,profitBrl:profitBrl,irpf:!!t.irpf,aave:aave});
+          details.push({date:t.date,investor:inv,quantity:sold,buyFx:cost>0?costBrl/cost:0,sellFx:fx,costBrl:removedBrl,revenueBrl:proceedsBrl,profitBrl:profitBrl,irpf:!!t.irpf,aave:aave,origem:(aave?'Aave · reportar':'Comum · reportar')});
         }
         qty=Math.max(0,qty-sold);cost=Math.max(0,cost-removed);costBrl=Math.max(0,costBrl-removedBrl);
       }
@@ -6042,6 +6042,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.42',d:'13/12',t:'Fiscal: limite só Reportar e origem no detalhe',b:[
+      'Venda comum sem Reportar fora do limite/subtotal/detalhe.',
+      'Origem do detalhe: Comum · reportar / Aave · reportar.']},
     {v:'4.5.41',d:'13/12',t:'Ajuda do caixa especial com o percentual real',b:[
       'DCA/ajuda mostram o especial e o % reais de hoje.',
       'Texto deixa claro que o especial é manual, sem reajuste automático de 20%.']},
