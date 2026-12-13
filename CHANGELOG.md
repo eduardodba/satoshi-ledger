@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.19 · 13/12/2026 — Rótulo Resultado não realizado
+
+- O hero passa a rotular **Resultado não realizado**.
+- Ajuda explica que exclui caixa, equity Aave, lucro realizado e aportado.
+- Nenhum cálculo alterado.
+
 ## 4.5.18 · 13/12/2026 — Fiscal x Mensal: escopos e ordem
 
 - Fiscal inclui parcial Aave isolada; Mensal vende Aave IRPF.

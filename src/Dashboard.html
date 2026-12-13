@@ -3848,11 +3848,11 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const taxWorst=(state.investor==='all'&&(tax.byInvestor||[]).length)?((tax.byInvestor||[]).find(function(x){return x.investor===tax.worstInvestor})||tax):tax;
     const taxAllSales=(tax.byInvestor||[]).reduce(function(a,x){return a+n(x.salesBrl)},0);
     const helpAportado='Aportado = soma das compras com origem Novo (dinheiro novo), pelo valor gravado em cada movimentação. Compras em BRL entram pelo US$ gravado. Caixa, caixa especial, Aave e ajustes não entram. O total comprado/PM/DCA continua usando o gross.';
-    const helpResultado='Resultado não realizado = valor de mercado dos BTC − custo contábil da posição.\n\nValor de mercado = quantidade de BTC × cotação atual.\nCusto contábil = custo que sobrou após compras e vendas (preço médio × quantidade).\n\nNão inclui lucro já realizado em vendas; esse fica no P&L realizado.';
+    const helpResultado='Resultado NÃO REALIZADO da posição = valor de mercado dos BTC em carteira − custo contábil.\n\nValor de mercado = quantidade de BTC × cotação atual.\nCusto contábil = custo que sobrou após compras e vendas (preço médio × quantidade).\n\nNÃO inclui: caixa, equity Aave, lucro já realizado em vendas nem o valor aportado. O lucro de vendas fica no P&L realizado; a equity Aave entra no patrimônio/meta.';
     const helpBtn=(tip)=>'<span class="av-q" data-tip="'+esc(tip)+'" onclick="aaveTip(event,this)" role="button" tabindex="0" aria-label="Como este valor é calculado">?</span>';
     const metrics=[
       {label:'Aportado',value:money(p.newMoneyInvestedUsd!==undefined?p.newMoneyInvestedUsd:p.gross),cls:'',action:helpBtn(helpAportado)},
-      {label:'Resultado',value:(up?'+':'-')+money(Math.abs(p.unreal)),cls:up?'positive':'negative',action:helpBtn(helpResultado)},
+      {label:'Resultado não realizado',value:(up?'+':'-')+money(Math.abs(p.unreal)),cls:up?'positive':'negative',action:helpBtn(helpResultado)},
       {label:caixaGlobal?'Caixa global':'Caixa',value:money(cashUsd,state.currency),cls:cashUsd<-1e-6?'negative':'',action:caixaGlobal?'':`<button class="hm-gear" onclick="openCashModal()" title="Editar caixa" aria-label="Editar caixa">${editSvg}</button>`}
     ];
     if(tax.count>0){
@@ -5964,6 +5964,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.19',d:'13/12',t:'Hero: Resultado não realizado com ajuda completa',b:[
+      'O rótulo deixa claro que o valor é só a posição não realizada.',
+      'A ajuda exclui caixa, equity Aave, lucro realizado e aportado.']},
     {v:'4.5.18',d:'13/12',t:'Fiscal x Mensal: escopos e ordem iguais',b:[
       'Fiscal inclui parcial Aave isolada; Mensal vende Aave IRPF.',
       'Ocultas unem lista global + mapa por investidor.',
