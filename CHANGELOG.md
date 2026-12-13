@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.33 · 13/12/2026 — Bases BRL em cards, DCA e mensal
+
+- `fxLinha_` por movimentação.
+- Posição ganhou `grossBrl`, `netBrl`, `realizedBrl`, `capitalAlocadoBrl`, `totalPnlBrl`.
+- KPIs, mensal e DCA usam os valores BRL históricos.
+- DCA venda usa `directMoney`, sem reconverter.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.32 · 13/12/2026 — DCA zero sem stale
 
 - Ramos zero trocam `state.view.dca` e `state.dcaChartData` juntos.
