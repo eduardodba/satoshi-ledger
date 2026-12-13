@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.3.4 · 13/12/2026 — Bases de custo com mais respiro e legenda DCA neutra
+
+- Título e rótulos com mais espaço; pontos quase iguais afastados na horizontal.
+- Legenda do DCA sem verde/fundo: texto neutro e sem seleção, como as outras.
+- Nenhum cálculo alterado.
+
 ## 4.3.3 · 13/12/2026 — Backup: destino padrão/outra pasta e restore por seleção
 
 - Aba Backup dividida em “1. Fazer backup” e “2. Restaurar uma versão”.
