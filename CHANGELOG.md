@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.44 · 13/12/2026 — Gráficos “Tudo” completos
+
+- Período Tudo não corta meses (antes 18/12).
+- Patrimônio sintetiza pontos anteriores ao diário nas datas das movimentações.
+- Heatmap mensal mostra todos os meses.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.43 · 13/12/2026 — Rótulos dos cards
 
 - Selo do hero: “Sobre o custo”.

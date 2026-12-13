@@ -1927,9 +1927,17 @@
   // Recorta linhas com .date (ex.: série do DCA) pelo período global; alias de filterPeriod.
   function rangeRows(rows){return filterPeriod(rows)}
   // Recorta a série mensal (chave .month = YYYY-MM) pelo mesmo período global.
-  function monthlyInRange(months){if(state.period==='all')return months.slice(-18);if(state.period==='custom'){if(!state.rangeStart||!state.rangeEnd)return months;const from=state.rangeStart.slice(0,7),to=state.rangeEnd.slice(0,7);return months.filter(m=>m.month>=from&&m.month<=to)}const cutoff=new Date();cutoff.setDate(cutoff.getDate()-Number(state.period));const key=cutoff.getFullYear()+'-'+String(cutoff.getMonth()+1).padStart(2,'0');return months.filter(m=>m.month>=key)}
+  function monthlyInRange(months){if(state.period==='all')return months.slice();if(state.period==='custom'){if(!state.rangeStart||!state.rangeEnd)return months;const from=state.rangeStart.slice(0,7),to=state.rangeEnd.slice(0,7);return months.filter(m=>m.month>=from&&m.month<=to)}const cutoff=new Date();cutoff.setDate(cutoff.getDate()-Number(state.period));const key=cutoff.getFullYear()+'-'+String(cutoff.getMonth()+1).padStart(2,'0');return months.filter(m=>m.month>=key)}
   function selectedTransactions(){const all=state.data.contributions||[];return state.investor==='all'?all:all.filter(t=>t.investor===state.investor)}
-  function buildView(){const tx=selectedTransactions().slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||(n(a.row)||0)-(n(b.row)||0)),daily=buildInvestorHistory(state.data.dailyHistory||[],tx);const pos=calculatePosition(tx,state.data.market.btcUsd);let history=[...daily];const hoje=todayIso(),linhaHoje={date:hoje,balanceUsd:pos.value,balanceBrl:pos.value*state.data.market.usdBrl,quantityBtc:pos.qty,averagePrice:pos.avg,btcPrice:state.data.market.btcUsd,costBasis:pos.capitalAlocado};if(history.length&&history[history.length-1].date===hoje)history[history.length-1]=linhaHoje;else history.push(linhaHoje);const view={transactions:tx,allHistory:history,history:filterPeriod(history),position:pos,monthly:buildMonthly(history,tx)};view.stats=calculateStats(view);view.dca=buildDca(view);return view}
+  function buildView(){const tx=selectedTransactions().slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||(n(a.row)||0)-(n(b.row)||0)),daily=buildInvestorHistory(state.data.dailyHistory||[],tx);const pos=calculatePosition(tx,state.data.market.btcUsd);let history=[...daily];
+    // Tudo = histórico completo: se o diário começa depois da 1ª movimentação,
+    // sintetiza pontos nas datas das movimentações anteriores (preço da linha).
+    const firstDaily=history.length?history[0].date:null;
+    if(tx.length&&(!firstDaily||tx[0].date<firstDaily)){
+      const datas=[...new Set(tx.map(t=>t.date).filter(d=>d&&(!firstDaily||d<firstDaily)))].sort();
+      const pre=datas.map(d=>{const ate=tx.filter(t=>t.date<=d);const ultima=ate[ate.length-1];const preco=n(ultima&&ultima.priceUsd)||n(state.data.market.btcUsd);const pp=calculatePosition(ate,preco);const fx=n(ultima&&ultima.usdBrl)||fxLinha_(ultima)||n(state.data.market.usdBrl)||1;return{date:d,balanceUsd:pp.value,balanceBrl:pp.value*fx,quantityBtc:pp.qty,averagePrice:pp.avg,btcPrice:preco,costBasis:pp.capitalAlocado}});
+      history=pre.concat(history);
+    }const hoje=todayIso(),linhaHoje={date:hoje,balanceUsd:pos.value,balanceBrl:pos.value*state.data.market.usdBrl,quantityBtc:pos.qty,averagePrice:pos.avg,btcPrice:state.data.market.btcUsd,costBasis:pos.capitalAlocado};if(history.length&&history[history.length-1].date===hoje)history[history.length-1]=linhaHoje;else history.push(linhaHoje);const view={transactions:tx,allHistory:history,history:filterPeriod(history),position:pos,monthly:buildMonthly(history,tx)};view.stats=calculateStats(view);view.dca=buildDca(view);return view}
   function buildMonthly(history,tx){
     // Retorno do mês = variação do preço do BTC no mês (time-weighted).
     // Como a carteira é 100% BTC, isso é o retorno real do período e é imune a
@@ -4402,7 +4410,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   }
   function renderMonthly(){
     const el=$('monthlyGrid');if(!el)return;
-    const list=state.view.monthly.slice(-12);
+    const list=state.period==='all'?state.view.monthly:monthlyInRange(state.view.monthly);
     if(!list.length){el.innerHTML='';return}
     const rev=[...list].reverse();
     const brlM=state.currency==='BRL',retOf=m=>brlM?m.retBrl:m.ret;
@@ -6042,6 +6050,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.44',d:'13/12',t:'Gráficos “Tudo” com histórico completo',b:[
+      'Período Tudo não corta mais meses (antes 18/12).',
+      'Patrimônio começa na 1ª movimentação, mesmo antes do diário.',
+      'Heatmap mensal mostra todos os meses.']},
     {v:'4.5.43',d:'13/12',t:'Rótulos: Sobre o custo, ROI e BTC no mês',b:[
       'Selo do hero passa a “Sobre o custo”.',
       'ROI explica fluxo líquido/posição, sem caixa/Aave.',
