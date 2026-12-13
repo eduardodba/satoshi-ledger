@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.3.5 · 13/12/2026 — Restore abre na pasta padrão e validação no tema
+
+- Restore lista por padrão todos os backups da pasta Backup automática.
+- “Trocar pasta…” só muda a origem durante a sessão; ao reabrir volta ao padrão.
+- Resultado da validação em dark theme, com checks, avisos e status.
+- Nenhum cálculo alterado.
+
 ## 4.3.4 · 13/12/2026 — Bases de custo com mais respiro e legenda DCA neutra
 
 - Título e rótulos com mais espaço; pontos quase iguais afastados na horizontal.

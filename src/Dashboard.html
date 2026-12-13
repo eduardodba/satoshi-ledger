@@ -214,8 +214,27 @@
     .backup-tag.manual{color:var(--btc);background:color-mix(in srgb,var(--btc) 12%,transparent)}
     .backup-result{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface-2);font-size:10px;line-height:1.55}.soft-btn.active{border-color:color-mix(in srgb,var(--btc) 45%,transparent);color:var(--btc);background:color-mix(in srgb,var(--btc) 10%,transparent)}#backupFolderModal .modal-box{max-height:80vh}
     .backup-result img{max-width:100%}
-    .backup-validation-light{background:#fff;color:#0f1720;border-radius:10px;padding:10px 12px;font-size:10px;line-height:1.55}
+    .backup-validation-light{background:var(--surface-2);color:var(--text);border-radius:10px;padding:10px 12px;font-size:10px;line-height:1.55}
     .backup-validation-light table{width:100%}
+    .backup-report{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+    .backup-report-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px}
+    .backup-report-head b{display:block;font-size:12px;color:var(--text)}
+    .backup-report-head small{display:block;font-size:9px;color:var(--muted);margin-top:2px}
+    .backup-report-pill{flex:none;padding:2px 7px;border-radius:999px;font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:.4px}
+    .backup-report-pill.ok{color:var(--green);background:color-mix(in srgb,var(--green) 13%,transparent)}
+    .backup-report-pill.bad{color:var(--red);background:color-mix(in srgb,var(--red) 13%,transparent)}
+    .backup-report-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--border);font-size:10px}
+    .backup-report-row b{font-size:10px;flex:none}
+    .backup-report-icon{width:14px;height:14px;flex:none;display:grid;place-items:center;border-radius:50%;font-size:9px;font-weight:900}
+    .backup-report-icon.ok{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
+    .backup-report-icon.bad{color:var(--red);background:color-mix(in srgb,var(--red) 14%,transparent)}
+    .backup-report-icon.opt{color:var(--soft);background:var(--surface-3)}
+    .backup-report-detail{margin-left:auto;text-align:right;color:var(--muted);font-size:9px}
+    .backup-report-problems{margin-top:9px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--red) 30%,transparent);border-radius:9px;color:var(--red);font-size:9.5px;line-height:1.5}
+    .backup-report-warnings{margin-top:9px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--btc) 30%,transparent);border-radius:9px;color:var(--btc);font-size:9.5px;line-height:1.5}
+    .backup-report-status{margin-top:9px;padding:8px 10px;border-radius:9px;font-size:9.5px;font-weight:650}
+    .backup-report-status.ok{color:var(--green);background:color-mix(in srgb,var(--green) 10%,transparent);border:1px solid color-mix(in srgb,var(--green) 25%,transparent)}
+    .backup-report-status.bad{color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent);border:1px solid color-mix(in srgb,var(--red) 25%,transparent)}
     .upgrade-notes{white-space:pre-wrap;max-height:220px;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:9px 11px;font-size:10px;line-height:1.55;color:var(--soft);margin:8px 0}
     .upgrade-badge{display:inline-block;padding:2px 7px;border-radius:6px;background:var(--surface-3);font-size:9px;font-weight:800;color:var(--muted)}
     .upgrade-badge.ok{color:var(--green);background:color-mix(in srgb,var(--green) 12%,transparent)}
@@ -5830,6 +5849,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.3.5',d:'13/12',t:'Restore abre na pasta padrão e validação no tema',b:[
+      'Restore lista por padrão todos os backups da pasta Backup automática.',
+      'Resultado da validação em dark theme, com checks e avisos do dashboard.']},
     {v:'4.3.4',d:'13/12',t:'Bases de custo com mais respiro e legenda DCA neutra',b:[
       'Título e rótulos com mais espaço; pontos quase iguais afastados na horizontal.',
       'Legenda do DCA sem verde/fundo: texto neutro e sem seleção, como as outras.']},
@@ -6670,7 +6692,7 @@ let _settingsPrefetched = false;
     if ($('settingsCloseBtn')) $('settingsCloseBtn').textContent = tab === 'notif' ? 'Cancelar' : 'Fechar';
     if (tab === 'notif') loadNotifSettings(false);
     else if (tab === 'auto') loadAutomations(false);
-    else if (tab === 'backup') loadBackupTab();
+    else if (tab === 'backup') loadBackupTab('');
     else loadUpgradeTab();
   }
   async function loadNotifSettings(force){
@@ -6792,13 +6814,12 @@ let _settingsPrefetched = false;
   let _backupCache = { sourceFolder: '', destFolder: '', destName: '', pickerTarget: 'source', data: null };
   async function loadBackupTab(folderArg){
     const box = $('backupBody'); if (!box) return;
-    const folder = folderArg || _backupCache.sourceFolder || localStorage.getItem('satoshi-backup-folder') || '';
+    const folder = folderArg !== undefined ? folderArg : (_backupCache.sourceFolder || '');
     box.innerHTML = '<div class="empty">Carregando pastas e backups…</div>';
     try {
       const st = await gas('getBackupPanel', folder);
       _backupCache.sourceFolder = st && st.selecionada ? st.selecionada.id : folder;
-      try { localStorage.setItem('satoshi-backup-folder', _backupCache.sourceFolder || ''); } catch (e) {}
-      _backupCache.data = st;
+            _backupCache.data = st;
       if (!_backupCache.destFolder || !_backupCache.destName) {
         _backupCache.destFolder = st && st.automatico ? st.automatico.id : '';
         _backupCache.destName = st && st.automatico ? st.automatico.name : 'Backup';
@@ -6834,8 +6855,7 @@ let _settingsPrefetched = false;
     try {
       const res = await gas('makeBackupPontual', folder, '');
       toast(res.message || 'Backup pontual criado.');
-      _backupCache.sourceFolder = res.folderId || folder;
-      await loadBackupTab(_backupCache.sourceFolder);
+      await loadBackupTab('');
     } catch (e) { toast(e.message, 'error'); }
     finally { if (btn) { btn.disabled = false; btn.textContent = old; } }
   }
@@ -6902,11 +6922,21 @@ let _settingsPrefetched = false;
     const b = _backupSelecionado(); if (!b) return;
     restaurarBackupUI(b.dia, b.id);
   }
+  function renderBackupReport(rep){
+    rep = rep || {};
+    const icon = function(c){ return c.ok ? '✓' : (c.optional ? '—' : '×'); };
+    const rows = (rep.checks || []).map(function(c){
+      return '<div class="backup-report-row"><span class="backup-report-icon ' + (c.ok ? 'ok' : (c.optional ? 'opt' : 'bad')) + '">' + icon(c) + '</span><b>' + esc(c.label) + '</b><span class="backup-report-detail">' + esc(c.detail || '') + '</span></div>';
+    }).join('');
+    const problems = (rep.problems || []).length ? '<div class="backup-report-problems">' + rep.problems.map(function(x){return '• ' + esc(x)}).join('<br>') + '</div>' : '';
+    const warnings = (rep.warnings || []).length ? '<div class="backup-report-warnings">' + rep.warnings.map(function(x){return '• ' + esc(x)}).join('<br>') + '</div>' : '';
+    return '<div class="backup-result backup-report"><div class="backup-report-head"><div><b>Backup de ' + esc(fmtDate(rep.dia)) + '</b><small>' + esc(rep.kb || 0) + ' KB · ' + esc(rep.files || 0) + ' arquivo(s)</small></div><span class="backup-report-pill ' + ((rep.problems || []).length ? 'bad' : 'ok') + '">' + ((rep.problems || []).length ? 'reprovado' : 'íntegro') + '</span></div>' + rows + problems + warnings + '<div class="backup-report-status ' + ((rep.problems || []).length ? 'bad' : 'ok') + '">' + ((rep.problems || []).length ? 'Backup reprovado — não restaure sem corrigir.' : 'Backup íntegro — pode restaurar com segurança.') + '</div></div>';
+  }
   async function validarBackupUI(dia, id){
     const box = $('backupResult'); if (box) box.innerHTML = '<div class="backup-result">Conferindo ' + esc(dia) + '…</div>';
     try {
       const r = await gas('validarBackup', dia, id);
-      if (box) box.innerHTML = '<div class="backup-result"><div class="backup-validation-light">' + (r && r.html ? r.html : esc(r && r.ok ? 'Backup válido.' : 'Backup reprovado.')) + '</div></div>';
+      if (box) box.innerHTML = (r && r.report) ? renderBackupReport(r.report) : '<div class="backup-result">' + (r && r.html ? r.html : esc(r && r.ok ? 'Backup válido.' : 'Backup reprovado.')) + '</div>';
     } catch (e) { if (box) box.innerHTML = '<div class="backup-result tax-warn">Erro ao validar: ' + esc(e.message) + '</div>'; }
   }
   async function restaurarBackupUI(dia, id){

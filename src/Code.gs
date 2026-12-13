@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.3.4',
+  VERSION: '4.3.5',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -8476,5 +8476,15 @@ function validarBackup(dia, fileId) {
           + (avisos.length ? '<div style="margin-top:8px;padding:9px 11px;background:#fffbeb;border:1px solid #fde68a;border-radius:9px;color:#92400e;line-height:1.5">' + avisos.join('<br>') + '</div>' : ''))
     + '</div>';
 
-  return { ok: problemas.length === 0, html: html };
+  var report = {
+    dia: dia, kb: kb, files: arquivos.length,
+    checks: [
+      { label: 'Planilha', ok: !!temXlsx, optional: true, detail: temXlsx ? 'planilha.xlsx presente' : 'ausente (opcional; restore usa dados.json)' },
+      { label: 'Dados', ok: !!temDados, optional: false, detail: abas + ' aba(s) · ' + linhas + ' linha(s)' },
+      { label: 'Propriedades', ok: !!temProps, optional: false, detail: chaves + ' chave(s)' },
+      { label: 'Código', ok: codigo.length > 0, optional: false, detail: codigo.length + ' arquivo(s)' }
+    ],
+    problems: problemas, warnings: avisos
+  };
+  return { ok: problemas.length === 0, html: html, report: report };
 }
