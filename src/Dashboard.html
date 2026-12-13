@@ -1660,14 +1660,13 @@
     </div></div></div>
 
   <div class="modal" id="settingsModal" onclick="modalBackdrop(event,'settingsModal')"><div class="modal-box" style="max-width:900px"><div class="modal-head"><h3>Configurações</h3><button class="close-btn" onclick="closeModal('settingsModal')">×</button></div>
-    <div class="settings-tabs"><button type="button" class="settings-tab active" id="settingsTabNotif" onclick="setSettingsTab('notif')">Notificações</button><button type="button" class="settings-tab" id="settingsTabAuto" onclick="setSettingsTab('auto')">Automações</button><button type="button" class="settings-tab" id="settingsTabBackup" onclick="setSettingsTab('backup')">Backup e restauração</button><button type="button" class="settings-tab" id="settingsTabUpgrade" onclick="setSettingsTab('upgrade')">Upgrade</button></div>
+    <div class="settings-tabs"><button type="button" class="settings-tab active" id="settingsTabNotif" onclick="setSettingsTab('notif')">Notificações</button><button type="button" class="settings-tab" id="settingsTabAuto" onclick="setSettingsTab('auto')">Automações</button><button type="button" class="settings-tab" id="settingsTabBackup" onclick="setSettingsTab('backup')">Backup e restauração</button></div>
     <div class="settings-pane" id="settingsNotif">
       <p class="form-help" style="margin:0 0 14px">Escolha por onde quer receber e quais avisos fazem sentido para você.</p>
       <div id="notifBody"><div class="empty">Carregando…</div></div>
     </div>
     <div class="settings-pane hidden" id="settingsAuto"><div id="autoNotice" class="auto-notice hidden"></div><div id="autoBody"><div class="empty">Carregando…</div></div></div>
     <div class="settings-pane hidden" id="settingsBackup"><div id="backupBody"><div class="empty">Carregando…</div></div></div>
-    <div class="settings-pane hidden" id="settingsUpgrade"><div id="upgradeBody"><div class="empty">Carregando…</div></div></div>
     <div class="modal-actions"><button class="soft-btn" id="settingsCloseBtn" onclick="closeModal('settingsModal')">Cancelar</button><button class="primary-btn" id="notifSaveBtn" onclick="saveNotif()">Salvar</button></div></div></div>
 
   <div class="modal" id="backupFolderModal" onclick="modalBackdrop(event,'backupFolderModal')"><div class="modal-box" style="max-width:560px"><div class="modal-head"><h3>Escolher pasta do Drive</h3><button class="close-btn" onclick="closeModal('backupFolderModal')">×</button></div><div class="backup-row"><input id="backupFolderSearch" placeholder="Buscar pasta por nome" onkeydown="if(event.key==='Enter'){event.preventDefault();searchBackupFolders(this.value)}"><button type="button" class="soft-btn" onclick="searchBackupFolders(document.getElementById('backupFolderSearch').value)">Buscar</button></div><div id="backupFolderResults" class="backup-list" style="margin-top:10px"></div><div class="side-divider"></div><div class="backup-row"><input id="backupFolderLink" placeholder="Colar link ou ID da pasta"><button type="button" class="soft-btn" onclick="usarPastaBackupLink()">Usar link/ID</button></div><div id="backupFolderError" class="backup-result tax-warn" style="display:block;min-height:0;padding:0;border:0;background:transparent"></div></div></div>
@@ -5923,6 +5922,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.0',d:'13/12',t:'Upgrade removido e aba Backup corrigida',b:[
+      'Aba Upgrade saiu do dashboard por enquanto.',
+      'Corrigido o SyntaxError do onclick da aba Backup.',
+      'Backup/restore volta a abrir normalmente.']},
     {v:'4.4.9',d:'13/12',t:'Upgrade explica Apps Script API desativada',b:[
       'Detecta o 403 de API desativada e mostra o link do projeto no Google Cloud.',
       'Botão “Ativar API” e “Já ativei, tentar de novo”.']},
@@ -6795,22 +6798,19 @@ let _settingsPrefetched = false;
   }
   function openNotif(){ openSettings('notif'); }
   function setSettingsTab(tab){
-    tab = ['notif','auto','backup','upgrade'].indexOf(tab)>=0 ? tab : 'notif';
-    const tn = $('settingsTabNotif'), ta = $('settingsTabAuto'), tb = $('settingsTabBackup'), tu = $('settingsTabUpgrade');
+    tab = ['notif','auto','backup'].indexOf(tab)>=0 ? tab : 'notif';
+    const tn = $('settingsTabNotif'), ta = $('settingsTabAuto'), tb = $('settingsTabBackup');
     if (tn) tn.classList.toggle('active', tab === 'notif');
     if (ta) ta.classList.toggle('active', tab === 'auto');
     if (tb) tb.classList.toggle('active', tab === 'backup');
-    if (tu) tu.classList.toggle('active', tab === 'upgrade');
     if ($('settingsNotif')) $('settingsNotif').classList.toggle('hidden', tab !== 'notif');
     if ($('settingsAuto')) $('settingsAuto').classList.toggle('hidden', tab !== 'auto');
     if ($('settingsBackup')) $('settingsBackup').classList.toggle('hidden', tab !== 'backup');
-    if ($('settingsUpgrade')) $('settingsUpgrade').classList.toggle('hidden', tab !== 'upgrade');
     if ($('notifSaveBtn')) $('notifSaveBtn').style.display = tab === 'notif' ? '' : 'none';
     if ($('settingsCloseBtn')) $('settingsCloseBtn').textContent = tab === 'notif' ? 'Cancelar' : 'Fechar';
     if (tab === 'notif') loadNotifSettings(false);
     else if (tab === 'auto') loadAutomations(false);
-    else if (tab === 'backup') loadBackupTab('');
-    else loadUpgradeTab();
+    else loadBackupTab('');
   }
   async function loadNotifSettings(force){
     if (!force && _settingsCache.notifDirty) return;

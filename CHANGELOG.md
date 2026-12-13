@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.0 · 13/12/2026 — Upgrade removido e aba Backup corrigida
+
+- Aba Upgrade saiu do dashboard por enquanto.
+- Corrigido o SyntaxError do onclick da aba Backup (barras invertidas).
+- Backup/restore volta a abrir normalmente.
+- Nenhum cálculo alterado.
+
 ## 4.4.9 · 13/12/2026 — Upgrade explica Apps Script API desativada
 
 - Detecta o 403 “API has not been used/disabled” e mostra o projeto e o link do Google Cloud.
