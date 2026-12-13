@@ -4115,7 +4115,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     (function(){const grupos={};movimentos.forEach(function(p){const k=Math.round(p.x*2)+'|'+Math.round(p.y/(n(state.data.market.btcUsd)||1)*400);(grupos[k]=grupos[k]||[]).push(p)});Object.keys(grupos).forEach(function(k){const arr=grupos[k];if(arr.length<2)return;arr.forEach(function(p,i){const d=i-(arr.length-1)/2;p.x+=d*0.24;p.y*=1+d*0.0015})})})();
     const opts=baseChartOptions();opts.interaction={mode:'nearest',intersect:false};if(window.innerWidth<=520)opts.layout={padding:{left:14,right:14,top:4,bottom:0}};opts.scales.x={type:'linear',min:0,max:Math.max(0,h.length-1),grid:{display:false},ticks:{color:chartColors().text,font:{size:9},maxTicksLimit:(window.innerWidth<=520?4:8),autoSkip:true,callback:v=>monthYearTick_(v,0,h)}};opts.scales.y.ticks.callback=v=>compactDirect(v,curr);opts.plugins.legend={display:false};opts.plugins.tooltip.callbacks={title:items=>{const i=Math.round(items[0].parsed.x);return h[i]?fmtDate(h[i].date):''},label:ctx=>{if(ctx.raw.tx)return['Total: '+money(Math.abs(ctx.raw.tx.amountUsd),curr),'Quantidade: '+Math.abs(ctx.raw.tx.quantity).toFixed(8)+' BTC','PM pago: '+directMoney(ctx.parsed.y,curr)].concat(ctx.raw.tx.count>1?[ctx.raw.tx.count+' registros no dia']:[]);if(ctx.raw.colat)return['Colateral: '+money(ctx.raw.volume,curr),'Quantidade: '+ctx.raw.qty.toFixed(8)+' BTC','PM pago: '+directMoney(ctx.parsed.y,curr),'vira compra quando liquidar'].concat(ctx.raw.count>1?[ctx.raw.count+' lotes no dia']:[]);return ctx.dataset.label+': '+directMoney(ctx.parsed.y,curr)}};const datasets=[{label:'BTC',data:h.map((d,i)=>({x:i,y:n(d.btcPrice)*mult})),borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.06)',fill:true,pointRadius:h.length<=1?4:0,pointHoverRadius:5,borderWidth:2,tension:.25},{label:'Preço médio',data:h.map((d,i)=>({x:i,y:pmSerie[i]})),borderColor:'#a78bfa',borderDash:[5,5],pointRadius:h.length<=1?4:0,pointHoverRadius:5,borderWidth:1.6,tension:0,stepped:'before'},{label:'Compra',type:'scatter',data:buys,clip:false,backgroundColor:'#20c997',borderColor:'#fff',borderWidth:1.5,pointRadius:raioPonto_,pointHoverRadius:ctx=>raioPonto_(ctx)+3,pointHitRadius:6},{label:'Venda',type:'scatter',data:sells,clip:false,backgroundColor:'#fb6476',borderColor:'#fff',borderWidth:1.5,pointRadius:raioPonto_,pointHoverRadius:ctx=>raioPonto_(ctx)+3,pointHitRadius:6},{label:'Colateral',type:'scatter',data:colat,clip:false,backgroundColor:'#a78bfa',borderColor:'#fff',borderWidth:1.5,pointRadius:raioPonto_,pointHoverRadius:ctx=>raioPonto_(ctx)+3,pointHitRadius:6}];const lg=$('priceLegendColl');if(lg&&!target)lg.style.display=colat.length?'':'none';state.charts[key]=new Chart($(target||'priceChart'),{type:'line',data:{datasets},plugins:target?[RULER_PLUGIN]:[],options:opts});
     if(target){const ch=state.charts[key];ch.$dates=h.map(d=>fmtDate(d.date));ch.$tipo='preco';ligarRegua_(ch);if(state.ruler.on){opts.plugins.tooltip.enabled=false;ch.options.plugins.tooltip.enabled=false;ch.update('none');}}}
-  function renderMonthlyChart(target){const key='full';destroyChart(key);const m=monthlyInRange(state.view.monthly),opts=baseChartOptions();opts.scales.y.ticks.callback=v=>v.toFixed(0)+'%';opts.plugins.tooltip.callbacks={label:ctx=>'Retorno: '+pct(ctx.parsed.y)};state.charts[key]=new Chart($(target||'monthlyChart'),{type:'bar',data:{labels:m.map(x=>monthName(x.month,true)),datasets:[{data:m.map(x=>x.ret||0),backgroundColor:m.map(x=>n(x.ret)>=0?'rgba(32,201,151,.72)':'rgba(251,100,118,.72)'),borderColor:m.map(x=>n(x.ret)>=0?'#20c997':'#fb6476'),borderWidth:1,borderRadius:6}]},options:opts})}
+  function renderMonthlyChart(target){const key='full';destroyChart(key);const m=monthlyInRange(state.view.monthly),opts=baseChartOptions();opts.scales.y.ticks.callback=v=>v.toFixed(0)+'%';opts.plugins.tooltip.callbacks={label:ctx=>'Retorno: '+pct(ctx.parsed.y)};state.charts[key]=new Chart($(target||'monthlyChart'),{type:'bar',data:{labels:m.map(x=>monthName(x.month,true)),datasets:[{data:m.map(x=>(state.currency==='BRL'?x.retBrl:x.ret)||0),backgroundColor:m.map(x=>n(state.currency==='BRL'?x.retBrl:x.ret)>=0?'rgba(32,201,151,.72)':'rgba(251,100,118,.72)'),borderColor:m.map(x=>n(state.currency==='BRL'?x.retBrl:x.ret)>=0?'#20c997':'#fb6476'),borderWidth:1,borderRadius:6}]},options:opts})}
 
   function renderOnchain(){
     const o=state.data.onchain||{},spot=n(state.data.market.btcUsd),stage=$('cohortGrid'),list=$('cohortMobile');
@@ -4399,18 +4399,19 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const list=state.view.monthly.slice(-12);
     if(!list.length){el.innerHTML='';return}
     const rev=[...list].reverse();
-    const comRet=list.filter(m=>m.ret!==null);
+    const brlM=state.currency==='BRL',retOf=m=>brlM?m.retBrl:m.ret;
+    const comRet=list.filter(m=>retOf(m)!==null&&retOf(m)!==undefined);
     if(!comRet.length){el.innerHTML='';return}
-    const maxAbs=Math.max(0.01,...comRet.map(m=>Math.abs(n(m.ret))));
+    const maxAbs=Math.max(0.01,...comRet.map(m=>Math.abs(n(retOf(m)))));
     const cells=rev.map(m=>{
-      const r=n(m.ret),a=Math.min(1,Math.abs(r)/maxAbs),up=r>=0;
+      const r=n(retOf(m)),a=Math.min(1,Math.abs(r)/maxAbs),up=r>=0;
       const rgb=up?'32,201,151':'251,100,118';
       const bg='rgba('+rgb+','+(0.08+a*0.42).toFixed(2)+')';
       const bd='rgba('+rgb+','+(0.18+a*0.35).toFixed(2)+')';
       const fluxo=m.net===0?'Sem fluxo no mês':(m.buys>0&&m.sells>0?'Aportes '+moneyPair(m.buys,m.buysBrl,state.currency)+' · Vendas '+moneyPair(m.sells,m.sellsBrl,state.currency):(m.net>0?'Aporte ':'Resgate ')+moneyPair(Math.abs(m.net),Math.abs(m.netBrl),state.currency));
       return '<div class="heat-cell" style="background:'+bg+';border-color:'+bd+'" title="'+monthName(m.month)+' · '+fluxo+'">'+
         '<span class="hm">'+monthName(m.month)+'</span>'+
-        '<span class="hv '+(up?'positive':'negative')+'">'+(m.ret===null?'—':pct(m.ret))+'</span></div>';
+        '<span class="hv '+(up?'positive':'negative')+'">'+(retOf(m)===null||retOf(m)===undefined?'—':pct(retOf(m)))+'</span></div>';
     }).join('');
 
     el.innerHTML=
@@ -4774,7 +4775,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const novo=c.buys.filter(b=>normOrigin(b.origin||b.origem)!=='Caixa'&&normOrigin(b.origin||b.origem)!=='Especial').reduce((s2,b)=>s2+n(b.amountUsd),0);
       const caixa=c.buys.filter(b=>normOrigin(b.origin||b.origem)==='Caixa').reduce((s2,b)=>s2+n(b.amountUsd),0);
       const especial=c.buys.filter(b=>normOrigin(b.origin||b.origem)==='Especial').reduce((s2,b)=>s2+n(b.amountUsd),0);
-      dca={active:true,paused:true,cycleStartIso:c.buys[0].date,buys:c.buys.length,buysList:c.buys.map(b=>({date:String(b.date).slice(0,10),amountUsd:n(b.amountUsd),quantity:n(b.quantity),origin:normOrigin(b.origin||b.origem)})),investedUsd:invested,investedNovo:novo,investedCaixa:caixa,investedEspecial:especial,btcInCycle:btc,currentValueUsd:btc*spot,pnlUsd:btc*spot-invested,pnlPct:invested>0?(btc*spot-invested)/invested*100:0,series:[]};
+      dca={active:true,paused:true,investedBrl:c.buys.reduce((s2,b)=>s2+n(b.amountUsd)*fxLinha_(b),0),investedNovoBrl:c.buys.filter(b=>normOrigin(b.origin||b.origem)!=='Caixa'&&normOrigin(b.origin||b.origem)!=='Especial').reduce((s2,b)=>s2+n(b.amountUsd)*fxLinha_(b),0),investedCaixaBrl:c.buys.filter(b=>normOrigin(b.origin||b.origem)==='Caixa').reduce((s2,b)=>s2+n(b.amountUsd)*fxLinha_(b),0),investedEspecialBrl:c.buys.filter(b=>normOrigin(b.origin||b.origem)==='Especial').reduce((s2,b)=>s2+n(b.amountUsd)*fxLinha_(b),0),cycleStartIso:c.buys[0].date,buys:c.buys.length,buysList:c.buys.map(b=>({date:String(b.date).slice(0,10),amountUsd:n(b.amountUsd),quantity:n(b.quantity),origin:normOrigin(b.origin||b.origem)})),investedUsd:invested,investedNovo:novo,investedCaixa:caixa,investedEspecial:especial,btcInCycle:btc,currentValueUsd:btc*spot,pnlUsd:btc*spot-invested,pnlPct:invested>0?(btc*spot-invested)/invested*100:0,series:[]};
     }
     // O gráfico do ciclo de APORTES termina no fim da janela de aportes ou no
     // último aporte real (inclusive após a janela). O eixo começa no buyStart.

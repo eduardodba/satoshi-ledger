@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.37 · 13/12/2026 — Integração final dos patches novos
+
+- Mensal em BRL usa `retBrl` no mapa e no gráfico.
+- DCA sem ciclo ganha os campos BRL (`investedBrl` e origens).
+- Fecha os resíduos de `patch-novos-codigo`, `patch-novos-dashboard` e `patch-novos-completo`.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.36 · 13/12/2026 — DCA 2024 venda
 
 - SellPlan usa spot/câmbio atuais e zera cota após encerramento.
