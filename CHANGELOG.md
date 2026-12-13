@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.23 · 13/12/2026 — Gráficos: Aave, degrau e eixo zoom
+
+- Compra de liquidação Aave entra na data da venda **só no histórico gráfico**.
+- Custo, PM, aportado e bandas usam `stepped: before`.
+- Zoom DCA acima de 92 dias mostra MM/AAAA; curto mostra dd/mm.
+- Nenhum cálculo/histórico contábil alterado.
+
 ## 4.5.22 · 13/12/2026 — Automações desligadas / Testar por canal
 
 - Jobs sem canal efetivo ficam **Desligado** (cinza), fora do denominador; nextRun vazio.
