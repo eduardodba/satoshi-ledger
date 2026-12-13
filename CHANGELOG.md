@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.7 · 13/12/2026 — Investidor Principal no novo movimento
+
+- Se o investidor estiver vazio, `openTradeModal` usa **Principal**.
+- Fiscal continua abrindo no primeiro clique.
+- Nenhum cálculo de posição/histórico alterado.
+
 ## 4.5.6 · 13/12/2026 — Caixa especial mostra o reservado real
 
 - Card e modal usam `cash.specialUsd` com fallback para `plan.specialUsd`.
