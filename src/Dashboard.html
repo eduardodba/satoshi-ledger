@@ -3558,6 +3558,10 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     };
     const parciaisValores={};
     list.filter(function(x){return String(x.tipo||'')==='Parcial'}).forEach(function(x){parciaisValores[x.row]=calcParcela(x)});
+    const pagoAcumuladoDe=function(h){
+      const rows=list.filter(function(x){return String(x.tipo||'')==='Parcial'&&String(x.investor||'')===String(h.investor||'')&&String(x.abertoEm||'')===String(h.abertoEm||'')&&(String(x.liquidadoEm||'')<String(h.liquidadoEm||'')||(String(x.liquidadoEm||'')===String(h.liquidadoEm||'')&&n(x.row)<=n(h.row)))}).sort(function(a,b){return String(a.liquidadoEm||'').localeCompare(String(b.liquidadoEm||''))||n(a.row)-n(b.row)});
+      return rows.reduce(function(acc,x){const pv=parciaisValores[x.row]||calcParcela(x);acc.usd+=n(pv.pagoTotal);acc.brl+=n(pv.pagoTotalBrl);return acc},{usd:0,brl:0});
+    };
     const linhas=list.map(function(h){
       const isPartial=String(h.tipo||'')==='Parcial';
       let legado=false;
@@ -3613,6 +3617,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const pagoPending=(n(h.valorPago)>0||n(h.btcVendido)>0)&&!(n(h.valorPagoBrl)>0);
       const custoPending=n(h.custoProprio)>0&&!(n(h.custoProprioBrl)>0);
       const lucroReady=readyBoth&&temLucroFonte&&!equityPending&&!pagoPending&&!custoPending&&n(h.custoTotalBrl)>0;
+      const pagoAcum=isPartial?pagoAcumuladoDe(h):{usd:pagoTotal,brl:n(h.valorPagoBrl)};
       const lucro=(cur==='BRL'?n(h.lucroBrl):n(h.lucroUsd))>=0?'pos':'neg';
       const atual=!!(abertoAtual&&String(h.abertoEm||'').slice(0,10)===abertoAtual&&String(h.tipo||'')==='Parcial');
       const recente=!!(recenteRow!==null&&n(h.row)===n(recenteRow));
@@ -3629,6 +3634,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         td('Principal pago '+moedaMain,brlCell(principalPagoBrl,principalPago,0,readyCusto,rowHasData))+
         td('Juros pago '+moedaMain,brlCell(jurosPagoBrl,jurosPago,0,readyLiq,rowHasData))+
         td('Pago total '+moedaMain,brlCell(h.valorPagoBrl,pagoTotal,0,readyLiq,rowHasData))+
+        td('Pago acumulado '+moedaMain,brlCell(pagoAcum.brl,pagoAcum.usd,0,readyLiq,rowHasData))+
         td('Restante '+moedaMain,brlCell(restanteBrl,restante,0,readyLiq,rowHasData))+
         td('BTC vendido',aaveQty_(h.btcVendido,7))+
         td('PM retorno '+moedaMain,brlCell(h.precoMedioBrl,h.precoMedio,0,readyCusto,rowHasData))+
@@ -3667,7 +3673,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const fallbackWarn=fallbackCount?'<div class="form-help tax-warn" style="margin:0 0 8px">⚠ '+fallbackCount+' linha(s) com câmbio pendente no servidor. Abra novamente após a PTAX ser gravada; não usamos o câmbio de hoje.</div>':'';
       fiscalHtml='<details class="av-fiscal" style="margin-top:16px"><summary><b>Fiscal Aave — parciais</b> · fora do R$ 35 mil comum <span>abrir</span></summary><div class="form-help" style="margin:8px 0">Resultado <b>parcial</b>; o ciclo continua aberto até a liquidação total. Estes valores não são o fechamento final.</div>'+fallbackWarn+'<div class="av-hist-wrap"><table class="av-hist"><thead><tr><th>Data</th><th>Investidor</th><th>BTC vendido</th><th>Pago '+moedaFiscal+'</th><th>Custo vendido '+moedaFiscal+'</th><th>Lucro '+moedaFiscal+'</th><th>ROI</th></tr></thead><tbody>'+frows+'</tbody></table></div></details>';
     }
-    box.innerHTML=sel+atualBar+fallbackMainWarn+'<div class="form-help" style="margin:0 0 8px">Lucro R$ = equity final R$ + pago R$ − custo próprio R$. Cada parcela usa o câmbio gravado do evento; por isso o sinal em R$ pode diferir do US$.</div>'+'<div class="av-hist-hint">↔ Role para o lado para ver Lucro e ROI</div>'+'<table class="av-hist"><thead><tr><th>Tipo</th><th>Liquidado</th><th>Aberto</th><th>Investidor</th><th>BTC saldo existente</th><th>BTC novo</th><th>Aporte saldo existente '+moedaMain+'</th><th>Aporte total '+moedaMain+'</th><th>Principal pago '+moedaMain+'</th><th>Juros pago '+moedaMain+'</th><th>Pago total '+moedaMain+'</th><th>Restante '+moedaMain+'</th><th>BTC vendido</th><th>PM retorno '+moedaMain+'</th><th>Equity final '+moedaMain+'</th><th>Lucro '+moedaMain+'</th><th>Lucro BTC</th><th>ROI</th></tr></thead><tbody>'+linhas+'</tbody></table>'+fiscalHtml;
+    box.innerHTML=sel+atualBar+fallbackMainWarn+'<div class="form-help" style="margin:0 0 8px">Lucro R$ = equity final R$ + pago acumulado R$ − custo próprio R$. Cada parcela usa o câmbio gravado do evento; por isso o sinal em R$ pode diferir do US$.</div>'+'<div class="av-hist-hint">↔ Role para o lado para ver Lucro e ROI</div>'+'<table class="av-hist"><thead><tr><th>Tipo</th><th>Liquidado</th><th>Aberto</th><th>Investidor</th><th>BTC saldo existente</th><th>BTC novo</th><th>Aporte saldo existente '+moedaMain+'</th><th>Aporte total '+moedaMain+'</th><th>Principal pago '+moedaMain+'</th><th>Juros pago '+moedaMain+'</th><th>Pago total '+moedaMain+'</th><th>Pago acumulado '+moedaMain+'</th><th>Restante '+moedaMain+'</th><th>BTC vendido</th><th>PM retorno '+moedaMain+'</th><th>Equity final '+moedaMain+'</th><th>Lucro '+moedaMain+'</th><th>Lucro BTC</th><th>ROI</th></tr></thead><tbody>'+linhas+'</tbody></table>'+fiscalHtml;
     restaurarBusca();
   }
 
@@ -6010,6 +6016,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.27',d:'13/12',t:'Aave histórico: pago acumulado e lucro BRL do ciclo',b:[
+      'aavePriorPartialByInv_ soma valorPagoBrl das parciais.',
+      'Lucro BRL parcial = equity + pago acumulado − custo; total não duplica a parcela final.',
+      'Dashboard ganhou a coluna Pago acumulado.']},
     {v:'4.5.26',d:'13/12',t:'DCA: compra após a janela não entra no ciclo encerrado',b:[
       'buildDca filtra cycleBuys até o buyEnd do halving.',
       'Se só houver compra após a janela, retorna after-window.',

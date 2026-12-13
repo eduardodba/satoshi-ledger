@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.27 · 13/12/2026 — Aave histórico: pago acumulado
+
+- `aavePriorPartialByInv_` soma `valorPagoBrl` das parciais.
+- Lucro BRL parcial = equity + pago acumulado − custo.
+- Total não duplica a parcela final (já abatida na equity).
+- Dashboard ganhou a coluna **Pago acumulado**.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.26 · 13/12/2026 — DCA após a janela não entra no ciclo encerrado
 
 - `buildDca` filtra `cycleBuys` até o `buyEnd` do halving.
