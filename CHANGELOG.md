@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.6 · 13/12/2026 — Caixa especial mostra o reservado real
+
+- Card e modal usam `cash.specialUsd` com fallback para `plan.specialUsd`.
+- Compra com origem **Caixa especial** mostra o disponível correto.
+- Nenhum cálculo de posição/histórico alterado.
+
 ## 4.5.5 · 13/12/2026 — Prévia de venda com custo PM
 
 - A prévia de venda mostra o custo PM do investidor: quantidade × PM.

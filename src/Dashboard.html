@@ -4454,7 +4454,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         </div>
         ${plan.historical?'':`<div class="dca-summary-special" role="button" tabindex="0" onclick="openSpecialModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openSpecialModal()}" title="Editar caixa especial">
           <div class="dca-special-label"><b>Caixa especial disponível</b><span>próxima semana</span></div>
-          <div class="dca-special-value">${money(n(plan.specialUsd),cur)}</div>
+          <div class="dca-special-value">${money(specialCurrentUsd(),cur)}</div>
           ${semCaixa?'':`<div class="dca-special-pct">${specialPct}</div>`}
         </div>`}
         </div>
@@ -5627,7 +5627,7 @@ function filterTradeRange(rows){
   // Define a origem selecionada nos botões toggle e atualiza a legenda.
   function setTradeOrigin(value){$('tradeOrigin').value=value;document.querySelectorAll('#tradeOriginToggle .origin-opt').forEach(b=>b.classList.toggle('active',b.dataset.value===value));syncOriginField()}
   // Origem só se aplica a compras. Em vendas, esconde o campo (a venda alimenta o caixa).
-  function syncOriginField(){const isSell=$('tradeType').value==='sell';const field=$('tradeOriginField');if(field)field.style.display=isSell?'none':'';const hint=$('tradeCashHint');if(!hint)return;if(isSell){hint.textContent='';return}const o=$('tradeOrigin').value,cash=state.data&&state.data.cash,plan=state.data&&state.data.accumulationPlan;if(o==='Caixa'){const esp=cash&&cash.specialUsd!=null?n(cash.specialUsd):(plan&&plan.specialUsd?n(plan.specialUsd):0);const normal=cash?Math.max(0,n(cash.balanceUsd)-esp):0;hint.textContent=cash?'Usa o caixa normal (DCA). Disponível: '+money(normal,'USD'):'Usa o caixa normal (DCA).';}else if(o==='CaixaEspecial'){const esp=plan&&plan.specialUsd?plan.specialUsd:0;hint.textContent='Usa o caixa especial reservado: '+money(esp,'USD');}else{hint.textContent='Dinheiro novo entrando na carteira.';}}
+  function syncOriginField(){const isSell=$('tradeType').value==='sell';const field=$('tradeOriginField');if(field)field.style.display=isSell?'none':'';const hint=$('tradeCashHint');if(!hint)return;if(isSell){hint.textContent='';return}const o=$('tradeOrigin').value,cash=state.data&&state.data.cash,plan=state.data&&state.data.accumulationPlan;if(o==='Caixa'){const esp=cash&&cash.specialUsd!=null?n(cash.specialUsd):(plan&&plan.specialUsd?n(plan.specialUsd):0);const normal=cash?Math.max(0,n(cash.balanceUsd)-esp):0;hint.textContent=cash?'Usa o caixa normal (DCA). Disponível: '+money(normal,'USD'):'Usa o caixa normal (DCA).';}else if(o==='CaixaEspecial'){const esp=cash&&cash.specialUsd!=null?n(cash.specialUsd):(plan&&plan.specialUsd?n(plan.specialUsd):0);hint.textContent='Usa o caixa especial reservado: '+money(esp,'USD');}else{hint.textContent='Dinheiro novo entrando na carteira.';}}
   // Ao trocar USD ↔ BRL, a cotação e o valor passam a ser na moeda escolhida.
   function onTradeCurrencyChange(){
     const brl = $('tradeCurrency').value === 'BRL';
@@ -5943,6 +5943,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.6',d:'13/12',t:'Caixa especial mostra o reservado real, não $0',b:[
+      'Modal e card usam cash.specialUsd com fallback para plan.specialUsd.',
+      'Compra com origem Caixa especial mostra o disponível correto.']},
     {v:'4.5.5',d:'13/12',t:'Prévia de venda separa valor da venda e custo PM',b:[
       'A prévia de venda mostra o custo PM do investidor (q × PM), não o valor da venda.',
       'Compra continua mostrando o custo do aporte.']},
@@ -7335,7 +7338,7 @@ let _settingsPrefetched = false;
   // ---- Caixa especial: reserva manual ---------------------------------------
   // Caixa total disponível (normal + especial) em USD, base para % e preview.
   function specialTotalUsd(){const plan=state.data&&state.data.accumulationPlan;if(plan&&plan.totalCashUsd!=null)return n(plan.totalCashUsd);const cash=state.data&&state.data.cash;return cash?n(cash.balanceUsd):0}
-  function specialCurrentUsd(){const plan=state.data&&state.data.accumulationPlan;return plan?n(plan.specialUsd):0}
+  function specialCurrentUsd(){const cash=state.data&&state.data.cash;if(cash&&cash.specialUsd!=null)return n(cash.specialUsd);const plan=state.data&&state.data.accumulationPlan;return plan?n(plan.specialUsd):0}
   function openSpecialHelp(){openModal('specialHelpModal')}
   // Converte o que está no formulário para o valor-alvo do especial em USD (ou null se inválido).
   function specialTargetUsd(){const totalUsd=specialTotalUsd();if(totalUsd<=0)return null;if(specialModeNow()==='pct'){const p=n($('specialPctInput').value);if(!(p>0))return null;return Math.min(totalUsd,totalUsd*p/100)}const cur=$('specialCurrency').value;const amt=n($('specialAmountInput').value);if(!(amt>0))return null;const usd=cur==='BRL'?amt/n(state.data.market.usdBrl):amt;return Math.min(totalUsd,usd)}
