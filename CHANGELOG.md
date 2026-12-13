@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.8 · 13/12/2026 — Última entrega das notificações
+
+- Servidor grava `NOTIFY_LAST_<tipo>` ao testar (data, ok/falha e mensagem).
+- Painel mostra a última entrega em cada tipo, inclusive mensal e confirmação de aporte.
+- Resposta antiga não interfere nos cálculos; nenhum histórico alterado.
+
 ## 4.5.7 · 13/12/2026 — Investidor Principal no novo movimento
 
 - Se o investidor estiver vazio, `openTradeModal` usa **Principal**.

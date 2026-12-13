@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.7',
+  VERSION: '4.5.8',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -838,6 +838,29 @@ function notifLigada_(tipo) {
 }
 
 /** Estado completo das notificações (usado pelo painel). */
+/** Registra a última entrega de teste de um tipo (para o painel). */
+function registrarEntregaTeste_(tipo, ok, message) {
+  var t = String(tipo || '').toLowerCase();
+  if (!t) return;
+  try {
+    var props = PropertiesService.getScriptProperties();
+    props.setProperty('NOTIFY_LAST_' + t.toUpperCase(), JSON.stringify({
+      at: new Date().toISOString(),
+      ok: !!ok,
+      message: String(message || '').slice(0, 240)
+    }));
+  } catch (e) { /* status não pode derrubar o teste */ }
+}
+
+function ultimaEntregaNotif_(tipo) {
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty('NOTIFY_LAST_' + String(tipo || '').toUpperCase());
+    if (!raw) return null;
+    var o = JSON.parse(raw);
+    return { at: o.at || '', ok: !!o.ok, message: o.message || '' };
+  } catch (e) { return null; }
+}
+
 function getNotificationSettings() {
   exigirDonoWeb_();
   var P = APP.PROPERTIES, d = NOTIF_DEFAULTS;
@@ -861,6 +884,14 @@ function getNotificationSettings() {
       automacao: canaisAvisoBrutos_('automacao')
     },
     updatedAt: props.getProperty('NOTIFY_UPDATED_AT') || '',
+    last: {
+      dca: ultimaEntregaNotif_('dca'),
+      weekly: ultimaEntregaNotif_('weekly'),
+      monthly: ultimaEntregaNotif_('monthly'),
+      aportes: ultimaEntregaNotif_('aportes'),
+      aave: ultimaEntregaNotif_('aave'),
+      automacao: ultimaEntregaNotif_('automacao')
+    },
     types: {
       dca: notifBool_(P.NOTIFY_DCA, d.dca),
       weekly: notifBool_(P.NOTIFY_WEEKLY, d.weekly),
@@ -7008,6 +7039,22 @@ function notificarAporte_(contributions, item) {
  * tipo e registra entregue/falhou por canal na aba Execuções.
  */
 function sendNotificationTest(tipo) {
+  var t = String(tipo || '').toLowerCase();
+  var res;
+  try {
+    res = sendNotificationTest_(t);
+  } catch (e) {
+    registrarEntregaTeste_(t, false, e.message);
+    throw e;
+  }
+  registrarEntregaTeste_(t, !!(res && res.success), res && res.message);
+  if (res && typeof res === 'object') {
+    try { res.last = ultimaEntregaNotif_(t); } catch (e2) {}
+  }
+  return res;
+}
+
+function sendNotificationTest_(tipo) {
   exigirDonoWeb_();
   tipo = String(tipo || '').toLowerCase();
   var nomes = { dca:'Alerta de DCA', weekly:'Resumo semanal', monthly:'Relatório mensal', aportes:'Confirmação de aporte', aave:'Risco de liquidação Aave', automacao:'Falha em automação' };

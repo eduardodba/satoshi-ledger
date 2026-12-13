@@ -1417,6 +1417,10 @@
       #dca .dca-cycle-picker{width:100%}
       #dca .dca-cycle-select,#dca .dca-cycle-select select{width:100%}
     }
+
+    .nt-last{display:block;margin-top:2px;font-size:8px;font-style:normal;letter-spacing:.1px;color:var(--muted);text-transform:none}
+    .nt-last.ok{color:var(--green)}
+    .nt-last.err{color:var(--red)}
 </style>
 </head>
 <body data-theme="dark">
@@ -5943,6 +5947,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.8',d:'13/12',t:'Testar notificação grava e mostra a última entrega',b:[
+      'Servidor registra NOTIFY_LAST_<tipo> com data, ok/falha e mensagem.',
+      'Painel mostra a última entrega em cada tipo, inclusive mensal e confirmação.']},
     {v:'4.5.7',d:'13/12',t:'Novo movimento abre com investidor Principal',b:[
       'Se o campo do investidor estiver vazio, o modal usa Principal.',
       'Fiscal abre no primeiro clique; compra fiscal mantém o custo exato.']},
@@ -6892,10 +6899,16 @@ let _settingsPrefetched = false;
         '<span class="nt-track"></span></label>';
 
     // Linha com os dois canais: marca onde o aviso deve ser entregue.
-    const linhaCanais = (id, titulo, desc, c) => {
+    const entregaTxt = (l) => {
+      if (!l || !l.at) return '<span class="nt-last">Sem entrega registrada</span>';
+      const d = new Date(l.at);
+      const when = isFinite(d) ? d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      return '<span class="nt-last ' + (l.ok ? 'ok' : 'err') + '">Última entrega: ' + esc(when) + ' · ' + (l.ok ? 'ok' : 'falhou') + '</span>';
+    };
+    const linhaCanais = (id, titulo, desc, c, last) => {
       const tipo = id.slice(2).toLowerCase();
-      return '<div class="nt-row nt-row2">' +
-        '<span class="nt-info"><b>' + titulo + '</b><em>' + desc + '</em></span>' +
+      return '<div class="nt-row nt-row2" data-nt-tipo="' + tipo + '">' +
+        '<span class="nt-info"><b>' + titulo + '</b><em>' + desc + '</em>' + entregaTxt(last) + '</span>' +
         '<label class="nt-ch2"><input type="checkbox" class="nt-sw" id="' + id + 'Tg"' + (c && c.tg ? ' checked' : '') + '>' +
           '<span class="nt-track mini"></span><i>Telegram</i></label>' +
         '<label class="nt-ch2"><input type="checkbox" class="nt-sw" id="' + id + 'Email"' + (c && c.email ? ' checked' : '') + '>' +
@@ -6917,12 +6930,12 @@ let _settingsPrefetched = false;
         '<div class="nt-fields"><div class="nt-status ok">Enviado somente para o e-mail do dono da conta.</div></div>' +
       '</div>' +
       '<div class="nt-sec"><div class="nt-h">Tipos de aviso</div>' +
-        linhaCanais('ntDca', 'Alerta de DCA', 'Toda quarta · só se ainda faltar aportar na semana', ch.dca) +
-        linhaCanais('ntWeekly', 'Resumo semanal', 'Domingo à noite · patrimônio e aportes da semana', ch.weekly) +
-        linhaCanais('ntMonthly', 'Relatório mensal', 'Dia 1º · fechamento do mês', ch.monthly) +
-        linhaCanais('ntAportes', 'Confirmação de aporte', 'A cada movimentação registrada', ch.aportes) +
-        linhaCanais('ntAave', 'Risco de liquidação (Aave)', 'De hora em hora · quando faltar menos de 40% para liquidar', ch.aave) +
-        linhaCanais('ntAutomacao', 'Falha em automação', 'Quando um gatilho com scheduler falha ou não roda', ch.automacao) +
+        linhaCanais('ntDca', 'Alerta de DCA', 'Toda quarta · só se ainda faltar aportar na semana', ch.dca, st.last && st.last.dca) +
+        linhaCanais('ntWeekly', 'Resumo semanal', 'Domingo à noite · patrimônio e aportes da semana', ch.weekly, st.last && st.last.weekly) +
+        linhaCanais('ntMonthly', 'Relatório mensal', 'Dia 1º · fechamento do mês', ch.monthly, st.last && st.last.monthly) +
+        linhaCanais('ntAportes', 'Confirmação de aporte', 'A cada movimentação registrada', ch.aportes, st.last && st.last.aportes) +
+        linhaCanais('ntAave', 'Risco de liquidação (Aave)', 'De hora em hora · quando faltar menos de 40% para liquidar', ch.aave, st.last && st.last.aave) +
+        linhaCanais('ntAutomacao', 'Falha em automação', 'Quando um gatilho com scheduler falha ou não roda', ch.automacao, st.last && st.last.automacao) +
       '</div>';
     const body = $('notifBody');
     if (body && !body.dataset.dirtyBound) {
@@ -7332,9 +7345,20 @@ let _settingsPrefetched = false;
 
   function openDcaHelp(){const st=$('dcaTgStatus');if(st){const tg=state.data&&state.data.integrationStatus&&state.data.integrationStatus.telegramConfigured;st.textContent=tg?'Status: Telegram configurado ✓':'Telegram não configurado — configure no painel de Integrações para receber os alertas.';}openModal('dcaHelpModal')}
   function closeDcaHelp(){closeModal('dcaHelpModal')}
+  function atualizarUltimaEntregaUI(tipo,ok){
+    const row=document.querySelector('.nt-row2[data-nt-tipo="'+tipo+'"]');if(!row)return;
+    const info=row.querySelector('.nt-info');if(!info)return;
+    let el=row.querySelector('.nt-last');
+    if(!el){el=document.createElement('span');el.className='nt-last';info.appendChild(el)}
+    el.className='nt-last '+(ok?'ok':'err');
+    el.textContent='Última entrega: agora · '+(ok?'ok':'falhou');
+  }
   async function sendTypeTest(tipo,btn){
-    if(btn){btn.disabled=true;const old=btn.textContent;btn.textContent='Enviando…';try{const res=await gas('sendNotificationTest',tipo);toast(res.message,res.success?'ok':'error')}catch(e){toast(e.message,'error')}finally{btn.disabled=false;btn.textContent=old}}
-    else{try{const res=await gas('sendNotificationTest',tipo);toast(res.message,res.success?'ok':'error')}catch(e){toast(e.message,'error')}}
+    const old=btn?btn.textContent:'';
+    if(btn){btn.disabled=true;btn.textContent='Enviando…'}
+    try{const res=await gas('sendNotificationTest',tipo);const ok=!!(res&&res.success);atualizarUltimaEntregaUI(tipo,ok);toast(res.message,ok?'ok':'error')}
+    catch(e){atualizarUltimaEntregaUI(tipo,false);toast(e.message,'error')}
+    finally{if(btn){btn.disabled=false;btn.textContent=old}}
   }
   async function sendDcaTest(btn){ return sendTypeTest('dca', btn || $('dcaTestBtn')); }
 
