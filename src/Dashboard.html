@@ -5655,15 +5655,26 @@ function filterTradeRange(rows){
     const usd=brl?amountP.value/fx:amountP.value;
     const q=Math.abs(amountP.value/priceP.value);
     const cur=brl?'BRL':'USD';
-    $('tradeEstimate').textContent='Interpretado: '+directMoney(priceP.value,cur)+' por BTC · '+directMoney(amountP.value,cur)+' · '+q.toFixed(8)+' BTC · custo '+directMoney(usd,'USD')+' · câmbio R$ '+fx.toFixed(4).replace('.',',');
+    const isSell=$('tradeType').value==='sell';
+    let custoLabel='custo '+directMoney(usd,'USD');
+    if(isSell){
+      const inv=$('tradeInvestor').value.trim();
+      const pos=inv?tradePosition_(inv,n($('tradeRow').value)):null;
+      const custoPm=pos?q*n(pos.avg):0;
+      custoLabel='venda '+directMoney(amountP.value,cur)+' · custo PM '+(custoPm>0?directMoney(custoPm,'USD'):'indisponível');
+    }
+    $('tradeEstimate').textContent='Interpretado: '+directMoney(priceP.value,cur)+' por BTC · '+directMoney(amountP.value,cur)+' · '+q.toFixed(8)+' BTC · '+custoLabel+' · câmbio R$ '+fx.toFixed(4).replace('.',',');
     updateTradeTaxPreview();
   }
-  function tradeAvailableBtc_(investor, excludeRow){
+  function tradePosition_(investor, excludeRow){
     const inv=String(investor||'').trim()||'Principal';
     const tx=((state.data&&state.data.contributions)||[]).filter(function(t){
       return String(t.investor||'Principal')===inv && (!excludeRow||n(t.row)!==n(excludeRow));
     });
-    return calculatePosition(tx,n(state.data&&state.data.market&&state.data.market.btcUsd)||0).qty;
+    return calculatePosition(tx,0);
+  }
+  function tradeAvailableBtc_(investor, excludeRow){
+    return tradePosition_(investor,excludeRow).qty;
   }
   function updateTradeTaxPreview(){
     const el=$('tradeTaxPreview');if(!el)return;
@@ -5932,6 +5943,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.5',d:'13/12',t:'Prévia de venda separa valor da venda e custo PM',b:[
+      'A prévia de venda mostra o custo PM do investidor (q × PM), não o valor da venda.',
+      'Compra continua mostrando o custo do aporte.']},
     {v:'4.5.4',d:'13/12',t:'Compra/venda/exclusão sincronizam sem reload',b:[
       'refreshData agora serializa as chamadas com Promise chain.',
       'Uma resposta antiga não sobrescreve mais o estado novo dos cards.']},

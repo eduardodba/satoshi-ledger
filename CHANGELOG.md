@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.5 · 13/12/2026 — Prévia de venda com custo PM
+
+- A prévia de venda mostra o custo PM do investidor: quantidade × PM.
+- O valor da venda continua separado; compra mantém o custo do aporte.
+- Nenhum cálculo de posição/histórico alterado.
+
 ## 4.5.4 · 13/12/2026 — Compra/venda/exclusão sincronizam sem reload
 
 - `refreshData` agora serializa chamadas com Promise chain.
