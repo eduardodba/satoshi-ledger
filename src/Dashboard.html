@@ -5591,7 +5591,7 @@ function filterTradeRange(rows){
   }
   function tradeFxEdited(){
     const el=$('tradeFx');if(!el)return;
-    el.dataset.manual='1';el.dataset.source='manual';
+    el.dataset.manual='1';el.dataset.source='manual';el.dataset.fxDate=($('tradeDate')&&$('tradeDate').value)||'';
     setTradeFxHint('Câmbio informado manualmente para esta movimentação.','tax-ok');
   }
   async function syncTradeFxFromDate(){
@@ -5632,13 +5632,13 @@ function filterTradeRange(rows){
     }
     updateEstimate();
   }
-  function openTradeModal(){if(!state.data)return;$('tradeModalTitle').textContent='Nova movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=false;$('tradeRow').value='';$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();$('tradeType').value='buy';$('tradeCurrency').value=state.currency==='BRL'?'BRL':'USD';const invs=[...new Set((state.data.contributions||[]).filter(t=>!isAdjustment(t)&&!isCoinAdjustment(t)).map(t=>String(t.investor||'').trim()).filter(Boolean))];$('tradeInvestor').value=state.investor==='all'?(invs.length===1?invs[0]:''):state.investor;if(!$('tradeInvestor').value.trim())$('tradeInvestor').value='Principal';const brl=$('tradeCurrency').value==='BRL';const fxIni=n(fxDaData_(todayIso()))||n(state.data.market.usdBrl)||0;$('tradeFx').value=fxIni>0?fxIni.toFixed(4):'';$('tradeFx').dataset.source='today';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=todayIso();setTradeFxHint(fxIni>0?'Câmbio de hoje aplicado automaticamente.':'Informe o câmbio R$/US$ da data.',fxIni>0?'':'tax-warn');$('tradePrice').value=(brl?state.data.market.btcBrl:state.data.market.btcUsd).toFixed(2);$('tradeAmount').value='';setTradeOrigin('Novo');$('tradePriceLabel').textContent='Cotação do BTC ('+(brl?'R$':'US$')+')';$('tradeAmountLabel').textContent='Valor da movimentação ('+(brl?'R$':'US$')+')';$('tradePrice').placeholder=brl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=brl?'Ex.: 2500':'Ex.: 500';state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;updateEstimate();openModal('tradeModal')}
+  function openTradeModal(){if(!state.data)return;const sb=$('saveTradeBtn');if(sb){sb.disabled=false;sb.textContent='Salvar'}$('tradeModalTitle').textContent='Nova movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=false;$('tradeRow').value='';$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();$('tradeType').value='buy';$('tradeCurrency').value=state.currency==='BRL'?'BRL':'USD';const invs=[...new Set((state.data.contributions||[]).filter(t=>!isAdjustment(t)&&!isCoinAdjustment(t)).map(t=>String(t.investor||'').trim()).filter(Boolean))];$('tradeInvestor').value=state.investor==='all'?(invs.length===1?invs[0]:''):state.investor;if(!$('tradeInvestor').value.trim())$('tradeInvestor').value='Principal';const brl=$('tradeCurrency').value==='BRL';const fxIni=n(fxDaData_(todayIso()))||n(state.data.market.usdBrl)||0;$('tradeFx').value=fxIni>0?fxIni.toFixed(4):'';$('tradeFx').dataset.source='today';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=todayIso();setTradeFxHint(fxIni>0?'Câmbio de hoje aplicado automaticamente.':'Informe o câmbio R$/US$ da data.',fxIni>0?'':'tax-warn');$('tradePrice').value=(brl?state.data.market.btcBrl:state.data.market.btcUsd).toFixed(2);$('tradeAmount').value='';setTradeOrigin('Novo');$('tradePriceLabel').textContent='Cotação do BTC ('+(brl?'R$':'US$')+')';$('tradeAmountLabel').textContent='Valor da movimentação ('+(brl?'R$':'US$')+')';$('tradePrice').placeholder=brl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=brl?'Ex.: 2500':'Ex.: 500';state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;updateEstimate();openModal('tradeModal')}
   function tradeRowClick(ev,row){
     if(!row||!ev||!ev.target||!ev.target.closest)return;
     if(ev.target.closest('button,a,input,select,textarea,label'))return;
     editTrade(row);
   }
-  function editTrade(row){const t=state.data.contributions.find(x=>x.row===row);if(!t)return;
+  function editTrade(row){const t=state.data.contributions.find(x=>x.row===row);if(!t)return;const sb=$('saveTradeBtn');if(sb){sb.disabled=false;sb.textContent='Salvar'}
     // Linhas de ajuste de caixa não são editáveis pelo modal de movimentação.
     if(isAdjustment(t)){toast('Ajustes de caixa são gerenciados pelo botão de caixa.','error');return}
     $('tradeModalTitle').textContent='Editar movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=!!t.irpf;$('tradeRow').value=t.row;$('tradeDate').value=t.date;$('tradeDate').max=todayIso();$('tradeType').value=n(t.amountUsd)>=0?'buy':'sell';const editCurrency=t.currency==='BRL'?'BRL':'USD';$('tradeCurrency').value=editCurrency;let tfx=n(t.usdBrl);if(!(tfx>0)&&n(t.priceUsd)>0&&n(t.priceBrl)>0)tfx=n(t.priceBrl)/n(t.priceUsd);if(!(tfx>0))tfx=n(fxDaData_(t.date))||n(state.data.market.usdBrl)||0;$('tradeFx').value=tfx>0?tfx.toFixed(4):'';$('tradeFx').dataset.source='saved';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=t.date||'';setTradeFxHint('Câmbio salvo nesta movimentação.','');$('tradeInvestor').value=t.investor;const editBrl=editCurrency==='BRL';$('tradePrice').value=(editBrl?n(t.priceBrl):n(t.priceUsd)).toFixed(2);$('tradeAmount').value=(editBrl?Math.abs(n(t.amountUsd))*tfx:Math.abs(n(t.amountUsd))).toFixed(2);$('tradePriceLabel').textContent='Cotação do BTC ('+(editBrl?'R$':'US$')+')';$('tradeAmountLabel').textContent='Valor da movimentação ('+(editBrl?'R$':'US$')+')';$('tradePrice').placeholder=editBrl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=editBrl?'Ex.: 2500':'Ex.: 500';setTradeOrigin(normOrigin(t.origin)==='Especial'?'CaixaEspecial':(normOrigin(t.origin)==='Caixa'?'Caixa':'Novo'));state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;updateEstimate();openModal('tradeModal')}
@@ -5760,6 +5760,8 @@ function filterTradeRange(rows){
     const mkt=n(state.data.market.usdBrl)||1;
     const fxSource=$('tradeFx').dataset.source||'';
     const fxManual=$('tradeFx').dataset.manual==='1'||fxSource==='manual';
+    const fxDate=$('tradeFx').dataset.fxDate||'';
+    if(fxDate&&payload.date&&fxDate!==payload.date){toast('O câmbio informado é de '+fxDate+'. Atualize o câmbio para '+payload.date+'.','error');return}
     if(payload.date&&payload.date<todayIso()&&!fxManual&&!['history','date','saved'].includes(fxSource)){
       toast('Câmbio da data não confirmado. Informe o câmbio manualmente para salvar.','error');return;
     }
@@ -5823,9 +5825,9 @@ function filterTradeRange(rows){
     btn.disabled=true;btn.textContent='Salvando…';
     try{
       const res=await gas(payload.row?'updateContribution':'addContribution',payload);
+      await refreshData(false);
       if(res&&res.warning)toast(res.warning,'error');
       toast(res.message);closeModal('tradeModal');
-      await refreshData(false);
       // Garante que a linha recém-salva apareça, mas só mexe no filtro que
       // realmente a esconderia. Filtro de operação não pode virar "Tudo" à toa.
       const todas=state.data&&state.data.contributions||[];
@@ -5880,9 +5882,9 @@ function filterTradeRange(rows){
       btn.disabled=true;btn.textContent='Excluindo…';
       try{
         await gas('deleteContribution',row,expected);
+        await refreshData(false);
         closeModal('confirmModal');
         toast('Movimentação excluída.');
-        refreshData(false);
       }
       catch(e){
         toast(e.message,'error');
@@ -5961,6 +5963,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.16',d:'13/12',t:'Salvar/excluir espera refresh; câmbio preso à data',b:[
+      'Toast e fechamento só depois do refresh; botão Salvar é resetado ao abrir.',
+      'tradeFxEdited grava fxDate e o save bloqueia câmbio de outra data.',
+      'Edição de movimentação reconstrói históricos e IRPF.']},
     {v:'4.5.15',d:'13/12',t:'Multi-investidor sem fantasma e caixa claro',b:[
       'Lista de investidores ignora ajustes/moeda e não cria Principal fantasma.',
       'Servidor exige investidor na movimentação.',

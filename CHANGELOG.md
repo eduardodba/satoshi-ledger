@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.16 · 13/12/2026 — Salvar/excluir espera refresh; câmbio preso à data
+
+- Salvar e excluir aguardam o refresh antes de toast/fechar.
+- Botão Salvar é resetado ao abrir/editar.
+- `tradeFxEdited` grava `fxDate`; o save bloqueia câmbio de outra data.
+- Edição de movimentação reconstrói históricos e IRPF.
+- Nenhum cálculo/histórico alterado além do rebuild da edição.
+
 ## 4.5.15 · 13/12/2026 — Multi-investidor sem fantasma
 
 - Lista de investidores ignora ajustes e ajustes de moeda; sem Principal fantasma.

@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.15',
+  VERSION: '4.5.16',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -5680,18 +5680,8 @@ function saveContribution_(payload, rowNumber) {
 
     var fromIso = String(payload.date || '').slice(0, 10);
     if (oldItem && oldItem.date && oldItem.date < fromIso) fromIso = oldItem.date;
-    if (rowNumber && !retryNovo) {
-      // Edição: responde na hora. O rebuild completo (históricos + IRPF) pode
-      // levar dezenas de segundos e era o que mantinha o modal antigo na tela.
-      try {
-        var propsEdit = PropertiesService.getScriptProperties();
-        propsEdit.setProperty('HISTORY_DIRTY', '1');
-        propsEdit.setProperty('IRPF_SHEET_DIRTY', '1');
-      } catch (eDirtyEdit) {}
-    } else {
-      rebuildHistoriesFrom_(ss, fromIso);
-      if (irpfAntes || irpfTemDados_()) rebuildIrpfSheet_(ss);
-    }
+    rebuildHistoriesFrom_(ss, fromIso);
+    if (irpfAntes || irpfTemDados_()) rebuildIrpfSheet_(ss);
 
     // Aviso opcional no Telegram (só em movimentação nova, não em edição).
     if (!rowNumber || retryNovo) {
