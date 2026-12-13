@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 4.3.7
+**Versão alvo:** 4.3.8
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -171,6 +171,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.3.5-01 | P2 | Restore padrão/validação dark | Configurações → Backup → Restaurar | Origem abre em Backup automática e lista todos os zips; validação em dark com checks/avisos |
 | R-4.3.6-01 | P2 | Cluster custo/barra empréstimo | Spot×LTH a0,1%; barra Aave | Um marcador com os dois valores; barra do empréstimo com rótulos abaixo e ponto “hoje” igual aos demais |
 | R-4.3.7-01 | P2 | Layout Backup/Upgrade e próximos | Configurações; Spot×LTH | Um rótulo acima e outro abaixo; Backup em 2 colunas; Upgrade com versões/status/ações no cabeçalho |
+| R-4.3.8-01 | P3 | Espaçamento/campos do backup | Configurações → Backup | Modal900, colunas com respiro, select sem corte, nome completo abaixo, botão38px |
 
 ---
 
