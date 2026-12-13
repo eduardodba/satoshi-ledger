@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 12/12/2026
-**Versão alvo:** 4.1.3
+**Versão alvo:** 4.2.0
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -162,6 +162,7 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.1.1-01 | P3 | Eixo X mm/aaaa | Patrimônio×custo e BTC×PM inline/full | Todos os rótulos do eixo X em MM/AAAA; sem dia nem ISO |
 | R-4.1.2-01 | P2 | Eixo X termina no mês atual | Performance com histórico até12/2026 | Último rótulo do patrimônio = 12/2026, alinhado ao BTC×PM; não para em05/2026 |
 | R-4.1.3-01 | P2 | Eixo Y redondo/legenda DCA | Performance e Meu DCA | Y em passos redondos (0,20k…120k), sem108,1k; legenda do DCA com traços/texto neutro e sem seleção |
+| R-4.2.0-01 | P1 | Backup/restore nas Configurações | Configurações → Backup e restauração | Lista backups da pasta, valida com relatório, restaura com confirmação; backup pontual na pasta escolhida; automáticos seguem na pasta Backup |
 
 ---
 

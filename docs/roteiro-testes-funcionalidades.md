@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 4.1.3 · **Atualizado em:** 12/12/2026
+**Versão alvo:** 4.2.0 · **Atualizado em:** 12/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação
@@ -74,3 +74,9 @@
 - [ ] Retry/timeout sem duplicar nem apagar a mais.
 - [ ] Dados fictícios restaurados, link fechado e notificações de teste desligadas.
 - [ ] Nenhuma imagem/print com dado real no GitHub.
+
+## Backup e restauração (4.2.0)
+- Configurações → Backup e restauração lista os zips da pasta selecionada.
+- **Validar** mostra relatório (dados, propriedades, código) sem alterar nada.
+- **Restaurar** pede confirmação, cria backup de segurança na pasta automática e aplica.
+- **Backup pontual** salva na pasta escolhida (seletor ou link/ID); os automáticos continuam na mesma pasta `Backup`.
