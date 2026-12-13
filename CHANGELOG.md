@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.3.6 · 13/12/2026 — Bases de custo: valores quase iguais num marcador só
+
+- Spot e LTH a 0,1% viram um marcador com os dois valores, sem dois pontos colados.
+- Barra do empréstimo: rótulos abaixo, “hoje” com o mesmo ponto dos demais.
+- Nenhum cálculo alterado.
+
 ## 4.3.5 · 13/12/2026 — Restore abre na pasta padrão e validação no tema
 
 - Restore lista por padrão todos os backups da pasta Backup automática.
