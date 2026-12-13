@@ -5910,6 +5910,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.4.4',d:'13/12',t:'Validação do restore sem falso erro de planilha.xlsx',b:[
+      'planilha.xlsx é opcional; não aparece mais como aviso âmbar.',
+      'Relatório fica verde “íntegro” e o restore segue normalmente.']},
     {v:'4.4.3',d:'13/12',t:'Grid do empréstimo em uma linha',b:[
       'A prévia deixou de ocupar uma linha inteira; editar/excluir ficam na mesma linha dos campos.',
       'Prévia/erro só aparece em caso de formato inválido, como overlay.']},

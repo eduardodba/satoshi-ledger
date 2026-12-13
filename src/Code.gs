@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.4.3',
+  VERSION: '4.4.4',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -8472,7 +8472,8 @@ function validarBackup(dia, fileId) {
     }
   }
   if (!temProps) problemas.push('não tem propriedades.json');
-  if (!temXlsx) avisos.push('não tem planilha.xlsx (o restore não precisa dela)');
+  // planilha.xlsx é opcional (só conveniência para abrir fora do Google);
+  // não entra em avisos para a validação não parecer erro.
   if (!codigo.length) avisos.push('sem arquivos de código (o restore não precisa deles)');
   else if (codigo.length < 5) avisos.push('poucos arquivos de código (' + codigo.length + ')');
 
@@ -8493,7 +8494,7 @@ function validarBackup(dia, fileId) {
     + '<div style="font-size:13px;font-weight:800;margin-bottom:2px">Backup de ' + dia + '</div>'
     + '<div style="font-size:10px;color:#6b7280;margin-bottom:10px">' + kb + ' KB · ' + arquivos.length + ' arquivo(s) no zip</div>'
     + '<table style="width:100%;border-collapse:collapse">'
-    + linhaOpcional(temXlsx, 'Planilha', temXlsx ? 'planilha.xlsx presente' : 'ausente (opcional; restore usa dados.json)')
+    + linhaOpcional(temXlsx, 'Planilha', temXlsx ? 'planilha.xlsx presente' : 'não incluída (opcional; restore usa dados.json)')
     + linha(temDados, 'Dados', abas + ' aba(s) · ' + linhas + ' linha(s)')
     + linha(temProps, 'Propriedades', chaves + ' chave(s)')
     + linha(codigo.length > 0, 'Código', codigo.length + ' arquivo(s)')
@@ -8507,7 +8508,7 @@ function validarBackup(dia, fileId) {
   var report = {
     dia: dia, kb: kb, files: arquivos.length,
     checks: [
-      { label: 'Planilha', ok: !!temXlsx, optional: true, detail: temXlsx ? 'planilha.xlsx presente' : 'ausente (opcional; restore usa dados.json)' },
+      { label: 'Planilha', ok: !!temXlsx, optional: true, detail: temXlsx ? 'planilha.xlsx presente' : 'não incluída (opcional; restore usa dados.json)' },
       { label: 'Dados', ok: !!temDados, optional: false, detail: abas + ' aba(s) · ' + linhas + ' linha(s)' },
       { label: 'Propriedades', ok: !!temProps, optional: false, detail: chaves + ' chave(s)' },
       { label: 'Código', ok: codigo.length > 0, optional: false, detail: codigo.length + ' arquivo(s)' }

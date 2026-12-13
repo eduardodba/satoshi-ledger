@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.4.4 · 13/12/2026 — Validação do restore sem falso erro de planilha.xlsx
+
+- planilha.xlsx é opcional e não aparece mais como aviso âmbar.
+- O relatório fica verde “íntegro” e o restore segue normalmente.
+- O zip sem XLSX continua válido (restore usa dados.json).
+- Nenhum cálculo alterado.
+
 ## 4.4.3 · 13/12/2026 — Grid do empréstimo em uma linha
 
 - A prévia deixou de ocupar uma linha inteira.
