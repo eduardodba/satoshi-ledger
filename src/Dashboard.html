@@ -5932,6 +5932,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.4',d:'13/12',t:'Compra/venda/exclusão sincronizam sem reload',b:[
+      'refreshData agora serializa as chamadas com Promise chain.',
+      'Uma resposta antiga não sobrescreve mais o estado novo dos cards.']},
     {v:'4.5.3',d:'13/12',t:'Restore não recria Aave; seed pessoal removida',b:[
       'O empréstimo vive só na Script Property/dashboard; sem seed fixa no código.',
       'Restaurar backup sem AAVE_LOAN deixa o empréstimo vazio.',
@@ -7354,7 +7357,12 @@ let _settingsPrefetched = false;
     const bar = $('ldBar'); if (bar) bar.style.width = '100%';
   }
 
-  async function refreshData(show=true){let loaded=false;if(show){$('loading').classList.remove('hidden');progressoReset();}try{state.data=await gas('getDashboardData');state.goalBtc=n(state.data.integrationStatus&&state.data.integrationStatus.goalBtc)||0;state.goalsBtc=(state.data.integrationStatus&&state.data.integrationStatus.goalsBtc)||{};populateFilters();if(state.investor!=='all'&&!state.data.contributions.some(t=>t.investor===state.investor))state.investor='all';$('investorFilter').value=state.investor;if(!window.__revealed){document.body.classList.add('first-load');window.__revealed=true;setTimeout(()=>document.body.classList.remove('first-load'),1200)}render();loaded=true;clearTimeout(window.__bootWatchdog);
+  let _refreshChain=Promise.resolve();
+  function refreshData(show=true){
+    _refreshChain=_refreshChain.then(()=>refreshData_(show),()=>refreshData_(show));
+    return _refreshChain;
+  }
+  async function refreshData_(show=true){let loaded=false;if(show){$('loading').classList.remove('hidden');progressoReset();}try{state.data=await gas('getDashboardData');state.goalBtc=n(state.data.integrationStatus&&state.data.integrationStatus.goalBtc)||0;state.goalsBtc=(state.data.integrationStatus&&state.data.integrationStatus.goalsBtc)||{};populateFilters();if(state.investor!=='all'&&!state.data.contributions.some(t=>t.investor===state.investor))state.investor='all';$('investorFilter').value=state.investor;if(!window.__revealed){document.body.classList.add('first-load');window.__revealed=true;setTimeout(()=>document.body.classList.remove('first-load'),1200)}render();loaded=true;clearTimeout(window.__bootWatchdog);
         if(!window.__deepLinkAuto){window.__deepLinkAuto=true;try{const v=new URLSearchParams(location.search).get('view');if(v==='automacoes')setTimeout(function(){openSettings('auto')},80)}catch(eDeep){}}if(!_onchainLoaded){_onchainLoaded=true;loadOnChainData()}if(!_settingsPrefetched){_settingsPrefetched=true;setTimeout(function(){prefetchSettings(false)},1200)}}catch(error){const message='Falha ao carregar: '+error.message;toast(message,'error');if(window.showBootError)window.showBootError(message)}finally{if(loaded){progressoFim();setTimeout(function(){$('loading').classList.add('hidden')},240)}else{$('loading').classList.add('hidden')}}return loaded;}
   function bindSpecialModal(){const pctEl=$('specialPctInput');if(pctEl)pctEl.addEventListener('input',()=>{syncSpecialPresets();updateSpecialPreview()});const amtEl=$('specialAmountInput');if(amtEl)amtEl.addEventListener('input',updateSpecialPreview);const sel=$('specialCurrency');if(sel)sel.addEventListener('change',updateSpecialPreview)}
   // Sinal da carteira na tela de carregamento: verde/dourado quando está no

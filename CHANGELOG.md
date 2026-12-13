@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.4 · 13/12/2026 — Compra/venda/exclusão sincronizam sem reload
+
+- `refreshData` agora serializa chamadas com Promise chain.
+- Resposta antiga não sobrescreve mais o estado novo de cards/grid.
+- Nenhum cálculo de compra/venda/histórico alterado.
+
 ## 4.5.3 · 13/12/2026 — Restore não recria Aave; seed pessoal removida
 
 - `AAVE_LOAN_SEED = null`: o empréstimo vive só na Script Property/dashboard.
