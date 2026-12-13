@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 4.2.0 · **Atualizado em:** 12/12/2026
+**Versão alvo:** 4.3.0 · **Atualizado em:** 12/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação
@@ -80,3 +80,10 @@
 - **Validar** mostra relatório (dados, propriedades, código) sem alterar nada.
 - **Restaurar** pede confirmação, cria backup de segurança na pasta automática e aplica.
 - **Backup pontual** salva na pasta escolhida (seletor ou link/ID); os automáticos continuam na mesma pasta `Backup`.
+
+## Upgrade (4.3.0)
+- Configurações → Upgrade mostra **instalada x pública** e as notas da versão.
+- **Verificar de novo** consulta o GitHub público.
+- **Atualizar para vX** baixa Code/Cotacao/Dashboard/Email/GravaHistorico/appsscript, faz backup automático e aplica via Apps Script API.
+- Depois tenta criar versão e atualizar a implantação `/exec`; se o Google pedir novo escopo, recarregar, autorizar e repetir.
+- Se a publicação automática falhar, o código já foi atualizado; a tela informa o motivo.
