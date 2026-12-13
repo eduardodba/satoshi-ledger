@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.4.5 · 13/12/2026 — Upgrade mostra a versão atual mesmo em dia
+
+- Na última versão, aparece um bloco “Versão atual vX”, sem par de números.
+- Desatualizado continua mostrando atual → destino.
+- À frente do público também mostra a versão atual.
+- Nenhum cálculo alterado.
+
 ## 4.4.4 · 13/12/2026 — Validação do restore sem falso erro de planilha.xlsx
 
 - planilha.xlsx é opcional e não aparece mais como aviso âmbar.

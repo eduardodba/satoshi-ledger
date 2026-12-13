@@ -5910,6 +5910,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.4.5',d:'13/12',t:'Upgrade mostra a versão atual mesmo em dia',b:[
+      'Na última versão, aparece “Versão atual vX”, sem par de números.',
+      'Desatualizado continua mostrando atual → destino.']},
     {v:'4.4.4',d:'13/12',t:'Validação do restore sem falso erro de planilha.xlsx',b:[
       'planilha.xlsx é opcional; não aparece mais como aviso âmbar.',
       'Relatório fica verde “íntegro” e o restore segue normalmente.']},
@@ -7067,9 +7070,11 @@ let _settingsPrefetched = false;
         '<div class="upgrade-versions-box"><div class="upgrade-versions"><div><span>Instalada</span><b>v' + esc(r.current) + '</b></div><span class="arrow">→</span><div><span>Pública</span><b>v' + esc(r.latest) + '</b></div></div></div>' +
         '<div class="upgrade-available"><h4>Notas da versão v' + esc(r.latest) + '</h4><div class="upgrade-notes">' + esc(r.notes || 'Sem notas publicadas.') + '</div><div class="backup-row"><button type="button" class="primary-btn" id="upgradeApplyBtn" onclick="aplicarUpgradeUI()">Atualizar para v' + esc(r.latest) + '</button></div></div>';
     } else if (ahead) {
-      main = '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Sua instalação está à frente</h4><p>O repositório público ainda não tem uma versão mais nova que a sua.</p></div><span class="upgrade-pill ok">sem atualização</span></div>';
+      main = '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Sua instalação está à frente</h4><p>O repositório público ainda não tem uma versão mais nova que a sua.</p></div><span class="upgrade-pill ok">sem atualização</span></div>' +
+        '<div class="upgrade-versions-box"><div class="upgrade-versions"><div><span>Versão atual</span><b>v' + esc(r.current) + '</b></div></div></div>';
     } else {
-      main = '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Você está atualizado</h4><p>Nenhuma atualização disponível no repositório público.</p></div><span class="upgrade-pill ok">em dia</span></div>';
+      main = '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Você está atualizado</h4><p>Nenhuma atualização disponível no repositório público.</p></div><span class="upgrade-pill ok">em dia</span></div>' +
+        '<div class="upgrade-versions-box"><div class="upgrade-versions"><div><span>Versão atual</span><b>v' + esc(r.current) + '</b></div></div></div>';
     }
     box.innerHTML = '<div class="upgrade-shell">' + main +
       '<div class="upgrade-actions"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button><a class="soft-btn" href="' + esc(r.repo || 'https://github.com/eduardodba/satoshi-ledger-guia') + '" target="_blank" rel="noopener">Abrir repositório ↗</a></div>' +
