@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.29 · 13/12/2026 — Resíduos: pago acumulado e BRL no hero
+
+- Aave Total: `lucroBrl = equity + parciais − custo`, sem duplicar a parcela final.
+- Tabela separa **Pago nesta parcela** e **Pago acumulado**.
+- Hero Aportado/Resultado em BRL usa `aportadoNovoBrl`/`unrealBrl`.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.28 · 13/12/2026 — Modo privado na análise detalhada
 
 - CSS de privacidade cobre topo, notas, aposentadoria, inputs e gráfico da análise.

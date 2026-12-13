@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.28',
+  VERSION: '4.5.29',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -3298,7 +3298,7 @@ function registrarCicloAave_(loan, ctx) {
     var jurosBrlI = jurosI * fxLiq;
     var pagoBrlI = pagoI * fxLiq;
     var equityBrlI = equityUsdI * fxLiq;
-    var lucroBrlI = equityBrlI + pagoBrlI - custoTotalBrlI;
+    var lucroBrlI = equityBrlI + cleanNumber_(prev.pagoBrl) - custoTotalBrlI; // equity + pago acumulado (parciais) − custo
     var pmBrlI = btcI > 0 ? custoTotalBrlI / btcI : 0;
     appendAaveHistoryRow_([
       cycleId, fromIsoDate_(ctx.dateIso), abertura ? fromIsoDate_(abertura) : '', inv,
