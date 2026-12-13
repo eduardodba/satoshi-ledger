@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.48 · 13/12/2026 — Capital alocado sem saldo existente duplicado
+
+- Saída para supply gera crédito pelo custo PM removido.
+- Compra de liquidação abate o crédito antes de somar o gross.
+- `normOrigin` reconhece supply/colateral; `isSupplyOut/In` usam `originRaw`.
+- Saldo novo continua contando normalmente.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.47 · 13/12/2026 — P&L realizado com parcial Aave
 
 - `calculateRealizedEntry` processa o par compra/venda Aave parcial isolado.
