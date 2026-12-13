@@ -3798,9 +3798,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   function aaveGoalEquity_(){
     const c=aaveCalc_(); if(!c||!(c.totalBtc>0))return null;
     const price=n(c.price),debt=n(c.debt),collateral=n(c.totalBtc);
-    if(!(price>0))return {has:true,collateral,debt,debtBtc:0,raw:0,positive:0,price:0};
-    const debtBtc=debt/price,raw=collateral-debtBtc;
-    return {has:true,collateral,debt,debtBtc,raw,positive:Math.max(0,raw),price};
+    if(!(price>0))return {has:true,collateral,debt,debtBtc:0,raw:0,positive:0,price:0,equityUsd:0};
+    const debtBtc=debt/price,raw=collateral-debtBtc,positive=Math.max(0,raw);
+    return {has:true,collateral,debt,debtBtc,raw,positive,price,equityUsd:positive*price};
   }
   function renderGoalComposition_(ledger,aq){
     const el=$('goalComposition'); if(!el)return;
@@ -3822,9 +3822,11 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     // Em modo BTC o total em dinheiro não se aplica, então mostramos a quantidade.
     const cashUsdHero=state.data.cash?n(state.data.cash.balanceUsd):0;
     const caixaGlobal=state.investor!=='all';
-    const totalWealthUsd=p.value+(caixaGlobal?0:cashUsdHero);
-    $('heroValue').textContent=state.currency==='BTC'?p.qty.toFixed(8)+' BTC':money(totalWealthUsd);
-    $('heroBtc').textContent=p.qty.toFixed(8)+' BTC';
+    const aaveEquityUsd=aq?n(aq.equityUsd):0;
+    const totalBtc=p.qty+aqGoal;
+    const totalWealthUsd=p.value+aaveEquityUsd+(caixaGlobal?0:cashUsdHero);
+    $('heroValue').textContent=state.currency==='BTC'?totalBtc.toFixed(8)+' BTC':money(totalWealthUsd);
+    $('heroBtc').textContent=totalBtc.toFixed(8)+' BTC';
     if($('goalScope'))$('goalScope').textContent=state.investor==='all'?'':'(meta de '+state.investor+')';
     // Selo de variação (percentual sobre o capital líquido investido).
     $('heroSeal').className='hero-seal'+(up?'':' down');
@@ -5947,6 +5949,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.13',d:'13/12',t:'Patrimônio inclui equity Aave escopada',b:[
+      'aaveGoalEquity_ retorna equityUsd = max(0, colateral − dívida/preço) × preço.',
+      'Hero soma equity no patrimônio e no BTC; meta continua coerente.',
+      'Caixa global só entra na visão Todos.']},
     {v:'4.5.12',d:'13/12',t:'Aportado mostra só dinheiro novo',b:[
       'Novo campo newMoneyInvestedUsd: compras positivas com origem Novo.',
       'Caixa, caixa especial, Aave e ajustes não entram no Aportado.',

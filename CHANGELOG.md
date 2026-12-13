@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.13 · 13/12/2026 — Patrimônio inclui equity Aave
+
+- `aaveGoalEquity_` retorna `equityUsd = max(0, colateral − dívida/preço) × preço`.
+- Hero soma a equity Aave no patrimônio e no BTC, coerente com a meta.
+- Caixa global só entra na visão **Todos**.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.12 · 13/12/2026 — Aportado só dinheiro novo
 
 - Novo campo `newMoneyInvestedUsd`/`aportadoNovo`: compras positivas com origem **Novo**.
