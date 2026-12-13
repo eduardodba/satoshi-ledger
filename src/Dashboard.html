@@ -1759,7 +1759,7 @@
     <div class="modal-actions"><button class="soft-btn" onclick="closeModal('specialModal')">Cancelar</button><button class="primary-btn" id="specialSaveBtn" onclick="saveSpecial()">Confirmar alteração</button></div></div></div>
 
   <div class="modal" id="specialHelpModal" onclick="modalBackdrop(event,'specialHelpModal')"><div class="modal-box" style="max-width:460px"><div class="modal-head"><h3>O que é o caixa especial?</h3><button class="close-btn" onclick="closeModal('specialHelpModal')">×</button></div>
-    <div class="special-help">
+    <div class="special-help"><p id="specialHelpAtual"></p>
       <p><b>Caixa especial</b> é uma parte do seu caixa que você separa de propósito e que <b>não</b> entra no DCA semanal automático.</p>
       <p>Ele fica reservado para uma <b>oportunidade</b> — por exemplo, uma queda forte do preço em que você quer aportar um valor maior de uma vez, fora do ritmo normal.</p>
       <p>Você define aqui quanto do seu caixa total vira especial (por porcentagem ou por valor fixo em R$/US$). O restante continua sendo o <b>caixa normal</b>, dividido nas semanas de DCA. Se você reduzir o especial, a diferença volta para o caixa normal; se aumentar, a diferença sai do caixa normal.</p>
@@ -1769,8 +1769,8 @@
   <div class="modal" id="dcaHelpModal" onclick="modalBackdrop(event,'dcaHelpModal')"><div class="modal-box" style="max-width:520px"><div class="modal-head"><h3>Como funciona o DCA</h3><button class="close-btn" onclick="closeDcaHelp()">×</button></div>
     <ol class="dca-help-list">
       <li><b>DCA fixo:</b> aporte semanal de valor fixo = caixa normal ÷ semanas restantes até 500 dias antes do halving. Independe do preço do BTC.</li>
-      <li><b>Caixa especial:</b> 20% do seu caixa é reservado para uma oportunidade. Você decide quando usar — ao cadastrar o aporte, escolhe "Caixa especial".</li>
-      <li>No início de cada ciclo (<b>725 dias</b> antes do halving), o caixa especial é reajustado automaticamente para ficar em 20% do caixa.</li>
+      <li><b>Caixa especial:</b> <span id="dcaSpecialPctHelp">o percentual que você definir</span> do seu caixa fica reservado para uma oportunidade. Você decide quando usar — ao cadastrar o aporte, escolhe "Caixa especial".</li>
+      <li>O caixa especial é manual: ele só muda quando você redefine o valor/percentual ou usa a origem Caixa especial. Não há reajuste automático para 20%.</li>
       <li>O caixa normal deve <b>zerar</b> na semana dos 500 dias antes do halving. O especial pode ficar guardado para o próximo ciclo.</li>
     </ol>
     <div class="dca-help-tg">
@@ -6042,6 +6042,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.41',d:'13/12',t:'Ajuda do caixa especial com o percentual real',b:[
+      'DCA/ajuda mostram o especial e o % reais de hoje.',
+      'Texto deixa claro que o especial é manual, sem reajuste automático de 20%.']},
     {v:'4.5.40',d:'13/12',t:'Análise: Custo da posição, topo e barras',b:[
       'Coluna/linha/nota passam a dizer Custo da posição.',
       'Topo/fundo BRL usam o câmbio atual, igual à tabela.',
@@ -7557,7 +7560,7 @@ let _settingsPrefetched = false;
     } catch (e) { setAutoNotice('Falha ao reinstalar: ' + e.message, 'error'); }
   }
 
-  function openDcaHelp(){const st=$('dcaTgStatus');if(st){const tg=state.data&&state.data.integrationStatus&&state.data.integrationStatus.telegramConfigured;st.textContent=tg?'Status: Telegram configurado ✓':'Telegram não configurado — configure no painel de Integrações para receber os alertas.';}openModal('dcaHelpModal')}
+  function openDcaHelp(){const sp=$('dcaSpecialPctHelp');if(sp){const tot=specialTotalUsd(),cur2=specialCurrentUsd();sp.textContent=tot>0?('hoje '+directMoney(cur2,'USD')+' ('+(cur2/tot*100).toFixed(1).replace('.',',')+'% do caixa total)'):'o percentual que você definir';}const st=$('dcaTgStatus');if(st){const tg=state.data&&state.data.integrationStatus&&state.data.integrationStatus.telegramConfigured;st.textContent=tg?'Status: Telegram configurado ✓':'Telegram não configurado — configure no painel de Integrações para receber os alertas.';}openModal('dcaHelpModal')}
   function closeDcaHelp(){closeModal('dcaHelpModal')}
   function atualizarUltimaEntregaUI(tipo,ok){
     const row=document.querySelector('.nt-row2[data-nt-tipo="'+tipo+'"]');if(!row)return;
@@ -7589,7 +7592,7 @@ let _settingsPrefetched = false;
   // Caixa total disponível (normal + especial) em USD, base para % e preview.
   function specialTotalUsd(){const plan=state.data&&state.data.accumulationPlan;if(plan&&plan.totalCashUsd!=null)return n(plan.totalCashUsd);const cash=state.data&&state.data.cash;return cash?n(cash.balanceUsd):0}
   function specialCurrentUsd(){const cash=state.data&&state.data.cash;if(cash&&cash.specialUsd!=null)return n(cash.specialUsd);const plan=state.data&&state.data.accumulationPlan;return plan?n(plan.specialUsd):0}
-  function openSpecialHelp(){openModal('specialHelpModal')}
+  function openSpecialHelp(){const el=$('specialHelpAtual');if(el){const tot=specialTotalUsd(),cur2=specialCurrentUsd();el.innerHTML=tot>0?('Hoje: <b>'+money(cur2)+'</b> ('+(cur2/tot*100).toFixed(1).replace('.',',')+'% do caixa total de '+money(tot)+'); caixa normal: <b>'+money(Math.max(0,tot-cur2))+'</b>.'):''}openModal('specialHelpModal')}
   // Converte o que está no formulário para o valor-alvo do especial em USD (ou null se inválido).
   function specialTargetUsd(){const totalUsd=specialTotalUsd();if(totalUsd<=0)return null;if(specialModeNow()==='pct'){const p=n($('specialPctInput').value);if(!(p>0))return null;return Math.min(totalUsd,totalUsd*p/100)}const cur=$('specialCurrency').value;const amt=n($('specialAmountInput').value);if(!(amt>0))return null;const usd=cur==='BRL'?amt/n(state.data.market.usdBrl):amt;return Math.min(totalUsd,usd)}
   function openSpecialModal(){if(!state.data)return;$('specialTotal').textContent=money(specialTotalUsd());setSpecialType('pct');$('specialPctInput').value='';$('specialAmountInput').value='';$('specialCurrency').value=state.currency==='BRL'?'BRL':'USD';syncSpecialPresets();updateSpecialPreview();openModal('specialModal')}

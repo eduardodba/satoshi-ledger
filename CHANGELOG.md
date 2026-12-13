@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.41 · 13/12/2026 — Ajuda do caixa especial real
+
+- Ajuda DCA injeta o especial e o % reais de hoje.
+- Texto deixa claro que o especial é manual, sem reajuste automático de 20%.
+- Ajuda do especial mostra total, especial e normal atuais.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.40 · 13/12/2026 — Análise: custo, topo e barras
 
 - Coluna/linha/nota “Custo da posição”.
