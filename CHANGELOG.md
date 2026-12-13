@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.17 · 13/12/2026 — DCA fora da janela / % especial
+
+- `dcaCycleDefs_` conta compras só até `buyEnd`; compra depois do fim não entra no ciclo encerrado.
+- Caixa especial mostra a % sobre o total de hoje, mesma fonte do valor.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.16 · 13/12/2026 — Salvar/excluir espera refresh; câmbio preso à data
 
 - Salvar e excluir aguardam o refresh antes de toast/fechar.

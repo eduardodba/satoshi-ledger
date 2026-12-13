@@ -4451,7 +4451,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const heroVal=plan.zeroCycle?'$0':(valorAtualCiclo>0?inteiro(valorAtualCiclo):'—');
     const resVal=inteiro(Math.abs(resultadoCiclo));
     const deltaPill=deltaCiclo===null?'':`<div class="dca-summary-pill ${deltaCiclo>=0?'pos':'neg'}"><b>${deltaCiclo>=0?'+':''}${deltaCiclo.toFixed(1).replace('.',',')}%</b><span>·</span><b>${resultadoCiclo>=0?'+':'-'}${resVal}</b></div>`;
-    const specialPct=semCaixa?'—':pct(n(plan.specialPctOfTotal),1);
+    const specialPct=semCaixa?'—':(specialTotalUsd()>0?(specialCurrentUsd()/specialTotalUsd()*100).toFixed(1).replace('.',',')+'% do total hoje':'—');
     const mostrarOrigemEspecial=!plan.historical||n(dcaV&&dcaV.investedEspecial)>0;
     el.innerHTML=`
       <article class="card dca-a dca-new${plan.historical?' dca-historical':''}">
@@ -4626,7 +4626,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const inCyc=all.filter(t=>t.date>=buyStart&&t.date<=sellEnd);
       const sales=inCyc.filter(t=>n(t.amountUsd)<0||n(t.quantity)<0).sort((a,b)=>a.date.localeCompare(b.date));
       const firstSale=sales[0];
-      const buys=inCyc.filter(t=>n(t.amountUsd)>0&&n(t.quantity)>0&&(!firstSale||t.date<=firstSale.date));
+      const buys=inCyc.filter(t=>n(t.amountUsd)>0&&n(t.quantity)>0&&t.date<=buyEnd&&(!firstSale||t.date<=firstSale.date));
       const sells=sales.filter(t=>t.date>=sellStart&&t.date<=sellEnd);
       return {year:Number(y),halvingIso:hs,buyStart,buyEnd,sellStart,sellEnd,hasBuy:buys.length>0,hasSell:sells.length>0,contains:today>=buyStart&&today<=sellEnd,txs:inCyc,buys:buys,sells:sells,current:false};
     });
@@ -5963,6 +5963,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.17',d:'13/12',t:'DCA ignora compra depois da janela; % especial coerente',b:[
+      'dcaCycleDefs_ conta compras só até buyEnd; compra após o fim não entra no ciclo encerrado.',
+      'Caixa especial mostra a % sobre o total de hoje, mesma fonte do valor.']},
     {v:'4.5.16',d:'13/12',t:'Salvar/excluir espera refresh; câmbio preso à data',b:[
       'Toast e fechamento só depois do refresh; botão Salvar é resetado ao abrir.',
       'tradeFxEdited grava fxDate e o save bloqueia câmbio de outra data.',
