@@ -212,7 +212,7 @@
     .backup-item .bk-actions button{font-size:9px;padding:5px 8px}
     .backup-tag{display:inline-block;padding:1px 5px;border-radius:5px;background:var(--surface-3);color:var(--muted);font-size:7px;font-weight:800;text-transform:uppercase;letter-spacing:.35px;margin-left:5px}
     .backup-tag.manual{color:var(--btc);background:color-mix(in srgb,var(--btc) 12%,transparent)}
-    .backup-result{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface-2);font-size:10px;line-height:1.55}
+    .backup-result{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface-2);font-size:10px;line-height:1.55}.soft-btn.active{border-color:color-mix(in srgb,var(--btc) 45%,transparent);color:var(--btc);background:color-mix(in srgb,var(--btc) 10%,transparent)}#backupFolderModal .modal-box{max-height:80vh}
     .backup-result img{max-width:100%}
     .backup-validation-light{background:#fff;color:#0f1720;border-radius:10px;padding:10px 12px;font-size:10px;line-height:1.55}
     .backup-validation-light table{width:100%}
@@ -1575,6 +1575,8 @@
     <div class="settings-pane hidden" id="settingsBackup"><div id="backupBody"><div class="empty">Carregando…</div></div></div>
     <div class="settings-pane hidden" id="settingsUpgrade"><div id="upgradeBody"><div class="empty">Carregando…</div></div></div>
     <div class="modal-actions"><button class="soft-btn" id="settingsCloseBtn" onclick="closeModal('settingsModal')">Cancelar</button><button class="primary-btn" id="notifSaveBtn" onclick="saveNotif()">Salvar</button></div></div></div>
+
+  <div class="modal" id="backupFolderModal" onclick="modalBackdrop(event,'backupFolderModal')"><div class="modal-box" style="max-width:560px"><div class="modal-head"><h3>Escolher pasta do Drive</h3><button class="close-btn" onclick="closeModal('backupFolderModal')">×</button></div><div class="backup-row"><input id="backupFolderSearch" placeholder="Buscar pasta por nome" onkeydown="if(event.key==='Enter'){event.preventDefault();searchBackupFolders(this.value)}"><button type="button" class="soft-btn" onclick="searchBackupFolders(document.getElementById('backupFolderSearch').value)">Buscar</button></div><div id="backupFolderResults" class="backup-list" style="margin-top:10px"></div><div class="side-divider"></div><div class="backup-row"><input id="backupFolderLink" placeholder="Colar link ou ID da pasta"><button type="button" class="soft-btn" onclick="usarPastaBackupLink()">Usar link/ID</button></div><div id="backupFolderError" class="backup-result tax-warn" style="display:block;min-height:0;padding:0;border:0;background:transparent"></div></div></div>
 
   <div class="modal" id="analiseModal" onclick="modalBackdrop(event,'analiseModal')"><div class="modal-box" style="max-width:760px;width:95vw"><div class="modal-head"><h3>Análise detalhada</h3><button class="close-btn" onclick="closeModal('analiseModal')">×</button></div>
     <div id="analiseBody"></div>
@@ -5828,6 +5830,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.3.3',d:'13/12',t:'Backup: destino padrão/outra pasta e restore por seleção',b:[
+      'Duas áreas: 1. Fazer backup e 2. Restaurar uma versão.',
+      'Backup no diretório padrão ou em janela para escolher outra pasta.',
+      'Restore com seletor do backup, Validar e Restaurar selecionado.']},
     {v:'4.3.2',d:'13/12',t:'Backup abre rápido e sem timeout',b:[
       'A aba não varre mais todas as pastas da raiz do Drive; lista a pasta automática, o projeto e a última manual.',
       'Outras pastas entram por link/ID/nome; HTML sem cache para carregar a versão nova.']},
@@ -6780,51 +6786,118 @@ let _settingsPrefetched = false;
     }
   }
 
-  let _backupCache = { folder: '', data: null };
+  let _backupCache = { sourceFolder: '', destFolder: '', destName: '', pickerTarget: 'source', data: null };
   async function loadBackupTab(folderArg){
     const box = $('backupBody'); if (!box) return;
-    const folder = folderArg || _backupCache.folder || localStorage.getItem('satoshi-backup-folder') || '';
+    const folder = folderArg || _backupCache.sourceFolder || localStorage.getItem('satoshi-backup-folder') || '';
     box.innerHTML = '<div class="empty">Carregando pastas e backups…</div>';
     try {
       const st = await gas('getBackupPanel', folder);
-      _backupCache.folder = st && st.selecionada ? st.selecionada.id : folder;
-      try { localStorage.setItem('satoshi-backup-folder', _backupCache.folder || ''); } catch (e) {}
+      _backupCache.sourceFolder = st && st.selecionada ? st.selecionada.id : folder;
+      try { localStorage.setItem('satoshi-backup-folder', _backupCache.sourceFolder || ''); } catch (e) {}
       _backupCache.data = st;
+      if (!_backupCache.destFolder || !_backupCache.destName) {
+        _backupCache.destFolder = st && st.automatico ? st.automatico.id : '';
+        _backupCache.destName = st && st.automatico ? st.automatico.name : 'Backup';
+      }
       renderBackupPanel(st);
     } catch (e) {
-      box.innerHTML = '<div class="backup-result tax-warn">Não consegui carregar os backups: ' + esc(e.message) + '</div>';
+      box.innerHTML = '<div class="backup-result tax-warn">Não consegui carregar os backups: ' + esc(e.message) + '</div><div class="backup-card"><button type="button" class="soft-btn" onclick="loadBackupTab()">Tentar de novo</button></div>';
     }
   }
   function renderBackupPanel(st){
     const box = $('backupBody'); if (!box) return;
     st = st || {};
-    const auto = st.automatico || {}, sel = st.selecionada || {}, pastas = st.pastas || [], backups = st.backups || [];
-    let opts = pastas.map(function(p){ return '<option value="' + esc(p.id) + '"' + (p.id === sel.id ? ' selected' : '') + '>' + esc(p.name) + (p.kind === 'auto' ? ' · automáticos' : (p.kind === 'projeto' ? ' · projeto' : '')) + '</option>'; }).join('');
-    if (sel.id && !pastas.some(function(p){return p.id === sel.id})) opts = '<option value="' + esc(sel.id) + '" selected>' + esc(sel.name || 'Pasta escolhida') + '</option>' + opts;
-    const linhas = backups.length ? backups.map(function(b){
-      return '<div class="backup-item"><div class="bk-main"><b>' + fmtDate(b.dia) + '<span class="backup-tag ' + (b.tipo === 'manual' ? 'manual' : '') + '">' + esc(b.source || b.tipo) + '</span></b><small>' + esc(b.nome) + ' · ' + Math.round((b.tamanho || 0) / 1024) + ' KB · ' + esc(b.hora || '') + '</small></div><div class="bk-actions"><button type="button" class="soft-btn" onclick="validarBackupUI(\'' + esc(b.dia) + '\',\'' + esc(b.id) + '\')">Validar</button><button type="button" class="soft-btn" onclick="restaurarBackupUI(\'' + esc(b.dia) + '\',\'' + esc(b.id) + '\')">Restaurar</button></div></div>';
-    }).join('') : '<div class="empty">Nenhum backup nesta pasta.</div>';
+    const auto = st.automatico || {}, sel = st.selecionada || {}, backups = st.backups || [];
+    const destId = _backupCache.destFolder || auto.id || '';
+    const destName = _backupCache.destName || auto.name || 'Backup';
+    const defaultActive = destId === auto.id;
+    const opts = backups.length ? backups.map(function(b){
+      return '<option value="' + esc(b.id) + '" data-dia="' + esc(b.dia) + '">' + esc(fmtDate(b.dia)) + ' · ' + esc(b.source || b.tipo) + ' · ' + esc(b.nome) + ' (' + Math.round((b.tamanho || 0) / 1024) + ' KB)</option>';
+    }).join('') : '<option value="">Nenhum backup nesta pasta</option>';
     box.innerHTML =
-      '<div class="backup-card"><h4>Backup automático</h4><p>Os backups automáticos continuam sempre em <b>' + esc(auto.name || 'Backup') + '</b> · diário às ' + esc(auto.horario || '03:00') + ' · retenção de ' + (auto.retencaoDias || 7) + ' dias. O backup pontual não muda esta pasta.</p><div class="backup-row"><a class="soft-btn" href="' + esc(auto.url || '#') + '" target="_blank" rel="noopener">Abrir pasta automática</a></div></div>' +
-      '<div class="backup-card"><h4>Pasta dos backups</h4><div class="backup-row"><select id="backupFolderSelect" onchange="loadBackupTab(this.value)">' + opts + '</select></div><div class="backup-row" style="margin-top:8px"><input id="backupFolderInput" placeholder="Colar link/ID/nome de outra pasta do Drive (opcional)" value="' + (sel.id && !pastas.some(function(p){return p.id === sel.id}) ? esc(sel.id) : '') + '"><button type="button" class="soft-btn" onclick="loadBackupTab(document.getElementById(\'backupFolderInput\').value.trim())">Usar pasta</button><button type="button" class="primary-btn" id="backupNowBtn" onclick="backupPontualUI()">Fazer backup agora</button></div><p style="margin-top:8px">O botão cria um <b>backup pontual</b> na pasta escolhida. Os automáticos permanecem na pasta original.</p></div>' +
-      '<div class="backup-card"><h4>Backups em ' + esc(sel.name || '') + '</h4><div class="backup-list">' + linhas + '</div></div>' +
+      '<div class="backup-card"><h4>Backup automático</h4><p>Sempre em <b>' + esc(auto.name || 'Backup') + '</b> · diário às ' + esc(auto.horario || '03:00') + ' · retenção de ' + (auto.retencaoDias || 7) + ' dias.</p><div class="backup-row"><a class="soft-btn" href="' + esc(auto.url || '#') + '" target="_blank" rel="noopener">Abrir pasta automática</a></div></div>' +
+      '<div class="backup-card"><h4>1. Fazer backup</h4><p>Destino: <b>' + esc(destName) + '</b></p><div class="backup-row"><button type="button" class="soft-btn' + (defaultActive ? ' active' : '') + '" onclick="backupDestDefault()">Pasta padrão</button><button type="button" class="soft-btn" onclick="openBackupFolderPicker(\'dest\')">Escolher outra pasta…</button><button type="button" class="primary-btn" id="backupNowBtn" onclick="backupPontualUI()">Fazer backup agora</button></div><p style="margin-top:8px">O pontual não muda a pasta dos automáticos.</p></div>' +
+      '<div class="backup-card"><h4>2. Restaurar uma versão</h4><p>Pasta de origem: <b>' + esc(sel.name || '') + '</b> <button type="button" class="soft-btn" style="margin-left:6px;padding:4px 8px;font-size:9px" onclick="openBackupFolderPicker(\'source\')">Trocar pasta…</button></p><div class="backup-row"><select id="backupRestoreSelect" aria-label="Backup para restaurar">' + opts + '</select></div><div class="backup-row" style="margin-top:8px"><button type="button" class="soft-btn" onclick="validarBackupSelecionado()">Validar selecionado</button><button type="button" class="soft-btn" onclick="restaurarBackupSelecionado()">Restaurar selecionado</button></div></div>' +
       '<div id="backupResult"></div>' +
       '<div class="backup-result" style="border-color:color-mix(in srgb,var(--red) 30%,transparent)">Restaurar substitui os dados atuais. Antes de aplicar, o sistema cria um backup de segurança na pasta automática.</div>';
   }
   async function backupPontualUI(){
     const btn = $('backupNowBtn');
-    const custom = ($('backupFolderInput') && $('backupFolderInput').value.trim()) || '';
-    const sel = $('backupFolderSelect') ? $('backupFolderSelect').value : '';
-    const folder = custom || sel || _backupCache.folder;
+    const folder = _backupCache.destFolder || (_backupCache.data && _backupCache.data.automatico ? _backupCache.data.automatico.id : '');
     if (!folder) { toast('Escolha uma pasta para salvar o backup.','error'); return; }
     const old = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = 'Gerando…'; }
     try {
       const res = await gas('makeBackupPontual', folder, '');
       toast(res.message || 'Backup pontual criado.');
-      await loadBackupTab(res.folderId || folder);
+      _backupCache.sourceFolder = res.folderId || folder;
+      await loadBackupTab(_backupCache.sourceFolder);
     } catch (e) { toast(e.message, 'error'); }
     finally { if (btn) { btn.disabled = false; btn.textContent = old; } }
+  }
+  function backupDestDefault(){
+    const auto = _backupCache.data && _backupCache.data.automatico;
+    if (!auto) return;
+    _backupCache.destFolder = auto.id;
+    _backupCache.destName = auto.name || 'Backup';
+    if (_backupCache.data) renderBackupPanel(_backupCache.data);
+    toast('Destino do backup: pasta padrão.');
+  }
+  function openBackupFolderPicker(target){
+    _backupCache.pickerTarget = target || 'source';
+    const search = $('backupFolderSearch'); if (search) search.value = '';
+    const link = $('backupFolderLink'); if (link) link.value = '';
+    const err = $('backupFolderError'); if (err) err.textContent = '';
+    openModal('backupFolderModal');
+    searchBackupFolders('');
+  }
+  async function searchBackupFolders(q){
+    const box = $('backupFolderResults'); if (!box) return;
+    box.innerHTML = '<div class="empty">Buscando pastas…</div>';
+    try {
+      const r = await gas('buscarPastasBackup', q || '');
+      const folders = (r && r.folders) || [];
+      if (!folders.length) { box.innerHTML = '<div class="empty">Nenhuma pasta encontrada. Cole o link/ID abaixo.</div>'; return; }
+      box.innerHTML = folders.map(function(f){
+        return '<div class="backup-item"><div class="bk-main"><b>' + esc(f.name) + '</b><small>' + esc(f.kind || '') + '</small></div><button type="button" class="soft-btn" data-id="' + esc(f.id) + '" data-name="' + esc(f.name) + '" onclick="escolherPastaBackup(this.dataset.id,this.dataset.name)">Usar</button></div>';
+      }).join('');
+    } catch (e) { box.innerHTML = '<div class="backup-result tax-warn">Erro ao buscar: ' + esc(e.message) + '</div>'; }
+  }
+  function escolherPastaBackup(id, name){
+    if (!id) return;
+    closeModal('backupFolderModal');
+    if (_backupCache.pickerTarget === 'dest') {
+      _backupCache.destFolder = id;
+      _backupCache.destName = name || id;
+      if (_backupCache.data) renderBackupPanel(_backupCache.data);
+      toast('Destino do backup: ' + (name || id) + '.');
+    } else {
+      loadBackupTab(id);
+    }
+  }
+  async function usarPastaBackupLink(){
+    const err = $('backupFolderError');
+    const v = $('backupFolderLink') ? $('backupFolderLink').value.trim() : '';
+    if (!v) { if (err) err.textContent = 'Cole um link ou ID de pasta.'; return; }
+    try {
+      const r = await gas('resolverPastaBackupInfo', v);
+      escolherPastaBackup(r.id, r.name);
+    } catch (e) { if (err) err.textContent = e.message; }
+  }
+  function _backupSelecionado(){
+    const sel = $('backupRestoreSelect');
+    if (!sel || !sel.value) { toast('Escolha um backup na lista.','error'); return null; }
+    const opt = sel.options[sel.selectedIndex];
+    return { id: sel.value, dia: opt ? opt.getAttribute('data-dia') : '' };
+  }
+  function validarBackupSelecionado(){
+    const b = _backupSelecionado(); if (!b) return;
+    validarBackupUI(b.dia, b.id);
+  }
+  function restaurarBackupSelecionado(){
+    const b = _backupSelecionado(); if (!b) return;
+    restaurarBackupUI(b.dia, b.id);
   }
   async function validarBackupUI(dia, id){
     const box = $('backupResult'); if (box) box.innerHTML = '<div class="backup-result">Conferindo ' + esc(dia) + '…</div>';
@@ -6842,7 +6915,7 @@ let _settingsPrefetched = false;
       if (box) box.innerHTML = '<div class="backup-result">' + esc(r.mensagem || 'Backup restaurado.') + '</div>';
       toast(r.mensagem || 'Backup restaurado.');
       await refreshData(true);
-      await loadBackupTab(_backupCache.folder);
+      await loadBackupTab(_backupCache.sourceFolder);
     } catch (e) { if (box) box.innerHTML = '<div class="backup-result tax-warn">Erro ao restaurar: ' + esc(e.message) + '</div>'; }
   }
   let _upgradeCache = null;
@@ -7103,7 +7176,7 @@ let _settingsPrefetched = false;
   async function init(){state.theme=localStorage.getItem('satoshi-theme')||'dark';state.privacy=localStorage.getItem('satoshi-privacy')==='true';state.wealthScale='linear';document.body.dataset.theme=state.theme;bindControls();bindExplainers();bindSpecialModal();initPrivacyTitlesObserver();await refreshData()}
 
   // Expõe no escopo global os handlers usados por onclick inline (necessário no iframe do Apps Script).
-  Object.assign(window,{goToSection,openTradeModal,editTrade,askDelete,saveTrade,openCoinModal,updateCoinDelta,saveCoin,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,validarBackupUI,restaurarBackupUI,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearTradePreview,clearIrpfPreview,clearIrpfPm});
+  Object.assign(window,{goToSection,openTradeModal,editTrade,askDelete,saveTrade,openCoinModal,updateCoinDelta,saveCoin,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearTradePreview,clearIrpfPreview,clearIrpfPm});
 
   document.addEventListener('DOMContentLoaded',init);
 </script>

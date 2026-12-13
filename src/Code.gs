@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.3.2',
+  VERSION: '4.3.3',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -8036,6 +8036,45 @@ function aplicarUpgrade() {
     message: 'Código atualizado de ' + check.current + ' para ' + versaoPublica + '.' +
       (deploymentUpdated ? ' Implantação publicada; recarregue a página.' : ' Mas a publicação automática falhou: ' + (deploymentError || 'erro desconhecido') + '. Reabra o app; se o manifest mudou, autorize e tente atualizar de novo.')
   };
+}
+
+/** Busca pastas para o seletor do dashboard, sem varrer a raiz inteira. */
+function buscarPastasBackup(query) {
+  exigirDonoWeb_();
+  var auto = pastaBackup_();
+  var vistos = {}, arr = [];
+  function add(f, kind) {
+    if (!f) return;
+    try {
+      var id = f.getId();
+      if (vistos[id]) return;
+      vistos[id] = true;
+      arr.push({ id: id, name: f.getName(), url: f.getUrl(), kind: kind || 'busca' });
+    } catch (e) {}
+  }
+  pastasBackupDisponiveis_(auto).forEach(function (p) {
+    try { add(DriveApp.getFolderById(p.id), p.kind); } catch (e) {}
+  });
+  var q = String(query || '').trim();
+  if (q) {
+    try {
+      var it = DriveApp.getFoldersByName(q);
+      while (it.hasNext() && arr.length < 20) add(it.next(), 'busca');
+    } catch (e2) {}
+    try {
+      var esc = q.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      var it2 = DriveApp.searchFolders("title contains '" + esc + "' and trashed = false");
+      while (it2.hasNext() && arr.length < 20) add(it2.next(), 'busca');
+    } catch (e3) {}
+  }
+  return { ok: true, folders: arr, automatico: { id: auto.getId(), name: auto.getName() } };
+}
+
+/** Resolve uma pasta por link/ID/nome (usado no seletor de diretório). */
+function resolverPastaBackupInfo(valor) {
+  exigirDonoWeb_();
+  var f = resolverPastaBackup_(valor);
+  return { ok: true, id: f.getId(), name: f.getName(), url: f.getUrl() };
 }
 
 /** Janela de verificação/restauração. */

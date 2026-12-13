@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.3.3 · 13/12/2026 — Backup: destino padrão/outra pasta e restore por seleção
+
+- Aba Backup dividida em “1. Fazer backup” e “2. Restaurar uma versão”.
+- Backup no diretório padrão ou em janela para escolher outra pasta (busca/link/ID).
+- Restore com seletor do backup, Validar selecionado e Restaurar selecionado.
+- Nenhum cálculo alterado.
+
 ## 4.3.2 · 13/12/2026 — Backup abre rápido e sem timeout
 
 - A aba não varre mais todas as pastas da raiz do Drive; lista a pasta automática, o projeto e a última manual.
