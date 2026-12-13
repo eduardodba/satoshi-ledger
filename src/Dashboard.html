@@ -3823,6 +3823,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     // Patrimônio total = valor de mercado dos BTC + caixa disponível (em USD).
     // Em modo BTC o total em dinheiro não se aplica, então mostramos a quantidade.
     const cashUsdHero=state.data.cash?n(state.data.cash.balanceUsd):0;
+    const cashSpecialHero=state.data.cash?n(state.data.cash.specialUsd):0;
+    const cashNormalHero=Math.max(0,cashUsdHero-cashSpecialHero);
     const caixaGlobal=state.investor!=='all';
     if($('heroEyebrow'))$('heroEyebrow').innerHTML='<span class="live-dot"></span>'+(caixaGlobal?'Posição de '+esc(state.investor)+' (sem caixa global)':'Patrimônio total');
     const aaveEquityUsd=aq?n(aq.equityUsd):0;
@@ -3853,7 +3855,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const metrics=[
       {label:'Aportado',value:money(p.newMoneyInvestedUsd!==undefined?p.newMoneyInvestedUsd:p.gross),cls:'',action:helpBtn(helpAportado)},
       {label:'Resultado não realizado',value:(up?'+':'-')+money(Math.abs(p.unreal)),cls:up?'positive':'negative',action:helpBtn(helpResultado)},
-      {label:caixaGlobal?'Caixa global':'Caixa',value:money(cashUsd,state.currency),cls:cashUsd<-1e-6?'negative':'',action:caixaGlobal?'':`<button class="hm-gear" onclick="openCashModal()" title="Editar caixa" aria-label="Editar caixa">${editSvg}</button>`}
+      {label:'Caixa total',value:money(cashUsd,state.currency),sub:'Normal '+money(cashNormalHero,state.currency)+' · Especial '+money(cashSpecialHero,state.currency),cls:cashUsd<-1e-6?'negative':'',action:caixaGlobal?'':`<button class="hm-gear" onclick="openCashModal()" title="Editar caixa" aria-label="Editar caixa">${editSvg}</button>`}
     ];
     if(tax.count>0){
       const estado=taxWorst.over?'over':(taxWorst.pct>=80?'warn':'ok');
@@ -5964,6 +5966,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.20',d:'13/12',t:'Caixa total com normal e especial explícitos',b:[
+      'Card mostra Caixa total e o sub “Normal X · Especial Y”.',
+      'Patrimônio continua usando o caixa total.']},
     {v:'4.5.19',d:'13/12',t:'Hero: Resultado não realizado com ajuda completa',b:[
       'O rótulo deixa claro que o valor é só a posição não realizada.',
       'A ajuda exclui caixa, equity Aave, lucro realizado e aportado.']},

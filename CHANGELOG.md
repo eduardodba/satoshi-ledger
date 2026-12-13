@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.20 · 13/12/2026 — Caixa total com normal/especial
+
+- Hero mostra **Caixa total** e o sub “Normal X · Especial Y”.
+- O patrimônio continua usando o caixa total.
+- Nenhum cálculo alterado.
+
 ## 4.5.19 · 13/12/2026 — Rótulo Resultado não realizado
 
 - O hero passa a rotular **Resultado não realizado**.
