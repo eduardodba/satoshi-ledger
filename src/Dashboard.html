@@ -2277,7 +2277,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const lucro=patrimonio-custoCur;
       const aMais=patrimonio-valorHojeCur;
       const cor=lucro>=0?'var(--green)':'var(--red)';
-      return '<tr'+(c.destaque?' class="an-hl"':'')+'><td>'+c.rot+'</td><td>'+directMoney(preco,moedaPreco)+'</td>'+
+      return '<tr'+(c.destaque?' class="an-hl"':'')+'><td>'+c.rot+'</td><td>'+directMoney(cur==='BRL'?preco*fxCur:preco,moedaPreco)+'</td>'+
         '<td>'+showCur(custoCur)+'</td>'+
         '<td>'+showCur(patrimonio)+'</td><td style="color:'+cor+'">'+(lucro>=0?'+':'−')+showCur(Math.abs(lucro))+'</td>'+
         '<td style="color:'+(aMais>=0?'var(--green)':'var(--red)')+'">'+(aMais>=0?'+':'−')+showCur(Math.abs(aMais))+'</td></tr>';
@@ -2299,12 +2299,12 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         '</div></div>'+
 
       '<div class="an-sec"><div class="an-h">Projeção <em>hipotética, a partir do preço atual</em></div>'+
-        '<p class="an-note">Referência: topo do ciclo anterior em <b>'+directMoney(cur==='BRL'?topo.p*fxHistData(topo.d):topo.p,cur==='BRL'?'BRL':'USD')+'</b> ('+fmtDate(topo.d)+'), '+
-          'que representou <b>'+multCiclo.toFixed(1).replace('.',',')+'x</b> o fundo de '+directMoney(cur==='BRL'?fundo.p*fxHistData(fundo.d):fundo.p,cur==='BRL'?'BRL':'USD')+' ('+fmtDate(fundo.d)+').</p>'+
-        '<div class="an-tab-scroll"><table class="an-tab an-tab-proj"><thead><tr><th>Cenário</th><th>Preço do BTC</th><th>Aportado</th><th>Você teria</th><th>Lucro</th><th>A mais vs hoje</th></tr></thead><tbody>'+linhaHoje+linhasProj+'</tbody></table></div>'+
+        '<p class="an-note">Referência: topo do ciclo anterior em <b>'+directMoney(cur==='BRL'?topo.p*fxCur:topo.p,cur==='BRL'?'BRL':'USD')+'</b> ('+fmtDate(topo.d)+'), '+
+          'que representou <b>'+multCiclo.toFixed(1).replace('.',',')+'x</b> o fundo de '+directMoney(cur==='BRL'?fundo.p*fxCur:fundo.p,cur==='BRL'?'BRL':'USD')+' ('+fmtDate(fundo.d)+').</p>'+
+        '<div class="an-tab-scroll"><table class="an-tab an-tab-proj"><thead><tr><th>Cenário</th><th>Preço do BTC</th><th>Custo da posição</th><th>Você teria</th><th>Lucro</th><th>A mais vs hoje</th></tr></thead><tbody>'+linhaHoje+linhasProj+'</tbody></table></div>'+
         '<div class="an-chart"><canvas id="projChart"></canvas></div>'+
         '<p class="an-note">Com <b class="private">'+p.qty.toFixed(8).replace('.',',')+' BTC</b>: cada 1% de alta vale aproximadamente <span class="private">'+showCur(cur==='BRL'?p.qty*spot*0.01*fxCur:p.qty*spot*0.01)+'</span>'+
-          '. O <b>aporte</b> é o que você tem investido hoje e não muda com o preço; “a mais vs hoje” compara com o patrimônio atual.</p>'+
+          '. O <b>custo da posição</b> é o custo contábil (PM × BTC), diferente do card Aportado (só dinheiro novo), e não muda com o preço; “a mais vs hoje” compara com o valor atual da posição. Topo/fundo em BRL pelo câmbio atual, igual à tabela.</p>'+
       '</div>'+
       '<div class="an-sec ap2" id="aposSec"></div>';
     renderProjChart();
@@ -2327,12 +2327,12 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     state.charts.proj=new Chart(el,{type:'bar',
       data:{labels,datasets:[
         {label:'Patrimônio',data:vals,backgroundColor:cores,borderRadius:6,borderSkipped:false,order:2},
-        {label:'Aportado',data:labels.map(()=>custo),type:'line',borderColor:'rgba(167,139,250,.85)',borderWidth:1.6,borderDash:[6,4],pointRadius:0,fill:false,order:1}
+        {label:'Custo da posição',data:labels.map(()=>custo),type:'line',borderColor:'rgba(167,139,250,.85)',borderWidth:1.6,borderDash:[6,4],pointRadius:0,fill:false,order:1}
       ]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,
         plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+(cur==='BRL'?directMoney(c.raw,'BRL'):money(c.raw,'USD'))}}},
         scales:{x:{grid:{display:false},ticks:{color:'#8c96a8',font:{size:9}}},
-                y:{grid:{color:'rgba(148,163,184,.14)'},ticks:{color:'#8c96a8',font:{size:9},callback:v=>compactDirect(v,cur)}}}}});
+                y:{beginAtZero:true,suggestedMax:Math.max(...vals,custo)*1.15,grid:{color:'rgba(148,163,184,.14)'},ticks:{color:'#8c96a8',font:{size:9},callback:v=>compactDirect(v,cur)}}}}});
   }
 
   // ===========================================================================
@@ -6042,6 +6042,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.40',d:'13/12',t:'Análise: Custo da posição, topo e barras',b:[
+      'Coluna/linha/nota passam a dizer Custo da posição.',
+      'Topo/fundo BRL usam o câmbio atual, igual à tabela.',
+      'Gráfico de barras começa em zero e reserva 15% acima do maior valor.']},
     {v:'4.5.39',d:'13/12',t:'Caixa BRL no mesmo câmbio do Editar e do patrimônio',b:[
       'Card, modal Editar caixa e patrimônio usam o câmbio atual.',
       'normal + especial = total BRL sempre.']},

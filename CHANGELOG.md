@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.40 · 13/12/2026 — Análise: custo, topo e barras
+
+- Coluna/linha/nota “Custo da posição”.
+- Topo/fundo BRL pelo câmbio atual, igual à tabela.
+- Gráfico de barras: eixo começa em zero e `suggestedMax` 15% acima do maior valor.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.39 · 13/12/2026 — Caixa BRL no mesmo câmbio
 
 - `cashBrlFields_` usa `market.usdBrl` atual para total/especial/normal.
