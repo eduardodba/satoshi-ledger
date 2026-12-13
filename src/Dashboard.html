@@ -1938,7 +1938,7 @@
       const start=previous===null?Math.max(0,n(first.balanceUsd)-initialFlows):previous;
       const net=flows.reduce((s,t)=>s+n(t.amountUsd),0);
       const buys=flows.filter(t=>n(t.amountUsd)>0).reduce((s,t)=>s+n(t.amountUsd),0);
-      const sells=flows.filter(t=>n(t.amountUsd)<0).reduce((s,t)=>s+Math.abs(n(t.amountUsd)),0);
+      const sells=flows.filter(t=>n(t.amountUsd)<0).reduce((s,t)=>s+Math.abs(n(t.amountUsd)),0)+tx.filter(t=>t.date.slice(0,7)===month&&isAaveOrigin(normOrigin(t.origin))&&t.irpf&&n(t.amountUsd)<0).reduce((s,t)=>s+Math.abs(n(t.amountUsd)),0);const internal=tx.filter(t=>t.date.slice(0,7)===month&&internalCash(t)&&n(t.amountUsd)>0).reduce((s,t)=>s+n(t.amountUsd),0);
       const parts=month.split('-').map(Number);
       const startDate=new Date(parts[0],parts[1]-1,1),endDate=new Date(parts[0],parts[1],0);
       const days=(endDate-startDate)/86400000+1;
@@ -1948,7 +1948,7 @@
       const p0=n(first.btcPrice),p1=n(last.btcPrice);
       const ret=(p0>0&&p1>0)?(p1/p0-1)*100:dietz;
       previous=n(last.balanceUsd);
-      return {month,start,end:n(last.balanceUsd),net,buys,sells,special,ret,dietz,pnl:n(last.balanceUsd)-start-net};
+      return {month,start,end:n(last.balanceUsd),net,buys,sells,special,internal,ret,dietz,pnl:n(last.balanceUsd)-start-net};
     });
   }
 
@@ -2159,7 +2159,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   const PEN_ICON='<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
   const TRASH_ICON='<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"/></svg>';
   function irpfItems(){
-    const base=(state.data&&state.data.contributions?state.data.contributions:[]).filter(t=>t.irpf&&!isAdjustment(t)&&!isCoinAdjustment(t)&&normOrigin(t.origin)!=='Aave parcial'&&(state.investor==='all'||t.investor===state.investor));
+    const base=(state.data&&state.data.contributions?state.data.contributions:[]).filter(t=>t.irpf&&!isAdjustment(t)&&!isCoinAdjustment(t)&&(state.investor==='all'||t.investor===state.investor));
     const hidBase=state.investor==='all'?((state.data&&state.data.irpfHidden)||[]):(((state.data&&state.data.irpfHiddenMap)||{})[state.investor]||[]);
     const ov=(state.data&&state.data.irpfOverrides)||{},hid=hidBase.map(Number);
     const doLedger=base.filter(t=>hid.indexOf(t.row)<0).map(function(t){
@@ -2429,6 +2429,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       return String(a.createdAt||a.date||'').localeCompare(String(b.createdAt||b.date||''))||(a.row||0)-(b.row||0)||String(a.date||'').localeCompare(String(b.date||''));
     });
     costTx.forEach(function(t){
+      if(normOrigin(t.origin)==='Aave parcial')return;
       const q=n(t.quantity),price=n(t.priceUsd);
       // O total usa o MESMO valor da linha (preço × quantidade), não o amount/costUsd antigo.
       const amount=(price>0&&q>0)?price*q:(t.fiscalOnly&&t.costUsd!==undefined?n(t.costUsd):(t.amountUsd!==undefined&&t.amountUsd!==null?n(t.amountUsd):price*q));
@@ -4261,7 +4262,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const inv=investorOverride===undefined?state.investor:investorOverride;
     const allTx=((state.data&&state.data.contributions)||[]);
     if(inv==='all'){
-      const invs=Array.from(new Set(allTx.map(t=>t.investor||'Principal')));
+      const invs=Array.from(new Set(allTx.filter(t=>!isAdjustment(t)&&!isCoinAdjustment(t)).map(t=>String(t.investor||'').trim()).filter(Boolean)));
       const lista=invs.map(x=>calcSalesTax(month,x)).filter(x=>x.count>0);
       if(!lista.length)return {month,salesBrl:0,realizedBrl:0,count:0,irpfBrl:0,aaveBrl:0,restante:TAX_LIMIT_BRL,excedente:0,pct:0,over:false,imposto:0,byInvestor:[],worstInvestor:'',details:[]};
       const pior=lista.reduce((a,b)=>b.pct>a.pct?b:a);
@@ -4272,12 +4273,22 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     }
     const tx=allTx.filter(t=>(inv==='all'||t.investor===inv)).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.row||0)-(b.row||0));
     let qty=0,cost=0,costBrl=0,salesBrl=0,realizedBrl=0,count=0,irpfBrl=0,aaveBrl=0;
-    const details=[];
+    const details=[];const parcialBuys=[];
     const mkt=n(state.data&&state.data.market&&state.data.market.usdBrl)||1;
     tx.forEach(t=>{
       if(isAdjustment(t))return;
-      if(normOrigin(t.origin)==='Aave parcial')return;
       const q=n(t.quantity),amount=n(t.amountUsd);
+      if(normOrigin(t.origin)==='Aave parcial'){
+        const fxP=n(t.usdBrl)>0?n(t.usdBrl):((n(t.priceUsd)>0&&n(t.priceBrl)>0)?n(t.priceBrl)/n(t.priceUsd):mkt);
+        if(q>0&&amount>0){parcialBuys.push({date:t.date,quantity:q,costBrl:amount*fxP,buyFx:fxP});return}
+        if((q<0||amount<0)&&t.irpf&&(t.date||'').slice(0,7)===month){
+          const soldQty=Math.abs(q),idx=parcialBuys.findIndex(b=>b.date===t.date&&Math.abs(b.quantity-soldQty)<1e-8),buy=idx>=0?parcialBuys.splice(idx,1)[0]:null;
+          const proceedsBrl=Math.abs(amount)*fxP,costBrlP=buy?buy.costBrl:0,profitBrlP=proceedsBrl-costBrlP;
+          salesBrl+=proceedsBrl;realizedBrl+=profitBrlP;count++;irpfBrl+=proceedsBrl;aaveBrl+=proceedsBrl;
+          details.push({date:t.date,investor:inv,quantity:soldQty,buyFx:buy?buy.buyFx:0,sellFx:fxP,costBrl:costBrlP,revenueBrl:proceedsBrl,profitBrl:profitBrlP,irpf:true,aave:true});
+        }
+        return;
+      }
       if(isCoinAdjustment(t)){
         const avg=qty>0?cost/qty:0,avgBrl=qty>0?costBrl/qty:0;
         if(q<0){const abs=Math.min(Math.abs(q),qty);qty=Math.max(0,qty-abs);cost=Math.max(0,cost-avg*abs);costBrl=Math.max(0,costBrl-avgBrl*abs);}
@@ -5949,6 +5960,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.14',d:'13/12',t:'Parcial Aave IRPF entra nas vendas/fiscal',b:[
+      'calcSalesTax trata a parcial isolada: receita da venda e custo da compra fictícia, sem pool de PM.',
+      'Mensal soma a venda Aave marcada em sells, sem fluxo/Dietz.',
+      'Painel/aba IRPF e aviso de vendidoMes incluem a parcial marcada.']},
     {v:'4.5.13',d:'13/12',t:'Patrimônio inclui equity Aave escopada',b:[
       'aaveGoalEquity_ retorna equityUsd = max(0, colateral − dívida/preço) × preço.',
       'Hero soma equity no patrimônio e no BTC; meta continua coerente.',

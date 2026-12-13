@@ -10,7 +10,7 @@
  */
 
 var APP = Object.freeze({
-  VERSION: '4.5.13',
+  VERSION: '4.5.14',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -5368,6 +5368,7 @@ function buildMonthlyAnalytics_(daily, contributions) {
       endBrl: last.balanceBrl,
       netFlowUsd: netFlow,
       specialFlowUsd: specialFlow,
+      aaveSalesUsd: contributions.filter(function (item) { var o = normalizeOrigin_(item.origin); return String(item.date).slice(0,7) === month && item.irpf && (o === CONTRIBUTION_ORIGIN.AAVE_PARTIAL || o === CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT) && cleanNumber_(item.amountUsd) < 0; }).reduce(function (s,item){return s+Math.abs(cleanNumber_(item.amountUsd));},0),
       ret: ret,
       modifiedDietz: dietz,
       pnlExFlowsUsd: last.balanceUsd - startUsd - netFlow
@@ -6296,7 +6297,6 @@ function rebuildIrpfSheet_(ss) {
 
   var linhas = [];
   readContributions_(ss).forEach(function (t) {
-    if (normalizeOrigin_(t.origin) === CONTRIBUTION_ORIGIN.AAVE_PARTIAL) return;
     if (marcadas.indexOf(t.row) < 0) return;
     if (ocultas.indexOf(t.row) >= 0) return;
     var o = overrides[String(t.row)] || {};
@@ -7000,7 +7000,7 @@ function notificarAporte_(contributions, item) {
     var meta = getGoalBtc_() > 0 ? getGoalBtc_() : (Math.floor((Number(metaQtyN) || 0) / 0.5 + 1e-9) + 1) * 0.5;
     var pctMeta = meta > 0 ? Math.min(100, metaQtyN / meta * 100) : 0;
     var mes = String(item.date || '').slice(0, 7);
-    var vendidoMes = contributions.filter(function (c) { var org = normalizeOrigin_(c.origin); return String(c.date).slice(0, 7) === mes && String(c.investor || 'Principal') === String(item.investor || 'Principal') && org !== CONTRIBUTION_ORIGIN.AAVE_PARTIAL && !(org === CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT && !c.irpf) && !c.isAdjustment && !c.isCoinAdjustment && (c.amountUsd < 0 || c.quantity < 0); })
+    var vendidoMes = contributions.filter(function (c) { var org = normalizeOrigin_(c.origin); return String(c.date).slice(0, 7) === mes && String(c.investor || 'Principal') === String(item.investor || 'Principal') && !(org === CONTRIBUTION_ORIGIN.AAVE_PARTIAL && !c.irpf) && !(org === CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT && !c.irpf) && !c.isAdjustment && !c.isCoinAdjustment && (c.amountUsd < 0 || c.quantity < 0); })
       .reduce(function (a, c) { return a + Math.abs(c.amountUsd) * cambialDaLinha_(c, fx); }, 0);
     var pt = function (v, d) { return numero_(v, d); };
     var t = [];

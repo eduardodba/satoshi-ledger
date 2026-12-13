@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.14 · 13/12/2026 — Parcial Aave IRPF nas vendas/fiscal
+
+- `calcSalesTax` trata a parcial isolada: receita da venda e custo da compra fictícia, sem pool de PM.
+- Mensal soma Aave IRPF em `sells`, sem fluxo/Dietz.
+- Painel/aba IRPF incluem a parcial marcada; aviso `vendidoMes` também.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.13 · 13/12/2026 — Patrimônio inclui equity Aave
 
 - `aaveGoalEquity_` retorna `equityUsd = max(0, colateral − dívida/preço) × preço`.
