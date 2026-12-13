@@ -2160,8 +2160,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   const TRASH_ICON='<svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"/></svg>';
   function irpfItems(){
     const base=(state.data&&state.data.contributions?state.data.contributions:[]).filter(t=>t.irpf&&!isAdjustment(t)&&!isCoinAdjustment(t)&&(state.investor==='all'||t.investor===state.investor));
-    const hidBase=state.investor==='all'?((state.data&&state.data.irpfHidden)||[]):(((state.data&&state.data.irpfHiddenMap)||{})[state.investor]||[]);
-    const ov=(state.data&&state.data.irpfOverrides)||{},hid=hidBase.map(Number);
+    const hiddenGlobal=((state.data&&state.data.irpfHidden)||[]).map(Number),hiddenMap=(state.data&&state.data.irpfHiddenMap)||{};
+    const hiddenScoped=state.investor==='all'?Object.keys(hiddenMap).reduce((a,k)=>a.concat((hiddenMap[k]||[]).map(Number)),[]):((hiddenMap[state.investor]||[]).map(Number));
+    const ov=(state.data&&state.data.irpfOverrides)||{},hid=Array.from(new Set(hiddenGlobal.concat(hiddenScoped)));
     const doLedger=base.filter(t=>hid.indexOf(t.row)<0).map(function(t){
       const o=ov[String(t.row)];
       const item=Object.assign({},t,{key:'r'+t.row, ledger:true, irpfNote:(o&&o.note)||'', overridden:!!o});
@@ -2179,7 +2180,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         date:x.date, createdAt:x.createdAt||x.date||'', amountUsd:cost, costUsd:cost, priceUsd:x.priceUsd, quantity:x.quantity, usdBrl:n(x.fx)||0,
         irpfNote:x.note||'', origin:'Novo', investor:x.investor||'', fiscalOnly:true};
     });
-    return doLedger.concat(extra).sort((a,b)=>a.date.localeCompare(b.date));
+    return doLedger.concat(extra).sort((a,b)=>a.date.localeCompare(b.date)||(n(a.row)||0)-(n(b.row)||0));
   }
   function updateBanditCount(){/* botão sempre visível: o painel abre mesmo sem compras marcadas */}
   // ===========================================================================
@@ -5963,6 +5964,10 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.18',d:'13/12',t:'Fiscal x Mensal: escopos e ordem iguais',b:[
+      'Fiscal inclui parcial Aave isolada; Mensal vende Aave IRPF.',
+      'Ocultas unem lista global + mapa por investidor.',
+      'Ordenação fiscal usa data + row, estável no mesmo dia.']},
     {v:'4.5.17',d:'13/12',t:'DCA ignora compra depois da janela; % especial coerente',b:[
       'dcaCycleDefs_ conta compras só até buyEnd; compra após o fim não entra no ciclo encerrado.',
       'Caixa especial mostra a % sobre o total de hoje, mesma fonte do valor.']},

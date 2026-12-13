@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.18 · 13/12/2026 — Fiscal x Mensal: escopos e ordem
+
+- Fiscal inclui parcial Aave isolada; Mensal vende Aave IRPF.
+- Ocultas unem lista global + mapa por investidor.
+- Ordenação fiscal usa data + row, estável no mesmo dia.
+- Aba IRPF inclui a parcial marcada.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.17 · 13/12/2026 — DCA fora da janela / % especial
 
 - `dcaCycleDefs_` conta compras só até `buyEnd`; compra depois do fim não entra no ciclo encerrado.
