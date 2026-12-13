@@ -1910,7 +1910,7 @@
     });
     return {realized:realized,removed:removedTotal};
   }
-  function calculatePosition(transactions,currentPrice){let qty=0,cost=0,costBrl=0,gross=0,newMoneyInvestedUsd=0,withdrawn=0,realized=0,buys=0,firstDate=null,lastDate=null;[...transactions].sort((a,b)=>a.date.localeCompare(b.date)||a.row-b.row).forEach(t=>{if(isAdjustment(t))return;if(normOrigin(t.origin)==='Aave parcial')return;if(isCoinAdjustment(t)){const pm=qty>0?cost/qty:0,pmBrl=qty>0?costBrl/qty:0;qty=Math.max(0,qty+n(t.quantity));cost=pm*qty;costBrl=pmBrl*qty;if(t.date){if(!firstDate)firstDate=t.date;lastDate=t.date}return}let q=n(t.quantity),amount=n(t.amountUsd),fx=(n(t.priceBrl)&&n(t.priceUsd))?n(t.priceBrl)/n(t.priceUsd):0;if(t.date){if(!firstDate)firstDate=t.date;lastDate=t.date}if(q>0&&amount>0){qty+=q;cost+=amount;costBrl+=fx?amount*fx:0;gross+=amount;if(normOrigin(t.origin)==='Novo')newMoneyInvestedUsd+=amount;buys++}else if(q<0||amount<0){let sold=Math.min(Math.abs(q),Math.max(0,qty)),proceeds=Math.abs(amount),avg=qty>0?cost/qty:0,avgBrl=qty>0?costBrl/qty:0,removed=avg*sold,removedBrl=avgBrl*sold;realized+=proceeds-removed;withdrawn+=proceeds;qty=Math.max(0,qty-sold);cost=Math.max(0,cost-removed);costBrl=Math.max(0,costBrl-removedBrl)}});const realizedInfo=calculateRealizedEntry(transactions);realized=realizedInfo.realized;const capitalAlocado=Math.max(0,gross-(realizedInfo.removed||0));let value=qty*currentPrice,unreal=value-cost;return{qty,cost,costBrl,gross,newMoneyInvestedUsd,aportadoNovo:newMoneyInvestedUsd,withdrawn,realized,capitalAlocado,value,unreal,totalPnl:realized+unreal,avg:qty?cost/qty:0,avgBrl:qty?costBrl/qty:0,unrealPct:cost?unreal/cost*100:0,net:gross-withdrawn,buys,firstDate,lastDate}}
+  function calculatePosition(transactions,currentPrice){let qty=0,cost=0,costBrl=0,gross=0,newMoneyInvestedUsd=0,withdrawn=0,realized=0,buys=0,firstDate=null,lastDate=null;[...transactions].sort((a,b)=>a.date.localeCompare(b.date)||a.row-b.row).forEach(t=>{if(isAdjustment(t))return;if(normOrigin(t.origin)==='Aave parcial')return;if(isCoinAdjustment(t)){const pm=qty>0?cost/qty:0,pmBrl=qty>0?costBrl/qty:0;qty=Math.max(0,qty+n(t.quantity));cost=pm*qty;costBrl=pmBrl*qty;if(t.date){if(!firstDate)firstDate=t.date;lastDate=t.date}return}let q=n(t.quantity),amount=n(t.amountUsd),fx=(n(t.priceBrl)&&n(t.priceUsd))?n(t.priceBrl)/n(t.priceUsd):0;if(t.date){if(!firstDate)firstDate=t.date;lastDate=t.date}if(q>0&&amount>0){qty+=q;cost+=amount;costBrl+=fx?amount*fx:0;gross+=amount;if(normOrigin(t.origin)==='Novo')newMoneyInvestedUsd+=amount;buys++}else if(q<0||amount<0){let sold=Math.min(Math.abs(q),Math.max(0,qty)),proceeds=Math.abs(amount),avg=qty>0?cost/qty:0,avgBrl=qty>0?costBrl/qty:0,removed=avg*sold,removedBrl=avgBrl*sold;realized+=proceeds-removed;withdrawn+=proceeds;qty=Math.max(0,qty-sold);cost=Math.max(0,cost-removed);costBrl=Math.max(0,costBrl-removedBrl)}});const realizedInfo=calculateRealizedEntry(transactions);realized=realizedInfo.realized;const capitalAlocado=Math.max(0,gross-(realizedInfo.removed||0));let value=qty*currentPrice,unreal=value-cost;const fxAtual=n(state.data&&state.data.market&&state.data.market.usdBrl)||1;const valueBrl=value*fxAtual;const unrealBrl=valueBrl-costBrl;return{qty,cost,costBrl,gross,newMoneyInvestedUsd,aportadoNovo:newMoneyInvestedUsd,withdrawn,realized,capitalAlocado,value,unreal,valueBrl,unrealBrl,totalPnl:realized+unreal,avg:qty?cost/qty:0,avgBrl:qty?costBrl/qty:0,unrealPct:cost?unreal/cost*100:0,unrealPctBrl:costBrl?unrealBrl/costBrl*100:0,net:gross-withdrawn,buys,firstDate,lastDate}}
 
   function txHistoricoGrafico_(transactions){
     const sells=(transactions||[]).filter(t=>normOrigin(t.origin)==='Liquidacao Aave'&&n(t.amountUsd)<0);
@@ -2221,22 +2221,31 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     cenarios.sort((a,b)=>a.mult-b.mult);
     state.projCenarios=cenarios.map(c=>({rot:c.rot,mult:c.mult}));
     const moedaPreco=cur==='BRL'?'BRL':'USD';
+    const fxCur=n(state.data.market.usdBrl)||1;
     const valorHoje=p.qty*spot;
+    const custoCur=cur==='BRL'?n(p.costBrl):n(p.cost);
+    const valorHojeCur=cur==='BRL'?valorHoje*fxCur:valorHoje;
+    const lucroHojeCur=valorHojeCur-custoCur;
+    const lucroPctCur=cur==='BRL'?(p.unrealPctBrl!==undefined?n(p.unrealPctBrl):(p.costBrl?lucroHojeCur/p.costBrl*100:0)):p.unrealPct;
+    const pmCur=cur==='BRL'?n(p.avgBrl):n(p.avg);
+    // Valores em BRL já estão em reais: não aplicar o câmbio de novo.
+    const showCur=v=>cur==='BRL'?directMoney(v,'BRL'):money(v,'USD');
     // linha de referência: onde estamos hoje
     const linhaHoje='<tr class="an-now"><td>hoje</td><td>'+directMoney(spot,moedaPreco)+'</td>'+
-      '<td>'+money(p.cost,cur)+'</td><td>'+money(valorHoje,cur)+'</td>'+
-      '<td style="color:'+((valorHoje-p.cost)>=0?'var(--green)':'var(--red)')+'">'+((valorHoje-p.cost)>=0?'+':'−')+money(Math.abs(valorHoje-p.cost),cur)+'</td>'+
+      '<td>'+showCur(custoCur)+'</td><td>'+showCur(valorHojeCur)+'</td>'+
+      '<td style="color:'+(lucroHojeCur>=0?'var(--green)':'var(--red)')+'">'+(lucroHojeCur>=0?'+':'−')+showCur(Math.abs(lucroHojeCur))+'</td>'+
       '<td>—</td></tr>';
     const linhasProj=cenarios.map(c=>{
       const preco=spot*c.mult;
-      const patrimonio=p.qty*preco;
-      const lucro=patrimonio-p.cost;
-      const aMais=patrimonio-valorHoje;
+      const patrimonioUsd=p.qty*preco;
+      const patrimonio=cur==='BRL'?patrimonioUsd*fxCur:patrimonioUsd;
+      const lucro=patrimonio-custoCur;
+      const aMais=patrimonio-valorHojeCur;
       const cor=lucro>=0?'var(--green)':'var(--red)';
       return '<tr'+(c.destaque?' class="an-hl"':'')+'><td>'+c.rot+'</td><td>'+directMoney(preco,moedaPreco)+'</td>'+
-        '<td>'+money(p.cost,cur)+'</td>'+
-        '<td>'+money(patrimonio,cur)+'</td><td style="color:'+cor+'">'+(lucro>=0?'+':'−')+money(Math.abs(lucro),cur)+'</td>'+
-        '<td style="color:'+(aMais>=0?'var(--green)':'var(--red)')+'">'+(aMais>=0?'+':'−')+money(Math.abs(aMais),cur)+'</td></tr>';
+        '<td>'+showCur(custoCur)+'</td>'+
+        '<td>'+showCur(patrimonio)+'</td><td style="color:'+cor+'">'+(lucro>=0?'+':'−')+showCur(Math.abs(lucro))+'</td>'+
+        '<td style="color:'+(aMais>=0?'var(--green)':'var(--red)')+'">'+(aMais>=0?'+':'−')+showCur(Math.abs(aMais))+'</td></tr>';
     }).join('');
 
     const semanaTxt=dca.active?('semana '+n(plan.weeksDone)+' de '+n(plan.totalWeeks)+(n(plan.weeksRemaining)?' · faltam '+n(plan.weeksRemaining)+' semanas':' · ciclo encerrado')):'fora da janela';
@@ -2245,12 +2254,12 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       '<div class="an-sec"><div class="an-h">Sua carteira <em>preço agora '+directMoney(spot,cur==='BRL'?'BRL':'USD')+'</em></div>'+
         '<div class="an-grid">'+
           cell('Bitcoin',p.qty.toFixed(8).replace('.',',')+' BTC')+
-          cell('Preço médio',money(p.avg,cur))+
-          cell('Custo investido',money(p.cost,cur))+
-          cell('Valor atual',money(p.value,cur))+
-          '<div class="an-cell an-res" style="border-left-color:'+(p.unreal>=0?'var(--green)':'var(--red)')+'">'+
+          cell('Preço médio',showCur(pmCur))+
+          cell('Custo investido',showCur(custoCur))+
+          cell('Valor atual',showCur(valorHojeCur))+
+          '<div class="an-cell an-res" style="border-left-color:'+(lucroHojeCur>=0?'var(--green)':'var(--red)')+'">'+
             '<span>Resultado</span>'+
-            '<b style="color:'+(p.unreal>=0?'var(--green)':'var(--red)')+'">'+(p.unreal>=0?'+':'−')+money(Math.abs(p.unreal),cur)+'<em style="font-style:normal;font-size:11px;color:var(--soft);margin-left:7px">('+(p.unrealPct>=0?'+':'')+p.unrealPct.toFixed(1).replace('.',',')+'%)</em></b>'+
+            '<b style="color:'+(lucroHojeCur>=0?'var(--green)':'var(--red)')+'">'+(lucroHojeCur>=0?'+':'−')+showCur(Math.abs(lucroHojeCur))+'<em style="font-style:normal;font-size:11px;color:var(--soft);margin-left:7px">('+(lucroPctCur>=0?'+':'')+n(lucroPctCur).toFixed(1).replace('.',',')+'%)</em></b>'+
           '</div>'+
         '</div></div>'+
 
@@ -2259,7 +2268,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
           'que representou <b>'+multCiclo.toFixed(1).replace('.',',')+'x</b> o fundo de '+directMoney(fundo.p,cur==='BRL'?'BRL':'USD')+' ('+fmtDate(fundo.d)+').</p>'+
         '<div class="an-tab-scroll"><table class="an-tab an-tab-proj"><thead><tr><th>Cenário</th><th>Preço do BTC</th><th>Aportado</th><th>Você teria</th><th>Lucro</th><th>A mais vs hoje</th></tr></thead><tbody>'+linhaHoje+linhasProj+'</tbody></table></div>'+
         '<div class="an-chart"><canvas id="projChart"></canvas></div>'+
-        '<p class="an-note">Com <b class="private">'+p.qty.toFixed(8).replace('.',',')+' BTC</b>: cada 1% de alta vale aproximadamente <span class="private">'+money(p.qty*spot*0.01,cur)+'</span>'+
+        '<p class="an-note">Com <b class="private">'+p.qty.toFixed(8).replace('.',',')+' BTC</b>: cada 1% de alta vale aproximadamente <span class="private">'+showCur(cur==='BRL'?p.qty*spot*0.01*fxCur:p.qty*spot*0.01)+'</span>'+
           '. O <b>aporte</b> é o que você tem investido hoje e não muda com o preço; “a mais vs hoje” compara com o patrimônio atual.</p>'+
       '</div>'+
       '<div class="an-sec ap2" id="aposSec"></div>';
@@ -2278,7 +2287,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const cenarios=[{rot:'hoje',mult:1}].concat(base);
     const labels=cenarios.map(c=>c.rot);
     const vals=cenarios.map(c=>p.qty*spot*c.mult*mult);
-    const custo=p.cost*mult;
+    const custo=cur==='BRL'?n(p.costBrl):p.cost*mult;
     const cores=vals.map(v=>v>=custo?'rgba(32,201,151,.75)':'rgba(251,100,118,.7)');
     state.charts.proj=new Chart(el,{type:'bar',
       data:{labels,datasets:[
@@ -2286,7 +2295,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         {label:'Aportado',data:labels.map(()=>custo),type:'line',borderColor:'rgba(167,139,250,.85)',borderWidth:1.6,borderDash:[6,4],pointRadius:0,fill:false,order:1}
       ]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,
-        plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+money(c.raw,cur)}}},
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+(cur==='BRL'?directMoney(c.raw,'BRL'):money(c.raw,'USD'))}}},
         scales:{x:{grid:{display:false},ticks:{color:'#8c96a8',font:{size:9}}},
                 y:{grid:{color:'rgba(148,163,184,.14)'},ticks:{color:'#8c96a8',font:{size:9},callback:v=>compactDirect(v,cur)}}}}});
   }
@@ -5976,6 +5985,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.5.24',d:'13/12',t:'Análise BRL: lucro = patrimônio − custo histórico',b:[
+      'Custo, patrimônio e lucro usam a mesma moeda; BRL usa costBrl.',
+      'Cenários e % BRL usam unrealPctBrl, sem converter lucro US$ pelo câmbio atual.']},
     {v:'4.5.23',d:'13/12',t:'Gráficos: Aave no gráfico, custo/PM em degrau e eixo zoom',b:[
       'Compra de liquidação Aave entra na data da venda só no histórico gráfico.',
       'Custo, PM, aportado e bandas usam stepped before.',

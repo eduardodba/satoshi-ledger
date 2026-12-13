@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.24 · 13/12/2026 — Análise BRL: lucro = patrimônio − custo
+
+- Análise detalhada usa `costBrl` e patrimônio BRL na mesma moeda.
+- Lucro BRL não é mais a conversão do lucro US$ pelo câmbio atual.
+- Cenários e % BRL usam `unrealPctBrl`.
+- Nenhum outro cálculo/histórico alterado.
+
 ## 4.5.23 · 13/12/2026 — Gráficos: Aave, degrau e eixo zoom
 
 - Compra de liquidação Aave entra na data da venda **só no histórico gráfico**.
