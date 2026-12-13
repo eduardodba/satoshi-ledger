@@ -262,6 +262,20 @@
     .backup-warning{margin-top:0;border:1px solid color-mix(in srgb,var(--red) 28%,transparent);background:color-mix(in srgb,var(--red) 5%,transparent);border-radius:10px;padding:9px 11px;color:var(--soft);font-size:9px;line-height:1.5}
     @media(max-width:700px){.backup-grid{grid-template-columns:1fr}}
     .upgrade-shell{display:flex;flex-direction:column;gap:10px}
+    .upgrade-state{display:flex;align-items:center;gap:12px;border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:14px 16px}
+    .upgrade-state-icon{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:800}
+    .upgrade-state.ok .upgrade-state-icon{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
+    .upgrade-state.new .upgrade-state-icon{color:var(--btc);background:color-mix(in srgb,var(--btc) 14%,transparent)}
+    .upgrade-state-text{flex:1;min-width:0}
+    .upgrade-state-text h4{font-size:14px;margin:1px 0 2px;letter-spacing:-.2px}
+    .upgrade-state-text p{font-size:9.5px;color:var(--muted);line-height:1.45;margin:0}
+    .upgrade-pill{flex:none;padding:3px 8px;border-radius:999px;font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:.4px}
+    .upgrade-pill.ok{color:var(--green);background:color-mix(in srgb,var(--green) 12%,transparent)}
+    .upgrade-pill.new{color:var(--btc);background:color-mix(in srgb,var(--btc) 12%,transparent)}
+    .upgrade-versions-box{border:1px solid var(--border);border-radius:12px;background:var(--surface-2);padding:12px 14px}
+    .upgrade-versions-box .upgrade-versions>div{min-width:96px}
+    .upgrade-versions-box .upgrade-versions b{font-size:18px}
+
     .upgrade-hero{border:1px solid var(--border);background:var(--surface-2);border-radius:12px;padding:12px 14px}
     .upgrade-hero-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
     .upgrade-kicker{font-size:8px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:800}
@@ -5897,6 +5911,9 @@ function filterTradeRange(rows){
   // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
   // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
   const NOVIDADES=[
+    {v:'4.3.9',d:'13/12',t:'Upgrade mais claro: sem versão×versão quando atualizado',b:[
+      'Na última versão, mostra só “Você está atualizado”, sem os números.',
+      'Atualização disponível mantém instalada → pública, notas e botão.']},
     {v:'4.3.8',d:'13/12',t:'Backup com campos maiores e espaçamento melhor',b:[
       'Modal mais largo, colunas com mais respiro e select sem texto cortado.',
       'Arquivo completo aparece embaixo do select; botão de backup com altura padrão.']},
@@ -7037,16 +7054,19 @@ let _settingsPrefetched = false;
     if (!r.ok) { box.innerHTML = '<div class="backup-result tax-warn">' + esc(r.message || 'Falha ao verificar.') + '</div>'; return; }
     const newV = !!r.updateAvailable;
     const ahead = !!r.ahead;
-    const status = newV ? 'atualização disponível' : (ahead ? 'à frente do público' : 'última versão');
-    const badge = newV ? 'new' : 'ok';
-    box.innerHTML =
-      '<div class="upgrade-shell">' +
-        '<div class="upgrade-hero"><div class="upgrade-hero-top"><span class="upgrade-kicker">Versão</span><span class="upgrade-badge ' + badge + '">' + status + '</span></div>' +
-          '<div class="upgrade-versions"><div><span>Instalada</span><b>v' + esc(r.current || '—') + '</b></div><span class="arrow">→</span><div><span>Pública</span><b>v' + esc(r.latest || '—') + '</b></div></div>' +
-          '<div class="upgrade-actions"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button><a class="soft-btn" href="' + esc(r.repo || 'https://github.com/eduardodba/satoshi-ledger-guia') + '" target="_blank" rel="noopener">Abrir repositório ↗</a></div>' +
-        '</div>' +
-        (newV ? '<div class="upgrade-available"><h4>Atualização disponível</h4><div class="upgrade-notes">' + esc(r.notes || 'Sem notas publicadas.') + '</div><div class="backup-row"><button type="button" class="primary-btn" id="upgradeApplyBtn" onclick="aplicarUpgradeUI()">Atualizar para v' + esc(r.latest) + '</button></div></div>' : '') +
-        '<div class="upgrade-note">O Upgrade baixa os arquivos de <a href="https://github.com/eduardodba/satoshi-ledger-guia" target="_blank" rel="noopener">github.com/eduardodba/satoshi-ledger-guia</a>, faz backup antes de aplicar e tenta publicar a implantação atual. Se o Google pedir reautorização, recarregue o app e repita.</div>' +
+    let main = '';
+    if (newV) {
+      main = '<div class="upgrade-state new"><div class="upgrade-state-icon">↑</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Atualização disponível</h4><p>Uma nova versão pública está pronta para instalar.</p></div><span class="upgrade-pill new">nova</span></div>' +
+        '<div class="upgrade-versions-box"><div class="upgrade-versions"><div><span>Instalada</span><b>v' + esc(r.current) + '</b></div><span class="arrow">→</span><div><span>Pública</span><b>v' + esc(r.latest) + '</b></div></div></div>' +
+        '<div class="upgrade-available"><h4>Notas da versão v' + esc(r.latest) + '</h4><div class="upgrade-notes">' + esc(r.notes || 'Sem notas publicadas.') + '</div><div class="backup-row"><button type="button" class="primary-btn" id="upgradeApplyBtn" onclick="aplicarUpgradeUI()">Atualizar para v' + esc(r.latest) + '</button></div></div>';
+    } else if (ahead) {
+      main = '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Sua instalação está à frente</h4><p>O repositório público ainda não tem uma versão mais nova que a sua.</p></div><span class="upgrade-pill ok">sem atualização</span></div>';
+    } else {
+      main = '<div class="upgrade-state ok"><div class="upgrade-state-icon">✓</div><div class="upgrade-state-text"><span class="upgrade-kicker">Upgrade</span><h4>Você está atualizado</h4><p>Nenhuma atualização disponível no repositório público.</p></div><span class="upgrade-pill ok">em dia</span></div>';
+    }
+    box.innerHTML = '<div class="upgrade-shell">' + main +
+      '<div class="upgrade-actions"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button><a class="soft-btn" href="' + esc(r.repo || 'https://github.com/eduardodba/satoshi-ledger-guia') + '" target="_blank" rel="noopener">Abrir repositório ↗</a></div>' +
+      '<div class="upgrade-note">O Upgrade baixa os arquivos de <a href="https://github.com/eduardodba/satoshi-ledger-guia" target="_blank" rel="noopener">github.com/eduardodba/satoshi-ledger-guia</a>, faz backup antes de aplicar e tenta publicar a implantação atual. Se o Google pedir reautorização, recarregue o app e repita.</div>' +
       '</div>';
   }
   async function aplicarUpgradeUI(){

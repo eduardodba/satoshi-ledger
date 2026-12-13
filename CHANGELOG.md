@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.3.9 · 13/12/2026 — Upgrade mais claro: sem versão×versão quando atualizado
+
+- Na última versão, mostra só “Você está atualizado”, sem os números.
+- Atualização disponível mantém instalada → pública, notas e botão.
+- Estado “à frente do público” também sem par de números.
+- Nenhum cálculo alterado.
+
 ## 4.3.8 · 13/12/2026 — Backup com campos maiores e espaçamento melhor
 
 - Modal de Configurações mais largo (900px), colunas com mais respiro.
