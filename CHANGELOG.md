@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.49 · 14/12/2026 — Lote seguro (Nível 1, problemas 01–56)
+
+- Aplicados os 56 patches limpos do lote seguro v4.5.48.
+- Base: v4.5.48 limpa; sem itens “aguardar confirmação”.
+- Nível 2 (57–108) ainda não aplicado: exige adaptação contextual.
+
 ## 4.5.48 · 13/12/2026 — Capital alocado sem saldo existente duplicado
 
 - Saída para supply gera crédito pelo custo PM removido.

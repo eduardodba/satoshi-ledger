@@ -301,10 +301,10 @@ function montarEmailMensal_(d) {
       emailBar_(d.dca.pct) + '<div style="font-size:10.5px;color:' + C.soft + ';">' + numero_(d.dca.pct, 0) + '% do ciclo de compra concluído</div>');
   }
   var taxCard = emailCard_('Vendido no mês',
-    '<div style="font-size:22px;font-weight:800;color:' + (d.vendidoBrl > 35000 ? C.vermelho : C.texto) + ';">' + brl_(d.vendidoBrl, 0) + ' <span style="font-size:12px;color:' + C.mut + ';font-weight:600;">de R$ 35.000</span></div>' +
-    emailBar_(Math.min(100, (d.vendidoBrl / 35000) * 100), d.vendidoBrl > 35000 ? C.vermelho : C.verde) +
-    '<div style="font-size:11px;color:' + (d.vendidoBrl > 35000 ? C.vermelho : C.verde) + ';font-weight:700;">' + (d.vendidoBrl > 35000 ? 'Acima da isenção' : 'Dentro da isenção') + '</div>' +
-    '<div style="font-size:10.5px;color:' + C.mut + ';margin-top:4px;">' + (d.vendidoBrl > 35000 ? 'excedeu em ' + brl_(d.excessoBrl, 0) : 'ainda pode vender ' + brl_(d.restanteBrl, 0) + ' no mês') + (d.taxInvestidor ? ' · maior: ' + esc_(d.taxInvestidor) : '') + '</div>');
+    '<div style="font-size:22px;font-weight:800;color:' + (Math.round(d.vendidoBrl*100)/100 > 35000 ? C.vermelho : C.texto) + ';">' + brl_(d.vendidoBrl, 0) + ' <span style="font-size:12px;color:' + C.mut + ';font-weight:600;">de R$ 35.000</span></div>' +
+    emailBar_(Math.min(100, (d.vendidoBrl / 35000) * 100), Math.round(d.vendidoBrl*100)/100 > 35000 ? C.vermelho : C.verde) +
+    '<div style="font-size:11px;color:' + (Math.round(d.vendidoBrl*100)/100 > 35000 ? C.vermelho : C.verde) + ';font-weight:700;">' + (Math.round(d.vendidoBrl*100)/100 > 35000 ? 'Acima da isenção' : 'Dentro da isenção') + '</div>' +
+    '<div style="font-size:10.5px;color:' + C.mut + ';margin-top:4px;">' + (Math.round(d.vendidoBrl*100)/100 > 35000 ? 'excedeu em ' + brl_(d.excessoBrl, 0) : 'ainda pode vender ' + brl_(d.restanteBrl, 0) + ' no mês') + (d.taxInvestidor ? ' · maior: ' + esc_(d.taxInvestidor) : '') + '</div>');
   if (dcaCard) corpo.push(emailDoisCards_(dcaCard, taxCard)); else corpo.push(taxCard);
 
   var caixaHtml = emailLinhas_((d.caixaNormalBrl === null ? [] : [['Caixa normal', brl_(d.caixaNormalBrl, 0)], ['Caixa especial', brl_(d.caixaEspecialBrl || 0, 0)]]).concat([['Total', brl_(d.caixaBrl, 0), 0, C.ambar]]));
@@ -352,7 +352,7 @@ function textoTelegramMensal_(d) {
   t.push('');
   t.push('📥 Aportes: <b>' + brl_(d.aportesBrl, 0) + '</b> (' + d.aportesN + ' compra' + (d.aportesN === 1 ? '' : 's') + ')');
   if (!d.resgatesN && !(d.vendidoBrl > 0)) t.push('📤 Vendas: <b>nenhuma</b> · isenção de R$ 35.000 intacta');
-  else if (d.vendidoBrl > 35000) { t.push('📤 Vendas: <b>' + brl_(d.vendidoBrl, 0) + '</b> · acima da isenção'); t.push('Excedeu em R$ ' + numero_(d.excessoBrl, 0) + '.'); }
+  else if (Math.round(d.vendidoBrl*100)/100 > 35000) { t.push('📤 Vendas: <b>' + brl_(d.vendidoBrl, 0) + '</b> · acima da isenção'); t.push('Excedeu em R$ ' + numero_(d.excessoBrl, 0) + '.'); }
   else { t.push('📤 Vendas: <b>' + brl_(d.vendidoBrl, 0) + '</b> · dentro da isenção'); t.push('Ainda podia vender R$ ' + numero_(d.restanteBrl, 0) + ' no mês.'); }
   t.push('₿ Bitcoin: <b>' + pct_(d.btcBrlVar, 1) + '</b> · carteira ' + pp_(d.retornoBrl - d.btcBrlVar, 1) + ' vs BTC');
   if (d.dca && d.dca.ativo) {
