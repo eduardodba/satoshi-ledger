@@ -42,7 +42,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.51',
+  VERSION: '4.5.52',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -4566,6 +4566,12 @@ function comLedgerAtual_(ss, res) {
 
 function getDashboardData() {
   exigirDonoWeb_();
+  // Aquece o halving se o cache expirou (equivalente ao 107; o bloco antigo no getDashboardData foi refatorado).
+  try {
+    var warmH = null;
+    try { warmH = JSON.parse(PropertiesService.getScriptProperties().getProperty(APP.PROPERTIES.HALVING_WARM) || 'null'); } catch (eWarmH) {}
+    if (!warmH || !warmH.when || (Date.now() - new Date(warmH.when).getTime()) > 30 * 60000 || !CacheService.getScriptCache().get(APP.CACHE.HALVING)) aquecerHalving(false);
+  } catch (eAutoHalving) {}
   garantirTriggersDashboard_();
   var ss = getSpreadsheet_();
   var market = getMarketSnapshot_();

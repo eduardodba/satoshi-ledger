@@ -19,6 +19,10 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.52 · 14/12/2026 — Aquecimento do halving no dashboard (107)
+
+- Reaplica a checagem de cache do halving no carregamento, equivalente ao problema 107.
+
 ## 4.5.51 · 14/12/2026 — Correção de versão do lote seguro
 
 - Código do lote seguro (01–108) publicado com a etiqueta correta.
