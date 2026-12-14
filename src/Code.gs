@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.53',
+  VERSION: '4.5.54',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -1466,7 +1466,7 @@ function criarParSupplyAave_(ss, lot) {
     return String(c.investor || 'Principal') === invNovo && (!dataNovo || String(c.date) <= dataNovo);
   }), 0);
   if (posData.quantityBtc + 1e-8 < btcNovo) {
-    throw new Error('Saldo insuficiente em ' + invNovo + ' na data ' + dataNovo + ': disponível ' + posData.quantityBtc.toFixed(8) + ' BTC, pedido ' + btcNovo.toFixed(8) + ' BTC. O saldo existente não pode usar BTC comprado depois.');
+    throw new Error('Saldo insuficiente em ' + invNovo + ' na data ' + dataBr_(dataNovo) + ': disponível ' + posData.quantityBtc.toFixed(8) + ' BTC, pedido ' + btcNovo.toFixed(8) + ' BTC. O saldo existente não pode usar BTC comprado depois.');
   }
   var existentes = todas.filter(function (c) { return c.originRaw && c.originRaw.indexOf('#' + pairId) >= 0; });
   if (existentes.length >= 2) return pairId;
@@ -1791,7 +1791,7 @@ function saveAaveLoan_(payload) {
       var jaReservado = reservadoSupply[invL] || 0;
       var disponivelL = posL.quantityBtc - jaReservado;
       if (cleanNumber_(l.btc) > disponivelL + 1e-8) {
-        throw new Error('Saldo insuficiente em ' + invL + ' na data ' + l.date + ': disponível ' + Math.max(0, disponivelL).toFixed(8) + ' BTC' + (jaReservado > 0 ? ' (já reservado ' + jaReservado.toFixed(8) + ' BTC por lotes anteriores)' : '') + ', pedido ' + cleanNumber_(l.btc).toFixed(8) + ' BTC. Nada foi salvo: o saldo existente não pode usar BTC comprado depois dessa data.');
+        throw new Error('Saldo insuficiente em ' + invL + ' na data ' + dataBr_(l.date) + ': disponível ' + Math.max(0, disponivelL).toFixed(8) + ' BTC' + (jaReservado > 0 ? ' (já reservado ' + jaReservado.toFixed(8) + ' BTC por lotes anteriores)' : '') + ', pedido ' + cleanNumber_(l.btc).toFixed(8) + ' BTC. Nada foi salvo: o saldo existente não pode usar BTC comprado depois dessa data.');
       }
       reservadoSupply[invL] = jaReservado + cleanNumber_(l.btc);
     });
@@ -7320,11 +7320,13 @@ function buildMonthlyAnalytics_(daily, contributions) {
     var p1 = cleanNumber_(last.btcPrice);
     var ret = (p0 > 0 && p1 > 0) ? ((p1 / p0) - 1) * 100 : dietz;
     var fx1M = cleanNumber_(last.fx) > 0 ? cleanNumber_(last.fx) : (last.balanceUsd > 0 ? last.balanceBrl / last.balanceUsd : 0);
-    var retBrl = (p0 > 0 && p1 > 0 && previousFx > 0 && fx1M > 0) ? (((p1 * fx1M) / (p0 * previousFx)) - 1) * 100 : ret;
+    // Sem câmbio histórico numa das pontas, retBrl é null (148):
+    // nunca o retorno USD disfarçado de BRL.
+    var retBrl = (p0 > 0 && p1 > 0 && previousFx > 0 && fx1M > 0) ? (((p1 * fx1M) / (p0 * previousFx)) - 1) * 100 : null;
     previousEndUsd = last.balanceUsd;
     previousEndBrl = last.balanceBrl;
     previousPrice = p1;
-    previousFx = fx1M;
+    previousFx = fx1M > 0 ? fx1M : previousFx;
     return {
       month: month,
       startUsd: startUsd,
@@ -7476,8 +7478,11 @@ function saveContribution_(payload, rowNumber) {
       // salvo da linha ou histórico). Spot/'today' de formulário antigo
       // não grava — entra a PTAX exata da data.
       var fxConfirmadoRetro = fxManualSave || fxFonteSave === 'date' || fxFonteSave === 'history' || fxFonteSave === 'saved';
-      dolarDia = fxSalvamento_(fxConfirmadoRetro ? dolarInformado : 0, cotacaoDolarDoDiaExata_(payload.date, ladoSave));
-      if (!(dolarDia > 0)) throw new Error('Câmbio da data ' + payload.date + ' indisponível. Informe o câmbio manualmente para salvar.');
+      // Retroativo exige câmbio confirmado > 0 NO PAYLOAD (149):
+      // vazio/não confirmado é erro — o servidor não busca substituto
+      // silencioso (nem PTAX nova, nem câmbio de hoje).
+      if (!(fxConfirmadoRetro && dolarInformado > 0)) throw new Error('Câmbio da data ' + dataBr_(payload.date) + ' vazio/indisponível. Informe o câmbio manualmente para salvar.');
+      dolarDia = fxSalvamento_(dolarInformado, 0);
     } else {
       // Hoje grava a PTAX do servidor (mesma fonte das datas passadas):
       // o spot que a prévia antiga semeava na abertura nunca vira o
@@ -7502,7 +7507,7 @@ function saveContribution_(payload, rowNumber) {
       }
       if (!(dolarDia > 0)) throw new Error('Informe o câmbio R$/US$ da data. Nada foi salvo.');
     }
-    if (retroativoFx && !(dolarDia > 0)) throw new Error('Câmbio da data ' + payload.date + ' indisponível. Informe o câmbio manualmente para salvar.');
+    if (retroativoFx && !(dolarDia > 0)) throw new Error('Câmbio da data ' + dataBr_(payload.date) + ' indisponível. Informe o câmbio manualmente para salvar.');
     if (!(dolarDia > 0)) throw new Error('Informe o câmbio da data manualmente.');
     var priceUsd = currency === 'BRL' ? enteredPrice / dolarDia : enteredPrice;
     var amountUsd = currency === 'BRL' ? enteredAmount / dolarDia : enteredAmount;
@@ -7645,16 +7650,27 @@ function saveContribution_(payload, rowNumber) {
       quantity: quantity,
       investor: investor,
       origin: origin,
-      isAdjustment: false
+      isAdjustment: false,
+      // Moeda/câmbio/preços da candidata: a validação cronológica usa
+      // para montar a mensagem de caixa na moeda da movimentação.
+      currency: currency,
+      usdBrl: dolarDia,
+      priceUsd: priceUsd,
+      priceBrl: priceBrl
     });
     validateLedgerBalances_(candidateLedger);
 
     // Toda edição precisa preservar caixa >= 0. Ex.: venda -> compra mudava o
     // sinal da linha e podia deixar o caixa negativo sem passar pelos blocos
     // específicos de venda/Caixa.
+    // Disponível antes da alteração (sem a linha editada) para a
+    // mensagem mostrar disponível/pedido na moeda da movimentação.
+    var cashAntesMsg = calculateCash_(ledger.filter(function (item) { return item.row !== rowNumber; }), market);
     var cashGeral = calculateCash_(candidateLedger, market);
     if (cashGeral.balanceUsd < -1e-6) {
-      throw new Error('A movimentação deixaria o caixa negativo em ' + formatMoney_(Math.abs(cashGeral.balanceUsd), 'USD') + '. Ajuste o caixa antes.');
+      var dispGeralMsg = Math.max(0, cleanNumber_(cashAntesMsg.balanceUsd));
+      var pedidoGeralMsg = Math.max(0, dispGeralMsg - cleanNumber_(cashGeral.balanceUsd));
+      throw new Error('A movimentação deixaria o caixa negativo: disponível ' + caixaMsgMoney_(dispGeralMsg, currency, dolarDia) + ', pedido ' + caixaMsgMoney_(pedidoGeralMsg, currency, dolarDia) + ' (faltam ' + caixaMsgMoney_(Math.abs(cashGeral.balanceUsd), currency, dolarDia) + '). Ajuste o caixa antes.');
     }
     validarCaixaCronologico_(candidateLedger, market);
 
@@ -7663,7 +7679,9 @@ function saveContribution_(payload, rowNumber) {
     if (sign < 0) {
       var cashVenda = calculateCash_(candidateLedger, market);
       if (cashVenda.balanceUsd < -1e-6) {
-        throw new Error('A venda deixaria o caixa negativo em ' + formatMoney_(Math.abs(cashVenda.balanceUsd), 'USD') + '. Ajuste o caixa antes.');
+        var dispVendaMsg = Math.max(0, cleanNumber_(cashAntesMsg.balanceUsd));
+        var pedidoVendaMsg = Math.max(0, dispVendaMsg - cleanNumber_(cashVenda.balanceUsd));
+        throw new Error('A venda deixaria o caixa negativo: disponível ' + caixaMsgMoney_(dispVendaMsg, currency, dolarDia) + ', pedido ' + caixaMsgMoney_(pedidoVendaMsg, currency, dolarDia) + ' (faltam ' + caixaMsgMoney_(Math.abs(cashVenda.balanceUsd), currency, dolarDia) + '). Ajuste o caixa antes.');
       }
     }
 
@@ -7673,25 +7691,28 @@ function saveContribution_(payload, rowNumber) {
     // Aporte pago com o caixa (normal ou especial) não pode exceder o caixa total.
     if (origin === CONTRIBUTION_ORIGIN.CASH || origin === CONTRIBUTION_ORIGIN.CASH_SPECIAL) {
       var cashBase = retryNovo ? ledger.filter(function (item) { return item.row !== rowNumber; }) : ledger;
-      var cashAfter = calculateCash_(candidateLedger, market);
-      if (cashAfter.balanceUsd < -1e-6) {
-        var available = calculateCash_(cashBase, market);
-        throw new Error('Saldo do caixa insuficiente. Disponível: ' + formatMoney_(available.balanceUsd, 'USD') + '.');
-      }
       // Estado ANTES da alteração, incluindo a linha editada. O `ledger` filtrado
       // servia para o "depois", mas não para o disponível: ao editar um Especial,
       // o valor antigo volta para a reserva e precisa entrar na conta.
       var before = calculateCash_(cashBase, market);
       var special = getSpecialCashUsd_(cleanNumber_(before.balanceUsd));
+      var specialDisponivel = special + oldSpecial;
+      var normalDisponivel = Math.max(0, cleanNumber_(before.balanceUsd) - special - oldSpecial + oldCaixa);
+      // Mensagem cita o disponível do caixa da ORIGEM (normal ou
+      // especial), o pedido e a moeda da movimentação (B02+B38).
+      var dispOrigemMsg = useSpecial ? specialDisponivel : normalDisponivel;
+      var nomeCaixaMsg = useSpecial ? 'Caixa especial insuficiente' : 'Caixa normal insuficiente';
+      var cashAfter = calculateCash_(candidateLedger, market);
+      if (cashAfter.balanceUsd < -1e-6) {
+        throw new Error(nomeCaixaMsg + ': disponível ' + caixaMsgMoney_(dispOrigemMsg, currency, dolarDia) + ', pedido ' + caixaMsgMoney_(Math.abs(amountUsd), currency, dolarDia) + '.');
+      }
       if (useSpecial) {
-        var specialDisponivel = special + oldSpecial;
         if (Math.abs(amountUsd) > specialDisponivel + 0.005) {
-          throw new Error('Caixa especial insuficiente. Disponível: ' + formatMoney_(specialDisponivel, 'USD') + '.');
+          throw new Error('Caixa especial insuficiente: disponível ' + caixaMsgMoney_(specialDisponivel, currency, dolarDia) + ', pedido ' + caixaMsgMoney_(Math.abs(amountUsd), currency, dolarDia) + '.');
         }
       } else {
-        var normalDisponivel = Math.max(0, cleanNumber_(before.balanceUsd) - special - oldSpecial + oldCaixa);
         if (Math.abs(amountUsd) > normalDisponivel + 0.005) {
-          throw new Error('Caixa normal insuficiente. Disponível: ' + formatMoney_(normalDisponivel, 'USD') + '.');
+          throw new Error('Caixa normal insuficiente: disponível ' + caixaMsgMoney_(normalDisponivel, currency, dolarDia) + ', pedido ' + caixaMsgMoney_(Math.abs(amountUsd), currency, dolarDia) + '.');
         }
       }
     }
@@ -7768,12 +7789,15 @@ function saveContribution_(payload, rowNumber) {
       }
     }
     var avisosSanidade = [];
-    var spotRef = cleanNumber_(market.btcUsd); var refLabel = 'spot atual'; try { var histBest = null; (readDailyHistory_(ss) || []).forEach(function(d){var dt=String(d.date).slice(0,10); if(dt && dt<=String(date).slice(0,10) && cleanNumber_(d.btcPrice)>0 && (!histBest || dt>histBest.date)) histBest={price:cleanNumber_(d.btcPrice),date:dt};}); if(histBest){spotRef=histBest.price; refLabel='preço histórico de '+histBest.date;} else if(String(date).slice(0,10)<toIsoDate_(new Date())){spotRef=0;} } catch(eHist) { if(String(date).slice(0,10)<toIsoDate_(new Date())) spotRef=0; }
-    if (priceUsd < 100) avisosSanidade.push('Atenção: cotação de ' + formatMoney_(priceUsd, 'USD') + ' por BTC é muito baixa — confira preço e quantidade.');
-    else if (priceUsd > 10000000) avisosSanidade.push('Atenção: cotação de ' + formatMoney_(priceUsd, 'USD') + ' por BTC é muito alta — confira o preço.');
-    else if (spotRef > 0 && (priceUsd < spotRef * 0.5 || priceUsd > spotRef * 2)) avisosSanidade.push('Atenção: cotação de ' + formatMoney_(priceUsd, 'USD') + ' está muito fora do ' + refLabel + ' (' + formatMoney_(spotRef, 'USD') + ') — confira.');
+    var spotRef = cleanNumber_(market.btcUsd); var refLabel = 'spot atual'; try { var histBest = null; (readDailyHistory_(ss) || []).forEach(function(d){var dt=String(d.date).slice(0,10); if(dt && dt<=String(date).slice(0,10) && cleanNumber_(d.btcPrice)>0 && (!histBest || dt>histBest.date)) histBest={price:cleanNumber_(d.btcPrice),date:dt};}); if(histBest){spotRef=histBest.price; refLabel='preço histórico de '+dataBr_(histBest.date);} else if(String(date).slice(0,10)<toIsoDate_(new Date())){spotRef=0;} } catch(eHist) { if(String(date).slice(0,10)<toIsoDate_(new Date())) spotRef=0; }
+    // Avisos na moeda da movimentação (B40): BRL cita R$ (com o US$
+    // entre parênteses na cotação); o limiar continua US$ 100 mil.
+    var precoAviso_ = function (usd) { return currency === 'BRL' && dolarDia > 0 ? formatMoney_(usd * dolarDia, 'BRL') + ' (' + formatMoney_(usd, 'USD') + ')' : formatMoney_(usd, 'USD'); };
+    if (priceUsd < 100) avisosSanidade.push('Atenção: cotação de ' + precoAviso_(priceUsd) + ' por BTC é muito baixa — confira preço e quantidade.');
+    else if (priceUsd > 10000000) avisosSanidade.push('Atenção: cotação de ' + precoAviso_(priceUsd) + ' por BTC é muito alta — confira o preço.');
+    else if (spotRef > 0 && (priceUsd < spotRef * 0.5 || priceUsd > spotRef * 2)) avisosSanidade.push('Atenção: cotação de ' + precoAviso_(priceUsd) + ' está muito fora do ' + refLabel + ' (' + precoAviso_(spotRef) + ') — confira.');
     if (quantity > 1000) avisosSanidade.push('Atenção: ' + quantity.toFixed(8) + ' BTC em uma única movimentação é um volume incomum — confira a quantidade.');
-    if (Math.abs(amountUsd) > 100000) avisosSanidade.push('Atenção: valor de ' + formatMoney_(Math.abs(amountUsd), 'USD') + ' em uma única movimentação é incomum — confira.');
+    if (Math.abs(amountUsd) > 100000) avisosSanidade.push('Atenção: valor de ' + (currency === 'BRL' ? formatMoney_(Math.abs(enteredAmount), 'BRL') : formatMoney_(Math.abs(amountUsd), 'USD')) + ' em uma única movimentação é incomum — confira.');
     var avisoSanidade = avisosSanidade.join(' ');
     var resultado = { success: true, message: (rowNumber && !retryNovo) ? 'Movimentação atualizada.' : 'Movimentação registrada.', warning: avisoSanidade || undefined, _hash: requestHash };
     if (requestId) {
@@ -8090,11 +8114,17 @@ function validarCaixaCronologico_(items, market) {
     if (c.isCoinAdjustment) return;
     if (normalizeOrigin_(c.origin) === CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT || normalizeOrigin_(c.origin) === CONTRIBUTION_ORIGIN.AAVE_PARTIAL) return;
     var amount = Number(c.amountUsd) || 0;
+    var saldoAntes = saldo;
     if (c.isAdjustment) saldo += amount;
     else if (amount < 0) saldo += Math.abs(amount);
     else if (c.origin === CONTRIBUTION_ORIGIN.CASH || c.origin === CONTRIBUTION_ORIGIN.CASH_SPECIAL) saldo -= amount;
     if (saldo < -1e-6) {
-      throw new Error('O caixa ficaria negativo em ' + c.date + ' (' + formatMoney_(Math.abs(saldo), 'USD') + '). Ajuste a cronologia dos aportes/vendas.');
+      // Mensagem clara (B02+B38): data DD/MM/AAAA, disponível antes da
+      // linha, pedido (o que ela debita do caixa) e a falta, na moeda
+      // da movimentação pelo câmbio da própria linha.
+      var fxMsg = cleanNumber_(c.usdBrl) > 0 ? cleanNumber_(c.usdBrl) : ((cleanNumber_(c.priceUsd) > 0 && cleanNumber_(c.priceBrl) > 0) ? cleanNumber_(c.priceBrl) / cleanNumber_(c.priceUsd) : fxNow);
+      var pedidoMsg = Math.max(0, saldoAntes - saldo);
+      throw new Error('O caixa ficaria negativo em ' + dataBr_(c.date) + ': disponível ' + caixaMsgMoney_(Math.max(0, saldoAntes), c.currency, fxMsg) + ', pedido ' + caixaMsgMoney_(pedidoMsg, c.currency, fxMsg) + ' (faltam ' + caixaMsgMoney_(Math.abs(saldo), c.currency, fxMsg) + '). Ajuste a cronologia dos aportes/vendas.');
     }
   });
 }
@@ -8709,7 +8739,9 @@ function saveIrpfExtra_(payload) {
     // Retroativo: vale o câmbio confirmado no formulário (PTAX exibido ou
     // manual), quantizado em 4 casas; a PTAX do servidor só entra sem
     // câmbio informado. Nunca o câmbio de hoje em silêncio.
-    fxDia = fxSalvamento_(fxInf, fxInf > 0 ? 0 : cotacaoDolarDoDiaExata_(data));
+    // N14: fallback do servidor no lado da operacao fiscal — compra
+    // PTAX de compra, venda PTAX de venda (o padrao sem lado era venda).
+    fxDia = fxSalvamento_(fxInf, fxInf > 0 ? 0 : cotacaoDolarDoDiaExata_(data, qtd < 0 ? 'venda' : 'compra'));
     if (!(fxDia > 0)) throw new Error('Câmbio da data ' + data + ' indisponível. O salvamento fiscal foi bloqueado; não usamos o câmbio de hoje.');
   } else {
     fxDia = fxSalvamento_(fxInf, 0) || (cleanNumber_(PropertiesService.getScriptProperties().getProperty(APP.PROPERTIES.LAST_FX)) || 1);
@@ -8964,7 +8996,7 @@ function adjustCash(payload) {
 
     if (!isFinite(deltaUsd)) throw new Error('Valor de caixa inválido.');
     if (current.balanceUsd + deltaUsd < -1e-6) {
-      throw new Error('O saldo do caixa não pode ficar negativo. Disponível: ' + formatMoney_(Math.max(0, current.balanceUsd), 'USD') + '.');
+      throw new Error('O saldo do caixa não pode ficar negativo: disponível ' + caixaMsgMoney_(Math.max(0, current.balanceUsd), currency, fx) + ', pedido ' + caixaMsgMoney_(Math.abs(deltaUsd), currency, fx) + ' (faltam ' + caixaMsgMoney_(Math.abs(current.balanceUsd + deltaUsd), currency, fx) + ').');
     }
     if (Math.abs(deltaUsd) < 1e-9) {
       return comLedgerAtual_(ss, { success: true, message: 'Caixa já estava com esse valor.' });
@@ -9714,6 +9746,23 @@ function formatMoney_(value, currency) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   });
+}
+
+// Data ISO (AAAA-MM-DD) → DD/MM/AAAA para mensagens ao usuário (B38).
+function dataBr_(iso) {
+  var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[3] + '/' + m[2] + '/' + m[1] : String(iso || '');
+}
+
+// Valor de caixa na moeda da movimentação (B02+B38): movimentação em
+// BRL mostra R$ pelo câmbio da linha, com o US$ entre parênteses;
+// em USD (ou sem câmbio da linha) mostra só US$ — nunca um câmbio
+// estranho à movimentação.
+function caixaMsgMoney_(usd, currency, fx) {
+  var cur = String(currency || 'USD').toUpperCase();
+  var f = cleanNumber_(fx);
+  if (cur === 'BRL' && f > 0) return formatMoney_(cleanNumber_(usd) * f, 'BRL') + ' (' + formatMoney_(cleanNumber_(usd), 'USD') + ')';
+  return formatMoney_(cleanNumber_(usd), 'USD');
 }
 
 function signedMoney_(value) {

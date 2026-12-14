@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.54 · 14/12/2026 — Lote 145–160 + baixos 21 + ajustes 150–159
+
+- 18 patches aplicados na ordem do README.
+- 145–149, 160, melhoria 146 e os 21 baixos (blocos A–E).
+- Ajustes de privacidade/layout 150–159.
+- Testes unitários do pacote verdes; boots validados localmente.
+
 ## 4.5.53 · 14/12/2026 — Lote 109–144 + melhoria 139
 
 - D1–D5 e problemas 109–144 aplicados na ordem do README.
