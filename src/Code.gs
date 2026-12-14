@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.55',
+  VERSION: '4.5.56',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -8366,6 +8366,15 @@ function adjustCoin(payload) {
     var market = getMarketSnapshot_();
     var fx = market.usdBrl || getExchangeRate_();
     var investorReq = String(payload.investor || 'all').trim() || 'all';
+    // Edição de um ajuste existente (168): remove a linha antiga antes de
+    // recalcular, para o alvo valer sobre a posição sem ela.
+    var replaceRow = Number(payload.replaceRow) || 0;
+    if (replaceRow > 1) {
+      var linhaAntiga = readContributions_(ss).filter(function (t) { return Number(t.row) === replaceRow; })[0];
+      if (!linhaAntiga || linhaAntiga.origin !== CONTRIBUTION_ORIGIN.COIN_ADJUSTMENT) throw new Error('A linha informada não é um ajuste de BTC editável.');
+      if (investorReq !== 'all' && linhaAntiga.investor !== investorReq) throw new Error('O ajuste pertence a outro investidor.');
+      sheet.deleteRow(replaceRow);
+    }
     var todasAportes = readContributions_(ss);
     var baseAportes = investorReq === 'all' ? todasAportes : todasAportes.filter(function (t) { return t.investor === investorReq; });
     var atual = calculatePosition_(baseAportes, market.btcUsd);
@@ -10339,6 +10348,82 @@ function changelogRecente_(versao) {
     if (!m) return '';
     return m[1].trim().replace(/\n{3,}/g, '\n\n').slice(0, 1200);
   } catch (e) { return ''; }
+}
+
+/** Limpa marcação Markdown simples de uma linha do CHANGELOG. */
+function limparLinhaChangelog_(s) {
+  return String(s || '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Converte o CHANGELOG.md público nas entradas da tela "Sobre → Novidades".
+ * Formato esperado de cada entrada:
+ *   ## 4.5.55 · 14/12/2026 — Título
+ *   - item
+ * Retorna no máximo `limite` entradas, da mais recente para a mais antiga.
+ */
+function parseChangelogNovidades_(md, limite) {
+  var max = Math.max(1, Math.min(20, parseInt(limite, 10) || 10));
+  var entradas = [];
+  var atual = null;
+  var linhas = String(md || '').split(/\r?\n/);
+  for (var i = 0; i < linhas.length; i++) {
+    var linha = linhas[i];
+    var cab = linha.match(/^##\s+(\d+\.\d+(?:\.\d+)?)\s+·\s+(\d{2}\/\d{2})\/\d{4}\s+—\s+(.+?)\s*$/);
+    if (cab) {
+      if (atual) entradas.push(atual);
+      if (entradas.length >= max) { atual = null; break; }
+      atual = { v: cab[1], d: cab[2], t: limparLinhaChangelog_(cab[3]), b: [] };
+      continue;
+    }
+    if (!atual) continue;
+    var item = linha.match(/^\s*-\s+(.+?)\s*$/);
+    if (item) {
+      var texto = limparLinhaChangelog_(item[1]);
+      if (texto && atual.b.length < 6) atual.b.push(texto.slice(0, 240));
+    }
+  }
+  if (atual && entradas.length < max) entradas.push(atual);
+  return entradas.filter(function (e) { return e.v && e.t; });
+}
+
+/**
+ * Novidades automáticas da tela "Sobre": lê o CHANGELOG.md do GitHub
+ * público (a mesma fonte do Upgrade) e devolve as entradas recentes.
+ * Assim, cada nova versão publicada aparece sem editar a lista estática
+ * do Dashboard. Resultado em cache por 6h; em falha, o cliente mantém
+ * a lista estática embutida como fallback.
+ */
+function novidadesRecentes() {
+  exigirDonoWeb_();
+  var cache = CacheService.getScriptCache();
+  var chave = 'novidades_changelog_v1';
+  try {
+    var emCache = cache.get(chave);
+    if (emCache) {
+      var guardado = JSON.parse(emCache);
+      if (guardado && guardado.entries && guardado.entries.length) return guardado;
+    }
+  } catch (eCache) {}
+  var md = publicRaw_(UPGRADE.REPO + 'CHANGELOG.md');
+  var entries = parseChangelogNovidades_(md, 10);
+  if (!entries.length) throw new Error('CHANGELOG público sem entradas legíveis.');
+  var resultado = {
+    ok: true,
+    current: APP.VERSION,
+    latest: entries[0].v,
+    updateAvailable: compararVersoes_(entries[0].v, APP.VERSION) > 0,
+    entries: entries,
+    source: 'github',
+    checkedAt: new Date().toISOString()
+  };
+  try { cache.put(chave, JSON.stringify(resultado), 21600); } catch (ePut) {}
+  return resultado;
 }
 
 /** Só consulta: versão atual x última do repositório público. */

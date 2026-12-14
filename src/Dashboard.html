@@ -1510,7 +1510,6 @@
               <div class="hero-value-wrap"><span class="hero-accent"></span><div class="hero-value private" id="heroValue">—</div></div>
               <div class="hero-seal" id="heroSeal"><span class="hero-seal-arrow" id="heroSealArrow">▲</span><span class="hero-seal-pct private" id="heroPnlPct">—</span><span class="hero-seal-label">Sobre o custo</span></div>
             </div>
-            <div class="hero-btc"><span class="private" id="heroBtc">— BTC</span><button type="button" class="btc-edit" onclick="openCoinModal()" title="Ajustar quantidade de BTC" aria-label="Ajustar quantidade de BTC">✎</button></div>
             <div class="hero-metrics" id="heroMetrics"></div>
             <div class="hero-spark"><canvas id="heroSpark"></canvas></div>
           </div>
@@ -1591,7 +1590,7 @@
   <nav class="mobile-nav"><a href="javascript:void(0)" onclick="goToSection('overview')"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10Zm10 8h8V11h-8v10ZM3 21h8v-6H3v6Zm10-12h8V3h-8v6Z"/></svg>Resumo</a><a href="javascript:void(0)" onclick="goToSection('performance')"><svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-9"/><path d="M17 6h4v4"/></svg>Performance</a><a href="javascript:void(0)" id="navDcaMobile" class="hidden" onclick="goToSection('dca')"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14 4-4m-4 4-4-4M20 5v14m0-14-4 4m4-4 4 4"/></svg>DCA</a><a href="javascript:void(0)" onclick="goToSection('monthly')"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>Mensal</a><a href="javascript:void(0)" onclick="goToSection('activity')"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Ledger</a></nav>
 
   <div class="modal" id="tradeModal" onclick="modalBackdrop(event,'tradeModal')"><div class="modal-box"><div class="modal-head"><h3 id="tradeModalTitle">Nova movimentação</h3><button class="close-btn" onclick="closeModal('tradeModal')">×</button></div><input type="hidden" id="tradeRow"><div class="form-grid">
-    <div class="field"><label>Data</label><input type="date" id="tradeDate"></div><div class="field"><label>Operação</label><select id="tradeType"><option value="buy">Compra</option><option value="sell">Venda</option></select></div>
+    <div class="field"><label>Data</label><input type="date" id="tradeDate"></div><div class="field"><label>Operação</label><select id="tradeType"><option value="buy">Compra</option><option value="sell">Venda</option><option value="coin">Ajuste de quantidade BTC</option></select></div>
     <div class="field full" id="tradeOriginField"><label>Origem do aporte</label>
       <div class="origin-toggle origin-toggle-3" id="tradeOriginToggle" role="group" aria-label="Origem do aporte">
         <button type="button" class="origin-opt active" data-value="Novo" onclick="setTradeOrigin('Novo')">Saldo novo</button>
@@ -1608,9 +1607,19 @@
         <input type="checkbox" class="bt-input" id="tradeIrpf" onchange="updateTradeTaxPreview()">
       </label>
     </div>
-    <div class="field"><label>Moeda informada</label><select id="tradeCurrency" onchange="onTradeCurrencyChange()"><option value="USD">USD</option><option value="BRL">BRL</option></select></div><div class="field"><label>Investidor</label><input id="tradeInvestor" list="investorList" maxlength="50" placeholder="Ex.: João"><datalist id="investorList"></datalist></div>
-    <div class="field"><label id="tradePriceLabel">Cotação do Bitcoin em dólar</label><input type="text" inputmode="decimal" autocomplete="off" id="tradePrice" placeholder="Ex.: 65000" oninput="tradePriceEdited();updateEstimate()"></div><div class="field"><label>Câmbio real/dólar</label><input type="text" inputmode="decimal" autocomplete="off" id="tradeFx" placeholder="Ex.: 5,42" oninput="tradeFxEdited();updateEstimate()"><div class="form-help" id="tradeFxHint" style="margin-top:4px;display:none"></div></div><div class="field"><label id="tradeAmountLabel">Valor da movimentação (US$)</label><input type="text" inputmode="decimal" autocomplete="off" id="tradeAmount" placeholder="Ex.: 500" oninput="updateEstimate()"></div>
-    <div class="field full"><div class="form-help" id="tradeEstimate">A quantidade de BTC será calculada automaticamente.</div><div class="form-help" id="tradeTaxPreview"></div></div>
+    <div class="field" id="tradeCurrencyField"><label>Moeda informada</label><select id="tradeCurrency" onchange="onTradeCurrencyChange()"><option value="USD">USD</option><option value="BRL">BRL</option></select></div><div class="field"><label>Investidor</label><input id="tradeInvestor" list="investorList" maxlength="50" placeholder="Ex.: João"><datalist id="investorList"></datalist></div>
+    <div class="field" id="tradePriceField"><label id="tradePriceLabel">Cotação do Bitcoin em dólar</label><input type="text" inputmode="decimal" autocomplete="off" id="tradePrice" placeholder="Ex.: 65000" oninput="tradePriceEdited();updateEstimate()"></div><div class="field" id="tradeFxField"><label>Câmbio real/dólar</label><input type="text" inputmode="decimal" autocomplete="off" id="tradeFx" placeholder="Ex.: 5,42" oninput="tradeFxEdited();updateEstimate()"><div class="form-help" id="tradeFxHint" style="margin-top:4px;display:none"></div></div><div class="field" id="tradeAmountField"><label id="tradeAmountLabel">Valor da movimentação (US$)</label><input type="text" inputmode="decimal" autocomplete="off" id="tradeAmount" placeholder="Ex.: 500" oninput="updateEstimate()"></div>
+    <div class="field full" id="tradeCoinFields" style="display:none">
+      <div class="form-help" style="margin:0 0 10px">Use quando alguns sats se perdem em taxas de transferência (ou sobra poeira) e a posição do ledger diverge do saldo real da carteira. O ajuste <b>não mexe no caixa</b>. O preço médio é mantido e o custo investido acompanha a quantidade; o lançamento fica no histórico com motivo e efeito.</div>
+      <div class="form-grid" style="padding:0">
+        <div class="field"><label>Posição atual no ledger</label><input id="tradeCoinCurrent" disabled></div>
+        <div class="field"><label>Preço médio atual</label><input id="tradeCoinAvg" disabled></div>
+        <div class="field full"><label>Quantidade real na carteira (BTC)</label><input type="text" inputmode="decimal" autocomplete="off" id="tradeCoinTarget" placeholder="Ex.: 0,93199199" oninput="updateTradeCoinDelta()"></div>
+        <div class="field full"><label>Observação (opcional)</label><input id="tradeCoinNote" maxlength="50" placeholder="Ex.: taxa de transferência"></div>
+        <div class="field full"><div class="form-help" id="tradeCoinDelta"></div></div>
+      </div>
+    </div>
+    <div class="field full" id="tradeEstimateField"><div class="form-help" id="tradeEstimate">A quantidade de BTC será calculada automaticamente.</div><div class="form-help" id="tradeTaxPreview"></div></div>
   </div><div class="modal-actions"><button class="soft-btn" onclick="closeModal('tradeModal')">Cancelar</button><button class="primary-btn" id="saveTradeBtn" onclick="saveTrade()">Salvar</button></div></div></div>
 
   <div class="modal" id="cashModal" onclick="modalBackdrop(event,'cashModal')"><div class="modal-box" style="max-width:430px"><div class="modal-head"><h3>Ajustar caixa</h3><button class="close-btn" onclick="closeModal('cashModal')">×</button></div>
@@ -1623,17 +1632,6 @@
       <div class="field full"><div class="form-help" id="cashDelta"></div></div>
     </div>
     <div class="modal-actions"><button class="soft-btn" onclick="closeModal('cashModal')">Cancelar</button><button class="primary-btn" id="saveCashBtn" onclick="saveCash()">Salvar ajuste</button></div></div></div>
-
-  <div class="modal" id="coinModal" onclick="modalBackdrop(event,'coinModal')"><div class="modal-box" style="max-width:450px"><div class="modal-head"><h3>Ajustar quantidade de BTC</h3><button class="close-btn" onclick="closeModal('coinModal')">×</button></div>
-    <p class="form-help" style="margin:0 0 16px">Use quando alguns sats se perdem em taxas de transferência (ou sobra poeira) e a posição do ledger diverge do saldo real da carteira. O ajuste <b>não mexe no caixa</b>. O preço médio é mantido e o custo investido acompanha a quantidade; o lançamento fica no histórico com motivo e efeito.</p>
-    <div class="form-grid">
-      <div class="field"><label>Posição atual no ledger</label><input id="coinCurrent" disabled></div>
-      <div class="field"><label>Preço médio atual</label><input id="coinAvg" disabled></div>
-      <div class="field full"><label>Quantidade real na carteira (BTC)</label><input type="text" inputmode="decimal" autocomplete="off" id="coinTarget" placeholder="Ex.: 0,93199199" oninput="updateCoinDelta()"></div>
-      <div class="field full"><label>Observação (opcional)</label><input id="coinNote" maxlength="50" placeholder="Ex.: taxa de transferência"></div>
-      <div class="field full"><div class="form-help" id="coinDelta"></div></div>
-    </div>
-    <div class="modal-actions"><button class="soft-btn" onclick="closeModal('coinModal')">Cancelar</button><button class="primary-btn" id="saveCoinBtn" onclick="saveCoin()">Salvar ajuste</button></div></div></div>
 
   <div class="modal" id="relModal" onclick="modalBackdrop(event,'relModal')"><div class="modal-box" style="max-width:560px"><div class="modal-head" style="margin:0 20px 12px"><h3>Sobre</h3><button class="close-btn" onclick="closeModal('relModal')">×</button></div><div class="sobre-scroll"><div class="sobre-ver">Versão <b id="brandVersion">v—</b></div><div class="sobre-h">Controle do seu patrimônio em Bitcoin</div><p class="sobre-p">O Satoshi Ledger existe para dar <b>mais controle financeiro sobre um patrimônio em Bitcoin</b> — patrimônio, preço médio, caixa, DCA e empréstimo, em um lugar só.</p><div class="sobre-h2">Privacidade em primeiro lugar</div><p class="sobre-p">Nasceu do desejo de <b>não depender de software de terceiros</b> — nem de entregar seus dados para conseguir acompanhar a própria carteira.</p><div class="sobre-h2">Seus dados, só seus</div><p class="sobre-p">O projeto é de <b>código aberto</b>, e a gestão e o armazenamento ficam <b>inteiramente na sua conta Google</b>: planilha, dashboard e backups.</p><div class="sobre-chips"><span class="sobre-chip" style="color:var(--btc);background:color-mix(in srgb,var(--btc) 12%,transparent);border-color:color-mix(in srgb,var(--btc) 30%,transparent)">Bitcoin only</span><span class="sobre-chip" style="color:var(--green);background:color-mix(in srgb,var(--green) 12%,transparent);border-color:color-mix(in srgb,var(--green) 30%,transparent)">Código aberto</span><span class="sobre-chip" style="color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,transparent);border-color:color-mix(in srgb,var(--blue) 30%,transparent)">Sem terceiros</span><span class="sobre-chip" style="color:var(--muted);background:var(--surface-2);border-color:var(--border)">Acesso restrito</span></div><div class="sobre-lbl">Contribuir com o projeto</div><div class="doa"><img src="data:image/png;base64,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" alt="Lightning"><div class="doa-b"><div class="doa-k">Lightning</div><div class="doa-v">satoshi-ledger@walletofsatoshi.com</div></div><button class="doa-btn" onclick="copiarEndereco(this)">Copiar</button></div><div class="doa"><img src="data:image/png;base64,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" alt="Onchain"><div class="doa-b"><div class="doa-k">Onchain</div><div class="doa-v">bc1qkc9642xfae387gkle5tztg4vj0t97y5uf3qwnm</div></div><button class="doa-btn" onclick="copiarEndereco(this)">Copiar</button></div><div class="doa"><img src="data:image/png;base64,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" alt="Liquid"><div class="doa-b"><div class="doa-k">Liquid</div><div class="doa-v">lq1qqvlv296ku7dhv98lnla3xtlkf436jxkvdk8xnyxnlkz7kywd8j8w0haehq8meh4u3tdeytkxt9yv9u3wyjalkl26ccqch6g2k</div></div><button class="doa-btn" onclick="copiarEndereco(this)">Copiar</button></div><div class="doa"><svg viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#32BCAD"/><path d="M12 3.6 8.9 6.7a1.5 1.5 0 0 0 0 2.1l3.1 3.1 3.1-3.1a1.5 1.5 0 0 0 0-2.1Z" fill="#fff"/><path d="M12 20.4 8.9 17.3a1.5 1.5 0 0 1 0-2.1l3.1-3.1 3.1 3.1a1.5 1.5 0 0 1 0 2.1Z" fill="#fff"/><path d="M3.6 12 6.7 8.9a1.5 1.5 0 0 1 2.1 0l3.1 3.1-3.1 3.1a1.5 1.5 0 0 1-2.1 0Z" fill="#fff" opacity=".7"/><path d="M20.4 12 17.3 15.1a1.5 1.5 0 0 1-2.1 0L12.1 12l3.1-3.1a1.5 1.5 0 0 1 2.1 0Z" fill="#fff" opacity=".7"/></svg><div class="doa-b"><div class="doa-k">Pix</div><div class="doa-v">9eb344ac-d9b2-4ce3-a138-824447692eff</div></div><button class="doa-btn" onclick="copiarEndereco(this)">Copiar</button></div><div class="sobre-p" style="font-size:9px;margin:9px 0 0">Contribuição voluntária, sem contrapartida. O projeto continua aberto e gratuito.</div><div class="sobre-sec"><div class="sobre-lbl">Novidades</div><div id="relList"></div></div></div><div class="modal-actions" style="flex:none;margin:12px 20px 0"><button class="soft-btn" onclick="closeModal('relModal')">Fechar</button></div></div></div></div>
 
@@ -1739,7 +1737,7 @@
       <div class="field"><label>Investidor</label><input id="irpfEditInvestor" maxlength="50" placeholder="Investidor" oninput="clearIrpfError()"></div>
       <div class="field full"><div class="form-help tax-warn" id="irpfEditError" style="display:none"></div></div>
       <div class="field"><label>Cotação do Bitcoin em dólar</label><input type="number" id="irpfEditPrice" step="any" min="0" oninput="irpfPriceEdited()"></div>
-      <div class="field"><label>Câmbio real/dólar</label><input type="text" inputmode="decimal" id="irpfEditFx" placeholder="Ex.: 5,7407" oninput="irpfFxEdited()"></div>
+      <div class="field" id="tradeFxField"><label>Câmbio real/dólar</label><input type="text" inputmode="decimal" id="irpfEditFx" placeholder="Ex.: 5,7407" oninput="irpfFxEdited()"></div>
       <div class="field full"><label id="irpfEditQtyLabel">Quantidade comprada (BTC)</label><input type="text" inputmode="decimal" id="irpfEditQty" oninput="updateIrpfHint()"></div>
       <div class="field full"><label>Observação</label><input id="irpfEditNote" maxlength="60" placeholder="Ex.: valor declarado na DARF"></div>
       <div class="field full"><div class="form-help" id="irpfEditPriceHint"></div></div>
@@ -4696,11 +4694,13 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const el=$('goalComposition'); if(!el)return;
     el.style.display=aq?'grid':'none';
     if(!aq){el.innerHTML='';return;}
-    const fmt=v=>Math.abs(v).toFixed(6).replace(/\.?0+$/,'').replace('.',',');
+    const fmt=v=>Math.abs(v).toFixed(8).replace('.',',');
     const sinal=v=>v<0?'−':'';
     const neg=aq.raw<0;
+    const total=ledger+aq.positive;
     el.innerHTML='<div class="goal-comp-row"><span><i class="goal-comp-dot"></i>Movimentações</span><b>'+fmt(ledger)+' BTC</b></div>'+
       '<div class="goal-comp-row aave'+(neg?' neg':'')+'"><span><i class="goal-comp-dot aave"></i>Equity Aave</span><b>'+sinal(aq.raw)+fmt(aq.raw)+' BTC</b></div>'+
+      '<div class="goal-comp-row total"><span>Total</span><b>'+fmt(total)+' BTC</b></div>'+
       (neg?'<div class="goal-comp-alert">Dívida maior que o colateral: equity negativo. A meta usa 0 deste saldo.</div>':'');
   }
   // Caixa do investidor selecionado (atribuído no servidor; Σ = global).
@@ -4734,7 +4734,6 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const totalWealthUsd=p.value+aaveEquityUsd+cashUsdHero;
     const totalWealthBrl=n(p.valueBrl||p.value*fxHero)+aaveEquityUsd*fxHero+cashBrlHero;
     $('heroValue').textContent=state.currency==='BTC'?totalBtc.toFixed(8)+' BTC':(state.currency==='BRL'?directMoney(totalWealthBrl,'BRL'):money(totalWealthUsd,'USD'));
-    $('heroBtc').textContent=totalBtc.toFixed(8)+' BTC';
     if($('goalScope'))$('goalScope').innerHTML=state.investor==='all'?'':'(meta de <span class="priv-id">'+esc(state.investor)+'</span>)';
     // Selo de variação (percentual sobre o capital líquido investido).
     $('heroSeal').className='hero-seal'+(up?'':' down');
@@ -6860,10 +6859,10 @@ function filterTradeRange(rows){
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.fullChart)closeChartFull()});
     const cf=$('chartFull');if(cf)cf.addEventListener('click',e=>{if(e.target===cf)closeChartFull()});
     ['tradePrice','tradeAmount','tradeCurrency'].forEach(id=>$(id).addEventListener('input',updateEstimate));
-    ['tradeType','tradeDate'].forEach(id=>{const el=$(id);if(el)el.addEventListener('change',updateEstimate)});
+    ['tradeType','tradeDate'].forEach(id=>{const el=$(id);if(el)el.addEventListener('change',updateEstimate)});{const ti=$('tradeInvestor');if(ti){ti.addEventListener('change',updateTradeCoinDelta);ti.addEventListener('input',updateTradeCoinDelta)}}
     {const ti=$('tradeInvestor');if(ti)ti.addEventListener('input',updateEstimate)}
     {const td=$('tradeDate');if(td)td.addEventListener('change',function(){syncTradeDateQuote_()})}
-    {const tt=$('tradeType');if(tt)tt.addEventListener('change',function(){syncOriginField();const fxEl=$('tradeFx');if(fxEl&&fxEl.dataset.manual!=='1'&&fxEl.dataset.source!=='manual')syncTradeFxFromDate();else updateEstimate()})}
+    {const tt=$('tradeType');if(tt)tt.addEventListener('change',function(){syncTradeTypeFields();if(isCoinTrade_())return;syncOriginField();const fxEl=$('tradeFx');if(fxEl&&fxEl.dataset.manual!=='1'&&fxEl.dataset.source!=='manual')syncTradeFxFromDate();else updateEstimate()})}
     const cc=$('cashCurrency');if(cc)cc.addEventListener('change',updateCashModal);const ct=$('cashTarget');if(ct)ct.addEventListener('input',updateCashDelta);}
   function setActive(id,value){document.querySelectorAll('#'+id+' .seg-btn').forEach(b=>b.classList.toggle('active',b.dataset.value===value))}
   function fmtRangeShort(iso){const d=parseDate(iso);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}
@@ -7131,7 +7130,7 @@ function filterTradeRange(rows){
     rotuloPrecoCurto_();
     try{const res=await gas('getBtcPriceForDate',date);if(el.dataset.manual==='1')return;if(($('tradeDate')&&$('tradeDate').value)!==date)return;if(res&&res.ok&&n(res.price)>0)aplicarPrecoHistorico_(n(res.price),res.date||date,res.source||'server');else{const local=precoBtcHistorico_(date);if(local)aplicarPrecoHistorico_(local.price,local.date,'daily');else el.dataset.source='missing'}}catch(e){if(($('tradeDate')&&$('tradeDate').value)!==date)return;const local2=precoBtcHistorico_(date);if(local2)aplicarPrecoHistorico_(local2.price,local2.date,'daily');else el.dataset.source='missing'}
     if(el.dataset.source!=='loading'&&($('tradeDate')&&$('tradeDate').value)===date)_priceSyncPendente='';
-    const sbDone=$('saveTradeBtn');if(sbDone&&!_priceSyncPendente){sbDone.disabled=false;sbDone.textContent='Salvar'}
+    const sbDone=$('saveTradeBtn');if(sbDone&&!_priceSyncPendente){sbDone.disabled=false;sbDone.textContent=isCoinTrade_()?'Salvar ajuste':'Salvar'}
     updateEstimate();
   }
   let _priceSyncPendente='';
@@ -7201,7 +7200,7 @@ function filterTradeRange(rows){
       await syncTradeFxFromDate();await syncTradePriceFromDate();return;
     }
     if(prEl.dataset.source!=='loading')_priceSyncPendente='';
-    const sbDoneQ=$('saveTradeBtn');if(sbDoneQ&&!_priceSyncPendente){sbDoneQ.disabled=false;sbDoneQ.textContent='Salvar'}
+    const sbDoneQ=$('saveTradeBtn');if(sbDoneQ&&!_priceSyncPendente){sbDoneQ.disabled=false;sbDoneQ.textContent=isCoinTrade_()?'Salvar ajuste':'Salvar'}
     updateEstimate();
   }
   async function syncTradeFxFromDate(){
@@ -7274,7 +7273,7 @@ function filterTradeRange(rows){
     if(state.tradePriceRef&&n(state.tradePriceRef.price)>0&&$('tradePrice').dataset.manual!=='1')aplicarPrecoHistorico_(state.tradePriceRef.price,state.tradePriceRef.date,state.tradePriceRef.source);
     updateEstimate();
   }
-  function openTradeModal(){if(!state.data)return;const sb=$('saveTradeBtn');if(sb){sb.disabled=false;sb.textContent='Salvar'}$('tradeModalTitle').textContent='Nova movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=false;$('tradeRow').value='';$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();$('tradeType').value='buy';$('tradeCurrency').value=state.currency==='BRL'?'BRL':'USD';const invs=[...new Set((state.data.contributions||[]).filter(t=>!isAdjustment(t)&&!isCoinAdjustment(t)).map(t=>String(t.investor||'').trim()).filter(Boolean))];$('tradeInvestor').value=state.investor==='all'?(invs.length===1?invs[0]:''):state.investor;if(!privInputVal_($('tradeInvestor')).trim()&&invs.length===0)$('tradeInvestor').value='Principal';const brl=$('tradeCurrency').value==='BRL';$('tradeFx').value='';$('tradeFx').dataset.source='loading';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=todayIso();setTradeFxHint('Buscando a PTAX de hoje no servidor…','');$('tradePrice').dataset.manual='0';state.tradePriceRef={price:n(state.data.market.btcUsd),date:todayIso(),source:'today'};$('tradePrice').value=brl?'':state.data.market.btcUsd.toFixed(2);$('tradePrice').dataset.source='today';$('tradePrice').dataset.priceDate=todayIso();state.tradeEditQty=0;state.tradeEditSnapAmount='';state.tradeEditSnapPrice='';$('tradeAmount').value='';setTradeOrigin('Novo');rotuloPrecoHistorico_(todayIso(),'today');syncTradeAmountLabel_();$('tradePrice').placeholder=brl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=brl?'Ex.: 2500':'Ex.: 500';state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;updateEstimate();openModal('tradeModal');applyPrivacyTitles();syncTradeFxFromDate()}
+  function openTradeModal(){if(!state.data)return;const sb=$('saveTradeBtn');if(sb){sb.disabled=false;sb.textContent='Salvar'}$('tradeModalTitle').textContent='Nova movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=false;$('tradeRow').value='';$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();$('tradeType').value='buy';$('tradeCurrency').value=state.currency==='BRL'?'BRL':'USD';const invs=[...new Set((state.data.contributions||[]).filter(t=>!isAdjustment(t)&&!isCoinAdjustment(t)).map(t=>String(t.investor||'').trim()).filter(Boolean))];$('tradeInvestor').value=state.investor==='all'?(invs.length===1?invs[0]:''):state.investor;if(!privInputVal_($('tradeInvestor')).trim()&&invs.length===0)$('tradeInvestor').value='Principal';const brl=$('tradeCurrency').value==='BRL';$('tradeFx').value='';$('tradeFx').dataset.source='loading';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=todayIso();setTradeFxHint('Buscando a PTAX de hoje no servidor…','');$('tradePrice').dataset.manual='0';state.tradePriceRef={price:n(state.data.market.btcUsd),date:todayIso(),source:'today'};$('tradePrice').value=brl?'':state.data.market.btcUsd.toFixed(2);$('tradePrice').dataset.source='today';$('tradePrice').dataset.priceDate=todayIso();state.tradeEditQty=0;state.tradeEditSnapAmount='';state.tradeEditSnapPrice='';$('tradeAmount').value='';setTradeOrigin('Novo');rotuloPrecoHistorico_(todayIso(),'today');syncTradeAmountLabel_();$('tradePrice').placeholder=brl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=brl?'Ex.: 2500':'Ex.: 500';state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;if($('tradeCoinTarget'))$('tradeCoinTarget').value='';if($('tradeCoinNote'))$('tradeCoinNote').value='';syncTradeTypeFields();updateEstimate();openModal('tradeModal');applyPrivacyTitles();syncTradeFxFromDate()}
   function tradeRowClick(ev,row){
     if(!row||!ev||!ev.target||!ev.target.closest)return;
     if(ev.target.closest('button,a,input,select,textarea,label'))return;
@@ -7288,7 +7287,18 @@ function filterTradeRange(rows){
     // Linhas Aave (liquidação/parcial/supply) são gerenciadas pelo
     // empréstimo: nunca abrem o modal de edição da movimentação (165).
     if(isAaveManagedTrade_(t)){toast('Movimentação Aave é gerenciada pelo empréstimo e não pode ser editada aqui.','error');return}
-    $('tradeModalTitle').textContent='Editar movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=!!t.irpf;$('tradeRow').value=t.row;$('tradeDate').value=t.date;$('tradeDate').max=todayIso();$('tradeType').value=n(t.amountUsd)>=0?'buy':'sell';const editCurrency=t.currency==='BRL'?'BRL':'USD';$('tradeCurrency').value=editCurrency;let tfx=n(t.usdBrl);if(!(tfx>0)&&editCurrency==='BRL'&&n(t.priceUsd)>0&&n(t.priceBrl)>0)tfx=n(t.priceBrl)/n(t.priceUsd);const fxSalvoEdit=tfx>0;if(!(tfx>0))tfx=0;$('tradeFx').value=tfx>0?tfx.toFixed(4):'';$('tradeFx').dataset.source=fxSalvoEdit?'saved':'loading';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=t.date||'';setTradeFxHint('','');$('tradeInvestor').value=t.investor;const editBrl=editCurrency==='BRL';const editQty=Math.abs(n(t.quantity)),editPriceUsd=n(t.priceUsd)>0?n(t.priceUsd):(editQty>0?Math.abs(n(t.amountUsd))/editQty:0),editPriceBrl=n(t.priceBrl)>0?n(t.priceBrl):(editPriceUsd>0&&tfx>0?editPriceUsd*tfx:0);$('tradePrice').dataset.manual='0';$('tradePrice').dataset.source='saved';$('tradePrice').dataset.priceDate=t.date||'';$('tradePrice').value=(editBrl?editPriceBrl:editPriceUsd).toFixed(2);$('tradeAmount').value=(editBrl?Math.abs(n(t.amountUsd))*tfx:Math.abs(n(t.amountUsd))).toFixed(2);rotuloPrecoHistorico_(t.date,'saved');syncTradeAmountLabel_();$('tradePrice').placeholder=editBrl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=editBrl?'Ex.: 2500':'Ex.: 500';setTradeOrigin(normOrigin(t.origin)==='Especial'?'CaixaEspecial':(normOrigin(t.origin)==='Caixa'?'Caixa':'Novo'));state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;state.tradeEditQty=editQty;state.tradeEditSnapAmount=privInputVal_($('tradeAmount'));state.tradeEditSnapPrice=privInputVal_($('tradePrice'));updateEstimate();openModal('tradeModal');applyPrivacyTitles();if(!fxSalvoEdit)syncTradeFxFromDate()}
+    if(isCoinAdjustment(t)&&!isSupplyOut(t)){
+      $('tradeModalTitle').textContent='Editar ajuste de quantidade BTC';
+      $('tradeRow').value=t.row;$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();
+      $('tradeType').value='coin';$('tradeInvestor').value=t.investor;
+      const posEd=tradePosition_(t.investor,0);
+      $('tradeCoinTarget').value=posEd.qty.toFixed(8);
+      $('tradeCoinNote').value=String(t.note||'').split(' · PM mantido')[0];
+      $('tradeAmount').value='';state.tradeEditQty=0;state.tradeEditSnapAmount='';state.tradeEditSnapPrice='';
+      state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;
+      syncTradeTypeFields();openModal('tradeModal');applyPrivacyTitles();return;
+    }
+    $('tradeModalTitle').textContent='Editar movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=!!t.irpf;$('tradeRow').value=t.row;$('tradeDate').value=t.date;$('tradeDate').max=todayIso();$('tradeType').value=n(t.amountUsd)>=0?'buy':'sell';if($('tradeCoinTarget'))$('tradeCoinTarget').value='';if($('tradeCoinNote'))$('tradeCoinNote').value='';if($('tradeCoinDelta'))$('tradeCoinDelta').textContent='';syncTradeTypeFields();const editCurrency=t.currency==='BRL'?'BRL':'USD';$('tradeCurrency').value=editCurrency;let tfx=n(t.usdBrl);if(!(tfx>0)&&editCurrency==='BRL'&&n(t.priceUsd)>0&&n(t.priceBrl)>0)tfx=n(t.priceBrl)/n(t.priceUsd);const fxSalvoEdit=tfx>0;if(!(tfx>0))tfx=0;$('tradeFx').value=tfx>0?tfx.toFixed(4):'';$('tradeFx').dataset.source=fxSalvoEdit?'saved':'loading';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=t.date||'';setTradeFxHint('','');$('tradeInvestor').value=t.investor;const editBrl=editCurrency==='BRL';const editQty=Math.abs(n(t.quantity)),editPriceUsd=n(t.priceUsd)>0?n(t.priceUsd):(editQty>0?Math.abs(n(t.amountUsd))/editQty:0),editPriceBrl=n(t.priceBrl)>0?n(t.priceBrl):(editPriceUsd>0&&tfx>0?editPriceUsd*tfx:0);$('tradePrice').dataset.manual='0';$('tradePrice').dataset.source='saved';$('tradePrice').dataset.priceDate=t.date||'';$('tradePrice').value=(editBrl?editPriceBrl:editPriceUsd).toFixed(2);$('tradeAmount').value=(editBrl?Math.abs(n(t.amountUsd))*tfx:Math.abs(n(t.amountUsd))).toFixed(2);rotuloPrecoHistorico_(t.date,'saved');syncTradeAmountLabel_();$('tradePrice').placeholder=editBrl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=editBrl?'Ex.: 2500':'Ex.: 500';setTradeOrigin(normOrigin(t.origin)==='Especial'?'CaixaEspecial':(normOrigin(t.origin)==='Caixa'?'Caixa':'Novo'));state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;state.tradeEditQty=editQty;state.tradeEditSnapAmount=privInputVal_($('tradeAmount'));state.tradeEditSnapPrice=privInputVal_($('tradePrice'));updateEstimate();openModal('tradeModal');applyPrivacyTitles();if(!fxSalvoEdit)syncTradeFxFromDate()}
   // Define a origem selecionada nos botões toggle e atualiza a legenda.
   function setTradeOrigin(value){$('tradeOrigin').value=value;document.querySelectorAll('#tradeOriginToggle .origin-opt').forEach(b=>b.classList.toggle('active',b.dataset.value===value));syncOriginField()}
   // O rótulo do valor nomeia a operação (B63): venda não diz "compra".
@@ -7342,6 +7352,7 @@ function filterTradeRange(rows){
   }
 
   function updateEstimate(){
+    if(isCoinTrade_()){updateTradeCoinDelta();return}
     syncOriginField();
     state.tradePreviewStale=false;
     const sbEst=$('saveTradeBtn');
@@ -7543,7 +7554,95 @@ function filterTradeRange(rows){
     el.className='form-help '+(over?'tax-warn':'tax-ok');
     el.innerHTML=reportar?('Vendas reportadas em '+monthName(month)+': <b>'+directMoney(base,'BRL')+'</b> · esta venda: <b>'+directMoney(saleBrl,'BRL')+'</b> · total: <b>'+directMoney(novo,'BRL')+'</b>'+(over?' · <b>passa '+directMoney(round2_(novo-TAX_LIMIT_BRL),'BRL')+'</b> do limite de R$ 35.000':' · dentro do limite de R$ 35.000')    +' · custo fiscal desta venda: <b>'+(chkImpossivel.semCusto?'indisponível (sem custo apurável nesta data)':directMoney(n(detHyp.costBrl),'BRL'))+'</b>'+(chkImpossivel.semCusto?' · lucro/imposto do mês: <b>não apuráveis sem custo</b>':' · lucro do mês: <b>'+directMoney(n(tHyp.realizedBrl),'BRL')+'</b> · imposto estimado: <b>'+directMoney(n(tHyp.imposto),'BRL')+'</b>')):('Vendas reportadas em '+monthName(month)+': <b>'+directMoney(base,'BRL')+'</b> · sem “Reportar à Receita”, esta venda não entra no limite de R$ 35.000 nem no subtotal IRPF.');
   }
+
+  function isCoinTrade_(){return $('tradeType')&&$('tradeType').value==='coin'}
+  function syncTradeTypeFields(){
+    const coin=isCoinTrade_();
+    ['tradeOriginField','tradeIrpfField','tradeCurrencyField','tradePriceField','tradeFxField','tradeAmountField','tradeEstimateField'].forEach(function(id){const el=$(id);if(el)el.style.display=coin?'none':''});
+    const cf=$('tradeCoinFields');if(cf)cf.style.display=coin?'':'none';
+    const dt=$('tradeDate');if(dt){if(coin){dt.value=todayIso();dt.disabled=true}else{dt.disabled=false}}
+    const sb=$('saveTradeBtn');if(sb){if(coin){sb.disabled=false;sb.textContent='Salvar ajuste'}else if(!sb.disabled)sb.textContent='Salvar'}
+    if(coin)updateTradeCoinDelta();
+  }
+  // 170: o corpo visível tem de ser o da operação selecionada. Editar uma
+  // compra/venda depois de usar o Ajuste abria o corpo do ajuste obsoleto
+  // (campos comuns escondidos, data travada) e o Salvar confirmava sem o
+  // usuário ver o que estava salvando.
+  function tradeCorpoCoerente_(){
+    const coin=isCoinTrade_();
+    const cf=$('tradeCoinFields'),af=$('tradeAmountField');
+    const coinVis=cf?cf.style.display!=='none':false;
+    const comumVis=af?af.style.display!=='none':false;
+    return coin?(coinVis&&!comumVis):(!coinVis&&comumVis);
+  }
+  function validarCorpoTrade_(){
+    if(tradeCorpoCoerente_())return true;
+    syncTradeTypeFields();
+    if(!isCoinTrade_())updateEstimate();
+    toast('O formulário foi atualizado para a operação selecionada. Confira os campos e salve novamente.','error');
+    return false;
+  }
+  function tradeCoinPosition_(){
+    const inv=canonInvestorClient_(privInputVal_($('tradeInvestor')))||state.investor;
+    if(!inv||inv==='all')return null;
+    return tradePosition_(inv,n($('tradeRow').value)||0);
+  }
+  function updateTradeCoinDelta(){
+    const el=$('tradeCoinDelta');if(!el)return;
+    const pos=tradeCoinPosition_();
+    if($('tradeCoinCurrent'))$('tradeCoinCurrent').value=pos?pos.qty.toFixed(8)+' BTC':'—';
+    if($('tradeCoinAvg'))$('tradeCoinAvg').value=pos?money(pos.avg,'USD'):'—';
+    if(!pos){el.textContent='Selecione o investidor para ajustar a quantidade.';return}
+    const raw=privInputVal_($('tradeCoinTarget'));
+    if(String(raw).trim()===''){el.textContent='';return}
+    const parsed=parseNum_(raw);if(!parsed.ok){el.textContent=parsed.error;return}
+    const alvo=Math.max(0,parsed.value),delta=alvo-pos.qty;
+    if(Math.abs(delta)<1e-8){el.textContent='A quantidade já é essa.';return}
+    const sats=Math.round(Math.abs(delta)*1e8).toLocaleString('pt-BR');
+    const deltaCusto=pos.avg*delta;
+    el.textContent=(delta>0?'Vai adicionar ':'Vai remover ')+Math.abs(delta).toFixed(8)+' BTC ('+sats+' sats) · PM mantido '+money(pos.avg,'USD')+' · custo '+(deltaCusto>=0?'+':'-')+money(Math.abs(deltaCusto),'USD')+'.';
+  }
+  async function saveTradeCoin(){
+    if(!validarCorpoTrade_())return;
+    const btn=$('saveTradeBtn');
+    const inv=canonInvestorClient_(privInputVal_($('tradeInvestor')));
+    if(!inv){toast('Informe o investidor do ajuste.','error');return}
+    const alvo=privInputVal_($('tradeCoinTarget'));
+    if(String(alvo).trim()===''){toast('Informe a quantidade real de BTC.','error');return}
+    const parsed=parseNum_(alvo);if(!parsed.ok){toast(parsed.error,'error');return}
+    if(parsed.value<0){toast('A quantidade não pode ser negativa.','error');return}
+    const pos=tradeCoinPosition_();
+    if(pos&&Math.abs(parsed.value-pos.qty)<1e-8&&!n($('tradeRow').value)){toast('A quantidade já é essa.','error');return}
+    btn.disabled=true;btn.textContent='Salvando…';
+    try{
+      const res=await gasLong('adjustCoin',{targetQty:parsed.value,investor:inv,note:privInputVal_($('tradeCoinNote')).trim(),replaceRow:n($('tradeRow').value)||undefined});
+      aplicarLedgerResposta_(res);
+      closeModal('tradeModal');
+      const esperadoQ=res&&res.position?n(res.position.quantityBtc):null;
+      const confirmado=await refreshVerificado_(res,function(){
+        if(esperadoQ===null)return true;
+        const pos2=tradePosition_(inv,0);
+        return Math.abs(n(pos2.qty)-esperadoQ)<1e-8;
+      });
+      state.tradeOp='coin';const opSel=$('tradeOpFilter');if(opSel){syncTradeOpOptions_();opSel.value='coin'}renderTrades();
+      toast(confirmado?res.message:'Ajuste gravado, mas a tela não confirmou a nova quantidade. Recarregue a página.',confirmado?'ok':'error');
+    }catch(e){
+      let confirmadoCatch=false;
+      for(let i=0;i<4&&!confirmadoCatch;i++){
+        if(i>0)await new Promise(function(r){setTimeout(r,800*i)});
+        const rec=await refreshData(true,true,true);
+        if(!rec)continue;
+        const posC=tradePosition_(inv,0);
+        if(Math.abs(n(posC.qty)-parsed.value)<1e-8)confirmadoCatch=true;
+      }
+      if(confirmadoCatch){closeModal('tradeModal');state.tradeOp='coin';const opSel2=$('tradeOpFilter');if(opSel2){syncTradeOpOptions_();opSel2.value='coin'}renderTrades()}
+      toast(confirmadoCatch?'A resposta se perdeu, mas a tela confirmou a nova quantidade de BTC.':e.message,confirmadoCatch?'ok':'error');
+    }
+    finally{btn.disabled=false;btn.textContent='Salvar ajuste'}
+  }
   function saveTrade(){
+    if(!validarCorpoTrade_())return;
+    if(isCoinTrade_()){saveTradeCoin();return}
     const btn=$('saveTradeBtn'),isSell=$('tradeType').value==='sell',rawOrigin=$('tradeOrigin').value,special=(!isSell&&rawOrigin==='CaixaEspecial'),origin=isSell?'Novo':(rawOrigin==='CaixaEspecial'?'Caixa':rawOrigin),payload={row:n($('tradeRow').value)||undefined,date:$('tradeDate').value,type:$('tradeType').value,currency:$('tradeCurrency').value,price:0,amount:0,investor:canonInvestorClient_(privInputVal_($('tradeInvestor'))),irpf:!!($('tradeIrpf')&&$('tradeIrpf').checked),origin:origin,special:special,requestId:state.tradeRequestId||undefined};
     if(!payload.investor){toast('Informe o investidor da movimentação.','error');return}
     const priceP=parseNum_(privInputVal_($('tradePrice'))),amountP=parseNum_(privInputVal_($('tradeAmount'))),fxP=parseNum_(privInputVal_($('tradeFx')));
@@ -7748,72 +7847,6 @@ function filterTradeRange(rows){
   function updateCashDelta(){const cur=$('cashCurrency').value,target=$('cashTarget').value;const el=$('cashDelta');if(!el)return;if(String(target).trim()===''){el.textContent='';return}const p=parseNum_(target);if(!p.ok){el.textContent=p.error;return}const delta=p.value-cashBalanceIn(cur);el.textContent='Interpretado: '+directMoney(p.value,cur)+' · '+(delta>=0?'vai adicionar ':'vai remover ')+directMoney(Math.abs(delta),cur)+'.'}
   async function saveCash(){const btn=$('saveCashBtn'),target=$('cashTarget').value;if(String(target).trim()===''){toast('Informe o novo valor do caixa.','error');return}const p=parseNum_(target);if(!p.ok){toast(p.error,'error');return}const payload={targetBalance:p.value,currency:$('cashCurrency').value,note:$('cashNote').value.trim()};btn.disabled=true;btn.textContent='Salvando…';try{const res=await gas('adjustCash',payload);aplicarLedgerResposta_(res);toast(res.message);closeModal('cashModal');const esperado=res&&res.cash?n(res.cash.balanceUsd):null;const confirmado=await refreshVerificado_(res,function(){return esperado===null||(state.data&&state.data.cash&&Math.abs(n(state.data.cash.balanceUsd)-esperado)<0.005)});if(!confirmado)toast('Ajuste de caixa gravado, mas a tela não confirmou o novo saldo. Recarregue a página antes de ajustar de novo.','error')}catch(e){const fxCatch=n(state.data&&state.data.market&&state.data.market.usdBrl)||1;const esperadoCatch=payload.currency==='BRL'?p.value/fxCatch:p.value;const recCatch=await refreshVerificado_({},function(){return state.data&&state.data.cash&&Math.abs(n(state.data.cash.balanceUsd)-esperadoCatch)<Math.max(0.01,esperadoCatch*0.01)});toast(recCatch?'A resposta se perdeu, mas a tela confirmou o novo saldo do caixa.':e.message,recCatch?'ok':'error')}finally{btn.disabled=false;btn.textContent='Salvar ajuste'}}
 
-  function openCoinModal(){
-    if(!state.data)return;
-    const p=state.view&&state.view.position?state.view.position:null;
-    if(!p)return;
-    $('coinCurrent').value=p.qty.toFixed(8)+' BTC';
-    $('coinAvg').value=money(p.avg,'USD');
-    $('coinTarget').value='';
-    $('coinNote').value='';
-    $('coinDelta').textContent='';
-    openModal('coinModal');
-    applyPrivacyTitles();
-  }
-  function updateCoinDelta(){
-    const el=$('coinDelta');if(!el)return;
-    const p=state.view&&state.view.position?state.view.position:null;if(!p)return;
-    const raw=privInputVal_($('coinTarget'));
-    if(String(raw).trim()===''){el.textContent='';return}
-    const parsed=parseNum_(raw);if(!parsed.ok){el.textContent=parsed.error;return}
-    const alvo=Math.max(0,parsed.value),delta=alvo-p.qty;
-    if(Math.abs(delta)<1e-8){el.textContent='A quantidade já é essa.';return}
-    const sats=Math.round(Math.abs(delta)*1e8).toLocaleString('pt-BR');
-    const novoPm=p.avg;
-    const custoDepois=novoPm*(p.qty+delta);
-    const deltaCusto=custoDepois-p.cost;
-    el.textContent=(delta>0?'Vai adicionar ':'Vai remover ')+Math.abs(delta).toFixed(8)+' BTC ('+sats+' sats) · PM mantido '+money(novoPm,'USD')+' · custo '+(deltaCusto>=0?'+':'-')+money(Math.abs(deltaCusto),'USD')+'.';
-  }
-  async function saveCoin(){
-    const btn=$('saveCoinBtn'),alvo=privInputVal_($('coinTarget'));
-    if(String(alvo).trim()===''){toast('Informe a quantidade real de BTC.','error');return}
-    const parsed=parseNum_(alvo);if(!parsed.ok){toast(parsed.error,'error');return}
-    btn.disabled=true;btn.textContent='Salvando…';
-    try{
-      const res=await gasLong('adjustCoin',{targetQty:parsed.value,investor:state.investor,note:privInputVal_($('coinNote')).trim()});
-      // Aplica o ledger da resposta na hora (BTC novo já na tela) e só
-      // então confere contra a posição devolvida pelo servidor.
-      aplicarLedgerResposta_(res);
-      closeModal('coinModal');
-      const esperadoQ=res&&res.position?n(res.position.quantityBtc):null;
-      const confirmado=await refreshVerificado_(res,function(){
-        if(esperadoQ===null)return true;
-        const pos=state.view&&state.view.position;
-        const qtdTela=pos?n(pos.qty):null;
-        return qtdTela!==null&&Math.abs(qtdTela-esperadoQ)<1e-8;
-      });
-      toast(confirmado?res.message:'Ajuste gravado, mas a tela não confirmou a nova quantidade. Recarregue a página.',confirmado?'ok':'error');
-    }catch(e){
-      // O commit do servidor pode terminar depois das primeiras leituras:
-      // espera crescente entre tentativas antes de declarar falha.
-      let confirmadoCatch=false;
-      for(let i=0;i<4&&!confirmadoCatch;i++){
-        if(i>0)await new Promise(function(r){setTimeout(r,800*i)});
-        const rec=await refreshData(true,true,true);
-        if(!rec)continue;
-        const posC=state.view&&state.view.position;
-        if(posC&&Math.abs(n(posC.qty)-parsed.value)<1e-8)confirmadoCatch=true;
-      }
-      toast(confirmadoCatch?'A resposta se perdeu, mas a tela confirmou a nova quantidade de BTC.':e.message,confirmadoCatch?'ok':'error');
-    }
-    finally{btn.disabled=false;btn.textContent='Salvar ajuste'}
-  }
-
-  // ---- Modal de ajuda do DCA (sobreposto) ------------------------------------
-  // ===========================================================================
-  // NOTIFICAÇÕES (canais + tipos)
-  // ===========================================================================
-  // ---- Meta de BTC: edição manual (vazio = automática) --------------------
   function goalAuto_(qty){
     const q=Math.max(0,n(qty));
     const g=(Math.floor((q+1e-9)/GOAL_STEP)+1)*GOAL_STEP;
@@ -7822,9 +7855,35 @@ function filterTradeRange(rows){
   function openAaveHelp(){openModal('aaveHelpModal')}
 
   // ---- Novidades (release notes) -------------------------------------------
-  // Só entra aqui o que muda o USO: recurso novo, funcionalidade, regra de
-  // cálculo. Ajuste de cor, botão, espaçamento e afins fica no CHANGELOG.
+  // Fonte automática: ao abrir o Sobre, o dashboard busca as entradas
+  // recentes do CHANGELOG.md público no GitHub (novidadesRecentes), a
+  // mesma fonte do Upgrade — cada nova versão aparece sem editar esta
+  // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
+  // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.5.55',d:'14/12',t:'Movimentações e bases de custo mais limpas',b:[
+      'Movimentações abre em compras e vendas comuns, sem pares Aave.',
+      'Filtros só mostram categorias com registros na visão atual.',
+      'Linha do patrimônio não passa sobre os valores; no celular, bases de custo só em cards.',
+      'Selo Empréstimo Aave sem o valor da dívida.']},
+    {v:'4.5.54',d:'14/12',t:'Câmbio, fiscal, privacidade e formulários revisados',b:[
+      'Variação vs hoje e preços em reais usam a moeda e o câmbio da linha.',
+      'Card de vendas do mês só aparece quando há venda no mês.',
+      'Privacidade mascara também ajudas, campos de edição e análise detalhada.',
+      'Formulários carregam cotação e câmbio automaticamente, sem botões de prévia.']},
+    {v:'4.5.53',d:'14/12',t:'Aave por ciclo fechado e mensal de 12 meses',b:[
+      'Histórico Aave usa retrato fechado por ciclo; parciais não mudam depois do total.',
+      'Prévias fiscais e de edição usam o mesmo cálculo do salvamento.',
+      'Mensal mostra os últimos 12 meses, com “Ver histórico completo” para expandir.',
+      'Restore preserva sua privacidade; gráfico de 1 dia desenha o ponto.']},
+    {v:'4.5.52',d:'14/12',t:'Contagem do halving preparada ao abrir',b:[
+      'O cache do halving é aquecido no carregamento do dashboard.']},
+    {v:'4.5.51',d:'14/12',t:'Etiqueta de versão do lote seguro corrigida',b:[
+      'Código do lote seguro publicado com a versão correta, sem mudar cálculo.']},
+    {v:'4.5.50',d:'14/12',t:'Lote seguro completo: histórico, fiscal e gráficos',b:[
+      'Histórico Aave, DCA, câmbio, fiscal, refresh e gráficos revisados.']},
+    {v:'4.5.49',d:'14/12',t:'Primeira parte do lote seguro aplicada',b:[
+      'Correções 01–56 aplicadas sobre a 4.5.48.']},
     {v:'4.5.48',d:'13/12',t:'Capital alocado sem duplicar saldo existente',b:[
       'Saída para supply gera crédito pelo custo PM removido.',
       'Compra de liquidação abate o crédito antes do gross.',
@@ -7832,6 +7891,9 @@ function filterTradeRange(rows){
     {v:'4.5.47',d:'13/12',t:'P&L realizado inclui parcial Aave',b:[
       'Par compra/venda parcial entra no realizado isolado.',
       'Não altera quantidade, PM, custo, capital, caixa nem removed comum.']},
+    {v:'4.5.46',d:'13/12',t:'Aave histórico antigo: câmbio/equity/lucro',b:[
+      'Preço do evento, equity e câmbio do histórico antigo recalculados.',
+      'Lucro/ROI/lucro BTC do backfill sobre o aporte total.']},
     {v:'4.5.45',d:'13/12',t:'Fiscal: prévia/salvar só Reportar',b:[
       'Prévia e aviso de limite ignoram venda sem Reportar.',
       'Origem no detalhe: Comum · reportar / Comum · não reportar.',
@@ -8784,16 +8846,32 @@ function filterTradeRange(rows){
     } catch (e) { falhou(); }
   }
 
+  function renderNovidades_(lista){
+    const box=$('relList'); if(!box||!Array.isArray(lista)||!lista.length)return;
+    box.innerHTML=lista.slice(0,10).map(function(n){
+      const itens=Array.isArray(n.b)?n.b:[];
+      return '<div class="rel-item"><div class="rel-ver"><b>v'+esc(n.v)+'</b><span>'+esc(n.d||'')+'</span></div>'+
+        '<div class="rel-body"><strong>'+esc(n.t||'')+'</strong><ul>'+itens.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></div></div>';
+    }).join('')+'<div class="rel-more"><a href="' + REPO_GITHUB_URL + '/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Ver todas as atualizações no GitHub ↗</a></div>';
+  }
+  let _novidadesGithubPromise=null;
+  let _novidadesCache=null; // lista sincronizada do GitHub, em memória
+  function buscarNovidadesGithub_(){
+    if(_novidadesCache)return Promise.resolve(_novidadesCache);
+    if(_novidadesGithubPromise)return _novidadesGithubPromise;
+    _novidadesGithubPromise=gas('novidadesRecentes').then(function(r){
+      if(r&&r.ok&&Array.isArray(r.entries)&&r.entries.length){_novidadesCache=r.entries;renderNovidades_(_novidadesCache)}
+      return r;
+    }).catch(function(){ return null; }); // sem rede/GitHub: fica o fallback estático
+    return _novidadesGithubPromise;
+  }
   function openReleaseNotes(){
-    const box=$('relList');
-    if(box&&!box.dataset.pronto){
-      box.innerHTML=NOVIDADES.slice(0,10).map(function(n){
-        return '<div class="rel-item"><div class="rel-ver"><b>v'+n.v+'</b><span>'+n.d+'</span></div>'+
-          '<div class="rel-body"><strong>'+esc(n.t)+'</strong><ul>'+n.b.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></div></div>';
-      }).join('')+'<div class="rel-more"><a href="' + REPO_GITHUB_URL + '/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Ver todas as atualizações no GitHub ↗</a></div>';
-      box.dataset.pronto='1';
-    }
+    // Reabrir mantém a lista já sincronizada (cache em memória); sem
+    // cache, mostra o fallback imediato até o GitHub responder.
+    renderNovidades_(_novidadesCache||NOVIDADES);
     openModal('relModal');
+    const sc=document.querySelector('#relModal .sobre-scroll');if(sc)sc.scrollTop=0;
+    buscarNovidadesGithub_(); // atualiza com o CHANGELOG público, se responder
   }
 
   function openGoalModal(){
@@ -9535,7 +9613,7 @@ let _settingsPrefetched = false;
   async function init(){restaurarContexto_();state.theme=localStorage.getItem('satoshi-theme')||'dark';state.privacy=localStorage.getItem('satoshi-privacy')==='true';state.wealthScale='linear';document.body.dataset.theme=state.theme;bindControls();setActive('currencyFilter',state.currency);setActive('periodFilter',state.period);setActive('tradeRangeFilter',state.tradeRange);{const op=$('tradeOpFilter');if(op)op.value=state.tradeOp}syncPeriodLabel();bindExplainers();bindSpecialModal();initPrivacyTitlesObserver();await refreshData()}
 
   // Expõe no escopo global os handlers usados por onclick inline (necessário no iframe do Apps Script).
-  Object.assign(window,{aavePayDateChanged_,goToSection,openTradeModal,editTrade,askDelete,saveTrade,openCoinModal,updateCoinDelta,saveCoin,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,syncIrpfDateQuote_,irpfPriceEdited,irpfFxEdited,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,irParaBackup,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearIrpfPm});
+  Object.assign(window,{aavePayDateChanged_,goToSection,openTradeModal,editTrade,askDelete,saveTrade,updateTradeCoinDelta,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,syncIrpfDateQuote_,irpfPriceEdited,irpfFxEdited,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,irParaBackup,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearIrpfPm});
 
   document.addEventListener('DOMContentLoaded',init);
 </script>

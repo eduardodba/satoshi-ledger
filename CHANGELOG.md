@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.56 · 14/12/2026 — Lote 167–170
+
+- 167: Novidades lidas do CHANGELOG público, com fallback estático.
+- 168: Ajuste de quantidade BTC no formulário de movimentação; hero sem quantidade/lápis.
+- 169: Meta com Total em 8 casas; cache/scroll das Novidades e fallback até 4.5.46.
+- 170: edição pós-ajuste restaura o corpo por tipo e valida operação × corpo.
+
 ## 4.5.55 · 14/12/2026 — Lote 161–166
 
 - 161/162: sparkline do patrimônio confinada; régua de bases oculta no celular.
