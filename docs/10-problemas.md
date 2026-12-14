@@ -26,6 +26,10 @@
 | Valores em R$ errados | cotação do dólar desatualizada | clique em Atualizar (cache de 5 min) |
 | Gráficos vazios | período filtrado sem dados | troque para “Tudo” |
 | “Aba Aportes não encontrada” | abas não criadas | rode `setupProject` |
+| Filtro de Movimentações sem algumas tags | tags só aparecem com registros na visão | troque período/investidor ou use “Todas as operações” |
+| Card de vendas do mês sumiu | não houve venda no mês | comportamento esperado; ele volta na primeira venda |
+| Linha Aave sem Editar/Excluir | linhas geradas pela liquidação são gerenciadas pelo empréstimo | use **Editar empréstimo / Liquidar dívida** |
+| “Limite de 200 versões” | histórico cheio | Histórico do projeto → excluir versões antigas em massa (preserve a em uso) |
 
 ## Planilha
 

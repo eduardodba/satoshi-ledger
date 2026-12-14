@@ -15,14 +15,13 @@ Histórico, IRPF, Caixa, Moedas e Propriedades do script) **não são tocados**.
 2. **Baixe o código mais recente** do diretório **`main`** (não de uma release antiga):
    - arquivos: https://github.com/eduardodba/satoshi-ledger-guia/tree/main/src
    - zip: https://github.com/eduardodba/satoshi-ledger-guia/archive/refs/heads/main.zip
-3. No Apps Script, **substitua os 6 arquivos** da tabela abaixo.
+3. No Apps Script, **substitua os 5 arquivos e o manifesto** da tabela abaixo.
 4. Rode **₿ Satoshi Ledger → Configurar / atualizar projeto**.
 5. **Publique uma nova versão** do web app (`Implantar → Gerenciar implantações`).
 6. Recarregue com cache limpo e confira o selo da versão no rodapé/Sobre.
 
-> **Por que `main` e não Releases?** As releases antigas tinham tags paradas no
-> tempo (a última era 2.73.2). A fonte oficial e sempre atual é `main/src`.
-> Releases novas são só um histórico; o link de download confiável é o `main`.
+> **Por que `main` e não Releases?** A fonte oficial é `main/src`; as releases
+> são histórico. Para instalar, use sempre o diretório `main`.
 
 ---
 
@@ -51,7 +50,7 @@ versão de origem.
 1. Abra o arquivo no GitHub e clique em **Raw**.
 2. No Apps Script, abra o arquivo de mesmo nome.
 3. `Ctrl/Cmd + A` → `Ctrl/Cmd + V` → `Ctrl/Cmd + S`.
-4. Repita para os 6 arquivos.
+4. Repita para os 5 arquivos e o manifesto.
 5. Se algum arquivo não existir no seu projeto, crie com **+ → Script** (`.gs`) ou **+ → HTML** (`Dashboard.html`).
 
 ## 3. Rode o setup
@@ -76,6 +75,9 @@ servindo o código antigo — é o erro mais comum de “atualizei e não mudou 
 - Recarregue com **Ctrl+Shift+R** (ou Cmd+Shift+R).
 - Confira a versão no rodapé/Sobre.
 - Abra **Configurações → Backup e restauração** e faça um backup manual.
+- Abra **Configurações → Automações** e confira os 6 gatilhos ativos.
+- Abra o dashboard no celular uma vez e confira a navegação/anchor.
+- Abra **Configurações → Backup e restauração → Ver backups / restaurar**, selecione um backup e use **Validar** (sem restaurar).
 - Se o Google pedir autorização por escopo novo, aceite; é o seu próprio projeto.
 
 ---
@@ -100,9 +102,9 @@ servindo o código antigo — é o erro mais comum de “atualizei e não mudou 
 
 - [ ] Fiz uma cópia da planilha
 - [ ] Baixei o `main/src` atual
-- [ ] Substituí os 6 arquivos
+- [ ] Substituí os 5 arquivos e o manifesto
 - [ ] Rodei **Configurar / atualizar projeto**
 - [ ] Publiquei **Nova versão** do web app
 - [ ] Recarreguei com cache limpo
 - [ ] Conferi a versão no rodapé/Sobre
-- [ ] Abri o Backup e restaurei um teste
+- [ ] Abri **Ver backups / restaurar** e **validei** um backup (sem restaurar)

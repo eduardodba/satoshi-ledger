@@ -8,7 +8,9 @@ que precisa de um token que *você* cria (veja [`06-telegram.md`](06-telegram.md
 | Serviço | Para que | Precisa de chave? | Limite |
 |---|---|---|---|
 | Coinbase | preço do BTC em USD | não | ~10 req/min (o app usa cache de 5 min) |
-| Coinbase | cotação USD → BRL | não | idem |
+| Banco Central (PTAX) | cotação USD → BRL histórica | não | generoso (cache por ano) |
+| Coinbase | cotação USD → BRL (fallback) | não | idem |
+| Aave | APY, dívida e health factor do empréstimo | não | cache do app |
 | mempool.space | altura do bloco, taxas, hashrate | não | generoso |
 | blockchain.info | altura do bloco (fallback) | não | generoso |
 | bitcoin-data.com | realized price, STH, LTH, MVRV | não | moderado (cache de 6 h) |

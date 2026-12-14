@@ -1,7 +1,8 @@
 # 3. O projeto no Apps Script — o que criar e o que colar
 
-O Apps Script é o “servidor” do projeto. Ele tem **7 arquivos de código** e todos
-precisam ser criados **na mão**, colando o conteúdo de `src/` deste repositório.
+O Apps Script é o “servidor” do projeto. São **5 arquivos de código** mais o
+**manifesto** (`appsscript.json`), todos criados **na mão**, colando o conteúdo
+de `src/` deste repositório.
 
 > Nada é instalado automaticamente. O papel de cada arquivo está na tabela
 > abaixo — siga de cima para baixo.
@@ -13,10 +14,9 @@ precisam ser criados **na mão**, colando o conteúdo de `src/` deste repositór
 | 1 | `Code` | Script | **sim** | [`src/Code.gs`](../src/Code.gs) | motor: menus, gatilhos, preços, posição, DCA |
 | 2 | `Dashboard` | HTML | **sim** | [`src/Dashboard.html`](../src/Dashboard.html) | a interface (dashboard) |
 | 3 | `Email` | Script | **sim** | [`src/Email.gs`](../src/Email.gs) | relatório mensal por email |
-| 4 | `ResumoMensal` | Script | opcional | [`src/ResumoMensal.gs`](../src/ResumoMensal.gs) | resumo mensal com gráficos no Telegram |
-| 5 | `GravaHistoricoDario` | Script | opcional | [`src/GravaHistoricoDario.gs`](../src/GravaHistoricoDario.gs) | grava o histórico do dia à mão |
-| 6 | `GravaHistoricoMensal` | Script | opcional | [`src/GravaHistoricoMensal.gs`](../src/GravaHistoricoMensal.gs) | grava o histórico do mês à mão |
-| 7 | `Cotacao` | Script | opcional | [`src/Cotacao.gs`](../src/Cotacao.gs) | teste da cotação (`COTACAO`) |
+| 4 | `GravaHistoricoMensal` | Script | opcional | [`src/GravaHistoricoMensal.gs`](../src/GravaHistoricoMensal.gs) | grava o histórico do mês à mão |
+| 5 | `Cotacao` | Script | opcional | [`src/Cotacao.gs`](../src/Cotacao.gs) | teste da cotação (`COTACAO`) |
+| 6 | `appsscript.json` | Manifesto | **sim** | [`src/appsscript.json`](../src/appsscript.json) | nome, fuso, permissões e webapp |
 
 > ⚠️ Sem o `Email`, o item **“Enviar relatório mensal por email”** do menu dá
 > erro `function not found`, porque quem chama essa função é o `Code`.
@@ -45,21 +45,28 @@ do arquivo não importa para o `Code`, só o nome do HTML importa.
 4. Cole o conteúdo de [`src/Dashboard.html`](../src/Dashboard.html).
 5. Salve.
 
-## Passo D — arquivos 3 a 7 (scripts)
+## Passo D — arquivos 3 a 5 (scripts)
 
-Para **cada** um dos cinco restantes:
+Para **cada** um dos três restantes:
 
 1. **Arquivos → + → Script**.
-2. Digite o nome **exato** da tabela (`Email`, `ResumoMensal`,
-   `GravaHistoricoDario`, `GravaHistoricoMensal`, `Cotacao`).
+2. Digite o nome **exato** da tabela (`Email`, `GravaHistoricoMensal`,
+   `Cotacao`).
 3. Apague o conteúdo padrão (`function myFunction() {}`).
 4. Cole o arquivo correspondente de `src/`.
 5. Salve.
 
-> A grafia `GravaHistoricoDario` (sem o “i” em “Diário”) é a original do projeto.
-> Mantenha assim para não confundir quem for te ajudar depois.
 
-## Passo E — rodar a configuração
+## Passo E — aplicar o manifesto (`appsscript.json`)
+
+1. No editor: **Configurações do projeto**.
+2. Marque **Mostrar o arquivo de manifesto `appsscript.json` no editor**.
+3. Abra `appsscript.json` no painel de arquivos, apague o conteúdo e cole o de
+   [`src/appsscript.json`](../src/appsscript.json).
+4. Salve (Ctrl/Cmd + S). Sem isso o webapp fica sem manifesto e o backup pode
+   sair sem código.
+
+## Passo F — rodar a configuração
 
 1. Na barra superior do editor, no seletor de funções, escolha **`setupProject`**.
 2. Clique em **Executar**.
@@ -97,18 +104,17 @@ Depois do `setupProject`, aparece o menu **₿ Satoshi Ledger**:
 > ⚠️ O item **Carregar histórico** só faz sentido **uma vez**, no começo. Rodar de
 > novo é seguro: ele apenas completa o que faltar.
 
-## Passo F — conferir o que foi criado
+## Passo G — conferir o que foi criado
 
-No editor, o painel de arquivos deve mostrar **7 arquivos**:
+No editor, o painel de arquivos deve mostrar **5 scripts + 1 HTML + o manifesto**:
 
 ```
 Code
 Dashboard (HTML)
 Email
-ResumoMensal
-GravaHistoricoDario
 GravaHistoricoMensal
 Cotacao
+appsscript.json
 ```
 
 Se faltar algum, repita o passo correspondente. Arquivo faltando = função não
@@ -161,8 +167,8 @@ executando como o usuário). Se você usar `clasp`, ele substitui o manifesto.
 
 - [ ] `Code` colado
 - [ ] `Dashboard` criado como **HTML** (nome exato)
-- [ ] `Email`, `ResumoMensal`, `GravaHistoricoDario`, `GravaHistoricoMensal`,
-      `Cotacao` criados e colados
-- [ ] 7 arquivos aparecendo no editor
+- [ ] `Email`, `GravaHistoricoMensal` e `Cotacao` criados e colados
+- [ ] `appsscript.json` aplicado pelo editor
+- [ ] 5 scripts + `Dashboard` + manifesto aparecendo no editor
 - [ ] `setupProject` executado sem erro
 - [ ] menu “₿ Satoshi Ledger” na planilha

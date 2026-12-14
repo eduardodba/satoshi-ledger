@@ -33,8 +33,9 @@ com a planilha por baixo.
 2. Menu do navegador → **Adicionar à tela de início**.
 3. Pronto: vira um ícone, abre em tela cheia e funciona como app.
 
-O layout se adapta sozinho (barra inferior com Resumo, Performance, DCA, Análise,
-Mensal e Ledger).
+No celular, o dashboard usa a navegação por âncoras no topo e mantém os ícones
+expostos de configurações, análise, privacidade, tema, relatório fiscal e sobre —
+sem menu “Mais”. O layout se adapta sozinho ao tamanho da tela.
 
 ## Atualizando depois de mexer no código
 
@@ -55,10 +56,18 @@ Implantar**. A URL continua a mesma.
 ## Limite de versões
 
 O Apps Script guarda no máximo **200 versões** por projeto. Se você publica
-muitas atualizações, esse limite chega. Duas saídas:
+muitas atualizações, esse limite chega. Além de usar a **implantação de teste**
+(`/dev`) e manter uma única implantação com “Nova versão”, a saída real é
+**excluir versões antigas**:
 
-- usar a **implantação de teste** (`/dev`) durante o desenvolvimento;
-- manter uma única implantação e sempre criar “Nova versão” nela.
+1. No editor do Apps Script, abra **Histórico do projeto** (ícone de relógio).
+2. Selecione as versões antigas que não estão em uso e use **Excluir versões**
+   (ou **Bulk delete versions**).
+3. Preserve a versão **em uso** e pelo menos **uma de rollback**. Depois, crie a
+   nova versão normalmente.
+
+> Versões excluídas não podem ser restauradas; por isso mantenha sempre a versão
+> atual e uma anterior.
 
 ## Checklist
 

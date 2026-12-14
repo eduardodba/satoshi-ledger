@@ -8,7 +8,7 @@ celular.
 > - 📄 [`src/Code.gs`](../src/Code.gs) → `sendWeeklyDcaAlert()` (alerta de quarta)
 > - 📄 [`src/Code.gs`](../src/Code.gs) → `saveIntegrationSettings()` e `getIntegrationStatus()`
 >   (gravam/lêem token e chat id nas Propriedades do script)
-> - 📄 [`src/ResumoMensal.gs`](../src/ResumoMensal.gs) → envio do resumo com gráficos
+> - 📄 [`src/Email.gs`](../src/Email.gs) → envio do relatório mensal (e-mail/Telegram)
 >
 > **Nada de token no código.** O que você digita nas Configurações vai para
 > `TELEGRAM_TOKEN` e `TELEGRAM_CHAT_ID` nas Propriedades do script.

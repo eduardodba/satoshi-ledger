@@ -34,6 +34,16 @@ Receita”**. Ela passa a aparecer no painel fiscal **e continua** na carteira
 No painel, **+ Nova compra** — informe cotação do BTC (US$) e quantidade. Ela
 **nunca** entra na carteira.
 
+## Vendas, limite e DARF
+
+- Marque **“Reportar para a Receita”** também nas **vendas**. Só as vendas
+  marcadas entram no limite mensal de **R$ 35.000**, no detalhe fiscal e no card
+  de vendas do mês.
+- A **parcial/total Aave** marcada como Reportar também entra no limite e no
+  detalhe fiscal.
+- A prévia mostra o imposto e o vencimento do **DARF** (último dia útil do mês
+  seguinte). Vendas sem a marca ficam fora do limite e do subtotal IRPF.
+
 ## O que o painel mostra
 
 | Campo | Significado |

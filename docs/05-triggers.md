@@ -3,14 +3,13 @@
 > **Onde está no código**
 > - 📄 [`src/Code.gs`](../src/Code.gs) → função **`installTriggers_()`** (cria os gatilhos)
 > - 📄 [`src/Code.gs`](../src/Code.gs) → funções executadas: **`recordDailySnapshot`**, **`sendMonthlyReportIfNeeded`**, **`sendWeeklyDcaAlert`**
-> - 📄 [`src/ResumoMensal.gs`](../src/ResumoMensal.gs) → função **`configurarGatilhoAutom()`** (gatilho opcional extra)
 
 Gatilhos são “despertadores” do Google: rodam uma função do seu script num
 horário definido, mesmo com o navegador fechado.
 
 ## O que é criado automaticamente
 
-Quando você roda **`setupProject`** (passo E do [`03-apps-script.md`](03-apps-script.md)),
+Quando você roda **`setupProject`** (passo F do [`03-apps-script.md`](03-apps-script.md)),
 são criados **seis** gatilhos: cinco em `installTriggers_()` e o do backup em
 `garantirTriggerBackup_()`.
 
@@ -84,16 +83,6 @@ Para mudar:
 
 > `installTriggers_` só cria o que não existe. Se você mudou o horário e não
 > apagou o antigo, os dois continuam ativos — por isso o passo 2.
-
-## Gatilho extra (opcional) — resumo com gráficos no Telegram
-
-O arquivo [`src/ResumoMensal.gs`](../src/ResumoMensal.gs) traz a função
-**`configurarGatilhoAutom()`**, que cria um gatilho para enviar o **resumo mensal
-com gráficos** no Telegram.
-
-**COMO FAZER:** no editor, selecione `configurarGatilhoAutom` e clique em
-**Executar** uma vez. Ela usa as mesmas propriedades `TELEGRAM_TOKEN` e
-`TELEGRAM_CHAT_ID` (veja [`06-telegram.md`](06-telegram.md)).
 
 ## Limites que você deve conhecer
 

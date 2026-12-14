@@ -16,14 +16,14 @@
 > essa relação — veja a regra de ouro em [`01-planilha.md`](01-planilha.md).
 
 ## Fluxo básico
-## Fluxo básico
 
 1. **Comprou BTC?** Abra o dashboard → **+ Movimentação** → preencha → Salvar.
 2. **Vendeu?** Mesmo caminho, escolhendo “Venda”.
 3. **Recebeu sats de taxa/poeira?** Use **Ajuste de BTC** (não é compra).
 4. **O caixa não bate?** Use **Ajuste de caixa** (não é compra).
 
-O dashboard recalcula tudo sozinho ao salvar.
+O dashboard recalcula tudo sozinho ao salvar. As explicações dos cards abrem
+pelo botão **?** em círculo (não pelo antigo “i”).
 
 ## Os campos do formulário
 
@@ -44,7 +44,7 @@ O dashboard recalcula tudo sozinho ao salvar.
   *Valor da movimentação* na hora; o rótulo passa a mostrar `(R$)`.
 - A tabela de **Movimentações** tem uma coluna **Dólar** com a cotação USD→BRL do
   dia de cada operação. No celular ela aparece junto do preço: `$99.367,42 /BTC · R$ 5,42`.
-- No **modo bandido**, o resumo mostra quatro números: **BTC declarado**,
+- No **modo fiscal / relatório para a Receita**, o resumo mostra **BTC declarado**,
   **total pago**, **total atual** (valor de mercado das mesmas moedas) e **PM do
   BTC** — cada um em US$ e com o equivalente em R$. Abaixo, a valorização do
   período. Cada linha da tabela mostra a cotação do dólar do dia.
@@ -121,11 +121,22 @@ permite corrigir pela edição.
 - **Período** (7D/30D/6M/1A/Tudo) muda os gráficos.
 - **Moeda** (BRL/USD) converte os valores; a quantidade em BTC não muda.
 - **Investidor** filtra por pessoa, quando há mais de uma.
+- **Movimentações** abre em **Compras e vendas comuns (sem Aave)** desde a primeira
+  carga. As linhas geradas pela liquidação/parcial Aave não são editáveis pela
+  tabela; use **Editar empréstimo / Liquidar dívida**.
+- As **tags** do filtro de operações só aparecem para categorias que têm
+  registros na visão atual (investidor + período). Se uma tag sumir, troque o
+  período/investidor ou use **Todas as operações**.
+- O card **Vendas em [mês]** só aparece quando há venda no mês; sem venda, ele
+  não é exibido.
+- O **Mensal** mostra os **últimos 12 meses** por padrão. O botão **Ver histórico
+  completo** expande todos os meses; ele muda para **Mostrar só os últimos 12
+  meses** para recolher.
 
 ## Privacidade
 
-- O botão de **olho** embaralha os valores na tela (útil para mostrar o
-  dashboard sem expor números).
+- O botão de **olho** mascara os valores (borra na tela e oculta os números dos
+  textos de ajuda), útil para mostrar o dashboard sem expor números.
 - O dashboard é publicado como “Somente eu” — ninguém mais acessa pela URL.
 
 ## Rotina sugerida

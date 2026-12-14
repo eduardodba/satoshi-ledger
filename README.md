@@ -12,13 +12,22 @@ a planilha é o banco de dados, o Google Apps Script é o servidor e o dashboard
 uma página web publicada por ele (funciona no computador e no celular).
 
 Este repositório é um **guia de montagem do zero**, para quem nunca programou.
-Você vai copiar seis arquivos de código (os cinco scripts e o manifesto), colar no Google, publicar e usar. Nenhuma
+Você vai copiar cinco scripts e o manifesto, colar no Google, publicar e usar. Nenhuma
 assinatura, nenhum servidor, nenhum cartão de crédito — só uma conta Google
 (e, opcionalmente, um bot no Telegram).
 
 > **Escopo:** o projeto é feito **exclusivamente para Bitcoin**. Não há suporte a
 > outras criptomoedas, corretoras ou ativos. Tudo é contado em BTC e convertido
 > para dólar e real.
+
+---
+
+## Índice
+
+- [O que você vai ter](#o-que-você-vai-ter-no-final)
+- [Instalação](#antes-de-começar) · [Passo 1](#passo-1--criar-a-planilha) · [Passo 2](#passo-2--criar-o-projeto-no-google-apps-script) · [Passo 3](#passo-3--configurar-o-projeto) · [Passo 4](#passo-4--publicar-o-dashboard-web-app)
+- [Atualizar](#já-tem-instalado-atualizar) · [Telas](#telas-do-dashboard) · [Backup](#backup-e-recuperação) · [Problemas](#problemas-comuns)
+- [Privacidade e seus dados](#privacidade-e-seus-dados)
 
 ---
 
@@ -81,7 +90,7 @@ chave de API paga ou conhecimento em programação.
 | O que | Onde | Ação |
 |---|---|---|
 | 4 abas com cabeçalhos | Google Sheets | **CRIAR** |
-| 6 arquivos de código | Apps Script | **CRIAR + COLAR** (conteúdo de `src/`) |
+| 5 arquivos de código + manifesto | Apps Script | **CRIAR + COLAR** (conteúdo de `src/`) |
 | Fuso horário | Configurações do projeto | **SUBSTITUIR** (opcional) |
 | Janela do DCA e % do caixa especial | `Code.gs` → `var DCA_PLAN` | **SUBSTITUIR** (opcional) |
 | Token e chat id do Telegram | dashboard → Configurações | **SUBSTITUIR** (opcional) |
@@ -141,8 +150,10 @@ Cada documento abaixo repete esses apontamentos no ponto exato, com o bloco
    `Email`, `GravaHistoricoMensal`,
    `Cotacao`. Cole o arquivo de mesmo nome de `src/`.
 
-> Só `Code`, `Dashboard` e `Email` são obrigatórios. Os outros três habilitam
-> recursos opcionais (resumo no Telegram e gravação manual de histórico).
+> Só `Code`, `Dashboard` e `Email` são obrigatórios. `GravaHistoricoMensal` e
+> `Cotacao` são opcionais (os outros dois habilitam gravação manual de histórico e
+> teste de cotação). No upgrade, substitua todos os arquivos que existirem no
+> projeto; o recomendado é substituir os 5 para não misturar versões.
 
 7. Salve (Ctrl/Cmd + S).
 
@@ -151,6 +162,16 @@ Cada documento abaixo repete esses apontamentos no ponto exato, com o bloco
 
 Se preferir usar o `clasp` (linha de comando) ou quiser entender o que cada
 arquivo faz: [`docs/03-apps-script.md`](docs/03-apps-script.md)
+
+## Passo 2.5 — Aplicar o manifesto (`appsscript.json`)
+
+1. No editor: **Configurações do projeto**.
+2. Marque **Mostrar o arquivo de manifesto `appsscript.json` no editor**.
+3. Abra `appsscript.json`, apague o conteúdo e cole o de [`src/appsscript.json`](src/appsscript.json).
+4. Salve (Ctrl/Cmd + S).
+
+O manifesto define nome, fuso, permissões e o webapp. Sem ele, o backup pode sair
+sem os arquivos de código.
 
 ---
 
@@ -322,6 +343,14 @@ médio do que foi declarado.
 📖 [`docs/09-modo-fiscal.md`](docs/09-modo-fiscal.md)
 
 ---
+
+## Privacidade e seus dados
+
+Tudo fica na **sua conta Google**: a planilha, as propriedades do script e os
+backups no seu Drive. O projeto não envia dados para servidores próprios nem
+compartilha sua carteira. Mantenha a implantação como **“Somente eu”** e nunca
+publique com “Qualquer pessoa”. A planilha tem trava de dono; não compartilhe o
+arquivo com edição para terceiros.
 
 ## Como a versão é numerada
 
@@ -504,8 +533,8 @@ images/                    → capturas com dados fictícios
 Se tudo estiver certo, estes itens passam:
 
 - [ ] as 4 abas existem com os cabeçalhos exatos
-- [ ] os 6 arquivos de script estão no projeto (`Code`, `Dashboard`, `Email`,
-      `GravaHistoricoMensal`, `Cotacao`)
+- [ ] os 5 arquivos estão no projeto (`Code`, `Dashboard`, `Email`,
+      `GravaHistoricoMensal`, `Cotacao`) e o manifesto `appsscript.json` foi aplicado
 - [ ] `setupProject` roda sem erro e o menu **₿ Satoshi Ledger** aparece
 - [ ] a URL `/exec` abre o dashboard e mostra seus números
 - [ ] em **Gatilhos** aparecem **6 automações** (snapshot 21h, relatório 22h, DCA quarta, Aave de hora em hora, resumo domingo, backup 3h)
@@ -519,7 +548,7 @@ Se algum item falhar, veja [`docs/10-problemas.md`](docs/10-problemas.md).
 | Etapa | Tempo |
 |---|---|
 | planilha + abas | 5 min |
-| colar os 6 arquivos | 10 min |
+| colar os 5 arquivos + manifesto | 10 min |
 | autorizar + `setupProject` | 5 min |
 | publicar o web app | 3 min |
 | Telegram (opcional) | 10 min |
