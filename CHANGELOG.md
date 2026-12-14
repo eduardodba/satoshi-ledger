@@ -19,6 +19,11 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.51 · 14/12/2026 — Correção de versão do lote seguro
+
+- Código do lote seguro (01–108) publicado com a etiqueta correta.
+- Sem alteração de cálculo nesta versão.
+
 ## 4.5.50 · 14/12/2026 — Lote seguro Nível 2 (57–108)
 
 - Aplicados os 52 problemas restantes (57–108), com adaptação de contexto.
