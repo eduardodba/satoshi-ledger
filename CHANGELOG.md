@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.53 · 14/12/2026 — Lote 109–144 + melhoria 139
+
+- D1–D5 e problemas 109–144 aplicados na ordem do README.
+- 10 patches aplicados limpos sobre a v4.5.52.
+- Melhoria 139: mensal mostra 12 meses por padrão, com “Ver histórico completo” para expandir/recolher.
+- Nenhum baixo B01–B109 incluído.
+
 ## 4.5.52 · 14/12/2026 — Aquecimento do halving no dashboard (107)
 
 - Reaplica a checagem de cache do halving no carregamento, equivalente ao problema 107.

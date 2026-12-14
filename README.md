@@ -355,7 +355,7 @@ O histórico completo, incluindo acabamentos, está em **[CHANGELOG.md](CHANGELO
 
 ## Telas do dashboard
 
-Todas as capturas abaixo usam o **tema escuro** e **dados fictícios** — nenhum valor real. Foram geradas na versão **4.5.52**.
+Todas as capturas abaixo usam o **tema escuro** e **dados fictícios** — nenhum valor real. Foram geradas na versão **4.5.53**.
 
 ### Computador
 
