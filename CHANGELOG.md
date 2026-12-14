@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.55 · 14/12/2026 — Lote 161–166
+
+- 161/162: sparkline do patrimônio confinada; régua de bases oculta no celular.
+- 163: altura da régua no desktop ajustada aos rótulos.
+- 164: selo Empréstimo Aave sem valor da dívida.
+- 165: Movimentações abre em comuns, sem pares Aave e sem edição de linhas Aave.
+- 166: tags do filtro só para categorias com registros na visão.
+
 ## 4.5.54 · 14/12/2026 — Lote 145–160 + baixos 21 + ajustes 150–159
 
 - 18 patches aplicados na ordem do README.
