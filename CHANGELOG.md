@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.50 · 14/12/2026 — Lote seguro Nível 2 (57–108)
+
+- Aplicados os 52 problemas restantes (57–108), com adaptação de contexto.
+- Correções de histórico Aave, DCA, câmbio, fiscal, refresh e gráficos.
+- Nenhum item 109–130 ou baixo B01–B109 incluído.
+
 ## 4.5.49 · 14/12/2026 — Lote seguro (Nível 1, problemas 01–56)
 
 - Aplicados os 56 patches limpos do lote seguro v4.5.48.
