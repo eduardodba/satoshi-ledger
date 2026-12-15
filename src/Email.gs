@@ -37,7 +37,7 @@ function emailShell_(o) {
   var h = [];
   h.push('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">');
   h.push('<title>' + esc_(o.assunto || 'Satoshi Ledger') + '</title>');
-  h.push('<style>@media(max-width:620px){.col{display:block!important;width:100%!important;padding:0 0 14px!important}.wrap{padding:12px!important}.inner{padding:20px!important}.hero{font-size:34px!important}}</style></head>');
+  h.push('<style>@media(max-width:620px){.col{display:block!important;width:100%!important;padding:0 0 14px!important}.wrap{padding:12px!important}.inner{padding:20px!important}.hero{font-size:34px!important}.trans{display:block!important;text-align:right!important}.trans .antes{display:block!important;font-size:11px!important;color:#93a1b5!important;font-weight:600!important}.trans .seta{display:none!important}.trans .depois{display:block!important;font-size:13.5px!important}.trans .lab{display:inline!important}.linha-l{width:38%!important}}</style></head>');
   h.push('<body style="margin:0;padding:0;background:' + C.bg + ';">');
   h.push('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' + C.bg + ';padding:24px 10px;"><tr><td align="center">');
   h.push('<table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" class="wrap" style="width:100%;max-width:640px;background:' + C.card + ';border:1px solid ' + C.borda + ';border-radius:24px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Helvetica,Arial,sans-serif;">');
@@ -54,12 +54,26 @@ function emailShell_(o) {
 function emailTitulo_(txt) { return '<div style="font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:' + EMAIL_MENSAL.COR.soft + ';font-weight:800;margin:28px 0 12px;">' + esc_(txt) + '</div>'; }
 function emailPill_(txt, bg, cor) { return '<span style="display:inline-block;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;background:' + (bg || 'rgba(32,201,151,.15)') + ';color:' + (cor || EMAIL_MENSAL.COR.verde) + ';">' + txt + '</span>'; }
 function emailBar_(pct, cor) { var w = Math.max(0, Math.min(100, Number(pct) || 0)); return '<div style="height:7px;background:#1d2735;border-radius:99px;margin:10px 0 8px;overflow:hidden;"><div style="height:7px;width:' + w.toFixed(1) + '%;background:' + (cor || EMAIL_MENSAL.COR.ambar) + ';border-radius:99px;"></div></div>'; }
+/** Valor de e-mail sem quebra feia: moeda+valor nunca se separam e uma
+ *  transição "antes -> depois" fica numa linha no desktop e empilha de
+ *  forma intencional (antes pequeno/apagado, depois em destaque) no
+ *  mobile, em vez de quebrar no meio do número (B64). */
+function emailValorHtml_(v) {
+  var s = String(v === undefined || v === null ? '' : v);
+  s = s.replace(/US\$ /g, function () { return 'US$&nbsp;'; }).replace(/R\$ /g, function () { return 'R$&nbsp;'; }).replace(/ BTC/g, '&nbsp;BTC').replace(/ p\.p\./g, '&nbsp;p.p.');
+  var i = s.indexOf(' \u2192 ');
+  if (i > 0) {
+    var antes = s.slice(0, i), depois = s.slice(i + 3);
+    s = '<span class="trans" style="white-space:nowrap;"><span class="antes" style="white-space:nowrap;"><span class="lab" style="display:none;">antes </span>' + antes + '</span> <span class="seta">\u2192</span> <span class="depois" style="white-space:nowrap;"><span class="lab" style="display:none;">depois </span>' + depois + '</span></span>';
+  }
+  return s;
+}
 function emailLinhas_(linhas) {
   var h = ['<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:12.5px;">'];
   (linhas || []).forEach(function (l, i) {
     var b = i === (linhas.length - 1) ? '0' : '1px solid #1b2431';
-    h.push('<tr><td style="padding:10px 0;border-bottom:' + b + ';color:' + EMAIL_MENSAL.COR.mut + ';">' + l[0] + '</td>');
-    h.push('<td align="right" style="padding:10px 0;border-bottom:' + b + ';color:' + (l[3] || EMAIL_MENSAL.COR.texto) + ';font-weight:700;">' + l[1] + '</td></tr>');
+    h.push('<tr><td class="linha-l" width="36%" style="padding:10px 12px 10px 0;border-bottom:' + b + ';color:' + EMAIL_MENSAL.COR.mut + ';vertical-align:top;line-height:1.45;">' + l[0] + '</td>');
+    h.push('<td align="right" style="padding:10px 0;border-bottom:' + b + ';color:' + (l[3] || EMAIL_MENSAL.COR.texto) + ';font-weight:700;vertical-align:top;line-height:1.45;">' + emailValorHtml_(l[1]) + '</td></tr>');
   });
   h.push('</table>');
   return h.join('');
@@ -85,8 +99,8 @@ function emailKpis_(itens) {
     [itens[i], itens[i + 1]].forEach(function (it) {
       if (!it) { h.push('<td class="col" width="50%" style="padding:0 7px;"></td>'); return; }
       h.push('<td class="col" width="50%" style="padding:0 7px 14px;vertical-align:top;">' + emailCard_(it.l,
-        '<div style="font-size:25px;font-weight:800;color:' + (it.cor || EMAIL_MENSAL.COR.texto) + ';letter-spacing:-.7px;line-height:1.1;">' + it.v + '</div>' +
-        '<div style="font-size:10.5px;color:' + EMAIL_MENSAL.COR.mut + ';margin-top:6px;line-height:1.45;">' + it.d + '</div>') + '</td>');
+        '<div style="font-size:25px;font-weight:800;color:' + (it.cor || EMAIL_MENSAL.COR.texto) + ';letter-spacing:-.7px;line-height:1.15;overflow-wrap:break-word;">' + emailValorHtml_(it.v) + '</div>' +
+        '<div style="font-size:10.5px;color:' + EMAIL_MENSAL.COR.mut + ';margin-top:6px;line-height:1.5;">' + emailValorHtml_(it.d) + '</div>') + '</td>');
     });
     h.push('</tr>');
   }
@@ -101,10 +115,10 @@ function emailTabelaMov_(movs) {
   }).join('') + '</tr>');
   (movs || []).forEach(function (m, i) {
     var b = i === movs.length - 1 ? '0' : '1px solid #1b2431';
-    h.push('<tr><td style="padding:10px 0;border-bottom:' + b + ';color:' + EMAIL_MENSAL.COR.mut + ';">' + dataCurta_(m.date).slice(0,5) + '</td>');
-    h.push('<td style="padding:10px 0;border-bottom:' + b + ';">' + m.badge + '</td>');
-    h.push('<td align="right" style="padding:10px 0;border-bottom:' + b + ';color:' + EMAIL_MENSAL.COR.texto + ';font-weight:700;">' + m.valor + '</td>');
-    h.push('<td align="right" style="padding:10px 0;border-bottom:' + b + ';color:' + EMAIL_MENSAL.COR.mut + ';">' + m.qtd + '</td></tr>');
+    h.push('<tr><td style="padding:10px 8px 10px 0;border-bottom:' + b + ';color:' + EMAIL_MENSAL.COR.mut + ';white-space:nowrap;vertical-align:top;">' + dataCurta_(m.date).slice(0,5) + '</td>');
+    h.push('<td style="padding:10px 8px 10px 0;border-bottom:' + b + ';vertical-align:top;">' + m.badge + '</td>');
+    h.push('<td align="right" style="padding:10px 0;border-bottom:' + b + ';color:' + EMAIL_MENSAL.COR.texto + ';font-weight:700;white-space:nowrap;vertical-align:top;">' + emailValorHtml_(m.valor) + '</td>');
+    h.push('<td align="right" style="padding:10px 0 10px 8px;border-bottom:' + b + ';color:' + EMAIL_MENSAL.COR.mut + ';white-space:nowrap;vertical-align:top;">' + emailValorHtml_(m.qtd) + '</td></tr>');
   });
   h.push('</table>');
   return h.join('');
@@ -127,7 +141,8 @@ function dadosDoMes_(mes) {
   // não aporte/resgate do mês. Ficam fora de aportes, resgates e movimentações.
   var compras = doMes.filter(function (c) { return c.amountUsd > 0 && normalizeOrigin_(c.origin) !== 'Liquidacao Aave' && normalizeOrigin_(c.origin) !== 'Aave parcial'; });
   var vendas = doMes.filter(function (c) { return c.amountUsd < 0 && normalizeOrigin_(c.origin) !== 'Liquidacao Aave' && normalizeOrigin_(c.origin) !== 'Aave parcial'; });
-  var vendasTax = doMes.filter(function (c) { return c.amountUsd < 0 && c.irpf && normalizeOrigin_(c.origin) !== 'Aave parcial'; });
+  // B49: venda comum conta para o limite marcada ou não; liquidação Aave só marcada.
+  var vendasTax = doMes.filter(function (c) { return c.amountUsd < 0 && normalizeOrigin_(c.origin) !== 'Aave parcial' && (c.irpf || normalizeOrigin_(c.origin) !== 'Liquidacao Aave'); });
   var externos = compras.filter(function (c) { return normalizeOrigin_(c.origin) === 'Novo'; });
   var caixaFim = caixaAte_(contribuicoes, ultimo.date);
   var caixaIni = caixaAte_(contribuicoes, anterior.date);
@@ -199,8 +214,8 @@ function dadosDoMes_(mes) {
   return {
     ok: true, mes: mes, ref: ultimo.date, inicio: anterior.date, fxFim: fxFim, fxIni: fxIni,
     qtd: ultimo.quantityBtc, metaQtd: metaQtd, pmBrl: ultimo.averagePrice * fxFim, pmUsd: ultimo.averagePrice,
-    valorBrl: ultimo.balanceBrl, valorUsd: ultimo.balanceUsd, caixaBrl: caixaFim * fxFim, caixaUsd: caixaFim,
-    caixaBrlIni: caixaIni * fxIni, caixaNormalBrl: caixaEspecial === null ? null : (caixaFim - caixaEspecial) * fxFim, caixaEspecialBrl: caixaEspecial === null ? null : caixaEspecial * fxFim,
+    valorBrl: ultimo.balanceBrl, valorUsd: ultimo.balanceUsd, caixaBrl: Math.round(caixaFim * fxFim * 100) / 100, caixaUsd: caixaFim,
+    caixaBrlIni: caixaIni * fxIni, caixaNormalBrl: caixaEspecial === null ? null : Math.round((caixaFim * fxFim - Math.round(caixaEspecial * fxFim * 100) / 100) * 100) / 100, caixaEspecialBrl: caixaEspecial === null ? null : Math.round(caixaEspecial * fxFim * 100) / 100,
     ativosIni: ativosIni, ativosFim: ativosFim, varTotal: varTotal, retornoBrl: retorno.brl, retornoUsd: retorno.usd,
     fluxoExternoBrl: fluxoExternoBrl, valorizacaoBrl: valorizacaoBrl, efeitoCambioBrl: efeitoCambioBrl,
     btcBrlIni: anterior.btcPrice * fxIni, btcBrlFim: ultimo.btcPrice * fxFim,
@@ -269,7 +284,7 @@ function montarEmailMensal_(d) {
     '<td style="padding-left:12px;"><div style="font-size:15px;font-weight:800;color:' + C.texto + ';">Satoshi Ledger</div><div style="font-size:9px;letter-spacing:1.7px;text-transform:uppercase;color:' + C.soft + ';font-weight:800;margin-top:3px;">Relatório mensal</div></td></tr></table></td>' +
     '<td align="right"><div style="font-size:12px;color:' + C.ambar + ';font-weight:700;">' + esc_(nome) + '</div><div style="font-size:9px;color:' + C.mut + ';margin-top:3px;">FECHAMENTO EM ' + dataCurta_(d.ref) + '</div></td></tr></table>' +
     '<div class="hero" style="font-size:42px;font-weight:800;color:' + C.texto + ';letter-spacing:-1.5px;line-height:1.05;margin-top:24px;">' + brl_(d.ativosFim) + '</div>' +
-    '<div style="font-size:11.5px;color:' + C.mut + ';margin-top:9px;">' + btc_(d.qtd, 6) + ' BTC · preço médio ' + brl_(d.pmBrl, 0) + ' · caixa ' + brl_(d.caixaBrl, 0) + '</div>' +
+    '<div style="font-size:11.5px;color:' + C.mut + ';margin-top:9px;line-height:1.55;">' + emailValorHtml_(btc_(d.qtd, 6) + ' BTC · preço médio ' + brl_(d.pmBrl, 0) + ' · caixa ' + brl_(d.caixaBrl, 0)) + '</div>' +
     '<div style="margin-top:12px;">' + emailPill_((positivo ? '▲ ' : '▼ ') + pct_(d.varTotal, 1) + ' no mês', positivo ? 'rgba(32,201,151,.15)' : 'rgba(251,100,118,.15)', positivo ? C.verde : C.vermelho) + '</div>';
   var corpo = [];
   corpo.push(emailTitulo_('O mês em números'));
@@ -301,13 +316,14 @@ function montarEmailMensal_(d) {
       emailBar_(d.dca.pct) + '<div style="font-size:10.5px;color:' + C.soft + ';">' + numero_(d.dca.pct, 0) + '% do ciclo de compra concluído</div>');
   }
   var taxCard = emailCard_('Vendido no mês',
-    '<div style="font-size:22px;font-weight:800;color:' + (Math.round(d.vendidoBrl*100)/100 > 35000 ? C.vermelho : C.texto) + ';">' + brl_(d.vendidoBrl, 0) + ' <span style="font-size:12px;color:' + C.mut + ';font-weight:600;">de R$ 35.000</span></div>' +
+    '<div style="font-size:22px;font-weight:800;color:' + (Math.round(d.vendidoBrl*100)/100 > 35000 ? C.vermelho : C.texto) + ';line-height:1.2;">' + emailValorHtml_(brl_(d.vendidoBrl, 0)) + ' <span style="font-size:12px;color:' + C.mut + ';font-weight:600;white-space:nowrap;">de R$&nbsp;35.000</span></div>' +
     emailBar_(Math.min(100, (d.vendidoBrl / 35000) * 100), Math.round(d.vendidoBrl*100)/100 > 35000 ? C.vermelho : C.verde) +
     '<div style="font-size:11px;color:' + (Math.round(d.vendidoBrl*100)/100 > 35000 ? C.vermelho : C.verde) + ';font-weight:700;">' + (Math.round(d.vendidoBrl*100)/100 > 35000 ? 'Acima da isenção' : 'Dentro da isenção') + '</div>' +
     '<div style="font-size:10.5px;color:' + C.mut + ';margin-top:4px;">' + (Math.round(d.vendidoBrl*100)/100 > 35000 ? 'excedeu em ' + brl_(d.excessoBrl, 0) : 'ainda pode vender ' + brl_(d.restanteBrl, 0) + ' no mês') + (d.taxInvestidor ? ' · maior: ' + esc_(d.taxInvestidor) : '') + '</div>');
   if (dcaCard) corpo.push(emailDoisCards_(dcaCard, taxCard)); else corpo.push(taxCard);
 
-  var caixaHtml = emailLinhas_((d.caixaNormalBrl === null ? [] : [['Caixa normal', brl_(d.caixaNormalBrl, 0)], ['Caixa especial', brl_(d.caixaEspecialBrl || 0, 0)]]).concat([['Total', brl_(d.caixaBrl, 0), 0, C.ambar]]));
+  var caixaNormalDisp = d.caixaNormalBrl === null ? null : Math.round(d.caixaBrl) - Math.round(d.caixaEspecialBrl || 0);
+  var caixaHtml = emailLinhas_((d.caixaNormalBrl === null ? [] : [['Caixa normal', brl_(caixaNormalDisp, 0)], ['Caixa especial', brl_(d.caixaEspecialBrl || 0, 0)]]).concat([['Total', brl_(d.caixaBrl, 0), 0, C.ambar]]));
   var btcDiff = d.retornoBrl - d.btcBrlVar;
   var maxMod = Math.max(Math.abs(d.retornoBrl), Math.abs(d.btcBrlVar), 1);
   var btcHtml = '<div style="font-size:11px;color:' + C.mut + ';">Sua carteira* <b style="float:right;color:' + cor_(d.retornoBrl) + ';">' + pct_(d.retornoBrl, 1) + '</b></div>' + emailBar_(Math.abs(d.retornoBrl) / maxMod * 100, cor_(d.retornoBrl)) +
@@ -378,9 +394,9 @@ function montarEmailCurto_(o) {
   var corpo = [];
   if (o.secoes) corpo.push(o.secoes);
   if (o.valor) {
-    corpo.push('<div style="font-size:40px;font-weight:800;color:' + (o.corValor || EMAIL_MENSAL.COR.texto) + ';letter-spacing:-1.2px;line-height:1.05;margin-top:18px;">' + o.valor + '</div>');
+    corpo.push('<div class="hero" style="font-size:40px;font-weight:800;color:' + (o.corValor || EMAIL_MENSAL.COR.texto) + ';letter-spacing:-1.2px;line-height:1.08;margin-top:18px;overflow-wrap:break-word;">' + emailValorHtml_(o.valor) + '</div>');
   }
-  if (o.sub) corpo.push('<div style="font-size:12px;color:' + EMAIL_MENSAL.COR.mut + ';margin-top:8px;line-height:1.55;">' + o.sub + '</div>');
+  if (o.sub) corpo.push('<div style="font-size:12px;color:' + EMAIL_MENSAL.COR.mut + ';margin-top:8px;line-height:1.6;">' + emailValorHtml_(o.sub) + '</div>');
   if (o.pill) corpo.push('<div style="margin-top:12px;">' + emailPill_(o.pill, o.pillBg, o.pillCor) + '</div>');
   if (o.bar !== undefined) corpo.push(emailBar_(o.bar, o.barCor) + (o.barLabel ? '<div style="font-size:10.5px;color:' + EMAIL_MENSAL.COR.soft + ';">' + o.barLabel + '</div>' : ''));
   if (o.linhas && o.linhas.length) corpo.push('<div style="margin-top:14px;">' + emailLinhas_(o.linhas) + '</div>');
@@ -417,14 +433,14 @@ function enviarEmailRelatorioMensal(mes, forcarTeste, canaisOverride) {
   var feito = { email: false, telegram: false }, assunto = '', erros = {};
   if (canais.email) {
     try {
-      var carta = montarEmailMensal_(dados); assunto = carta.assunto;
+      var carta = montarEmailMensal_(dados); assunto = (forcarTeste ? '[TESTE] ' : '') + carta.assunto;
       var destino = donoDaConta_(); assertDestinoPermitido_(destino);
       MailApp.sendEmail({ to: destino, subject: assunto, htmlBody: carta.html, name: 'Satoshi Ledger' });
       feito.email = true;
     } catch (eEmail) { erros.email = eEmail.message; console.warn('Mensal e-mail: ' + eEmail.message); }
   }
   if (canais.tg) {
-    try { telegramSendMessage_(textoTelegramMensal_(dados), 'Abrir o dashboard', urlDashboard_()); feito.telegram = true; }
+    try { telegramSendMessage_((forcarTeste ? '🧪 <b>TESTE</b> · ' : '') + textoTelegramMensal_(dados), 'Abrir o dashboard', urlDashboard_()); feito.telegram = true; }
     catch (eTg) { erros.telegram = eTg.message; console.warn('Mensal Telegram: ' + eTg.message); }
   }
   if (!forcarTeste && (feito.email || feito.telegram)) PropertiesService.getScriptProperties().setProperty(EMAIL_MENSAL.PROP_ULTIMO_ENVIO, alvo);

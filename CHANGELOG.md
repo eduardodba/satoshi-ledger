@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.61 · 15/12/2026 — Fechamento dos baixos e resíduos 188–195
+
+- 26 patches aplicados na ordem do README.
+- Fecha baixos mapeados, DCA/gráficos, formulários, Aave, fiscal, automações, backup e layout.
+- Inclui resíduos 188–195 das baterias.
+
 ## 4.5.60 · 15/12/2026 — Lote 184–187
 
 - 184: pré-aquecimento com botão/status e “Executar agora” funcionais.
