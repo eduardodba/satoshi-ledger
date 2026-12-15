@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.59 · 15/12/2026 — Desempenho 180–183
+
+- 180: abertura e salvamentos mais rápidos; splash progressivo, render em fases, diário enxuto com cache versionado.
+- 181: PM fiscal mascarado no DOM com privacidade ligada.
+- 182: salvamentos devolvem os dados frescos na resposta.
+- 183: ack rápido, pré-computo e pré-aquecimento leve de 1h, desligável em Automações.
+
 ## 4.5.58 · 15/12/2026 — Lote 176–179
 
 - 176: boot frio sem valores transitórios de DCA/Novidades.

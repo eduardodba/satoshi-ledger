@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.58',
+  VERSION: '4.5.59',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -204,6 +204,34 @@ var HALVING_ANCHOR_BLOCK = 840000;
 var HALVING_ANCHOR_DATE = new Date('2024-04-20T00:09:27.000Z');
 var HALVING_BLOCK_MINUTES = 10;
 
+// ----------------------------------------------------------------------------
+// PROPRIEDADES COM CACHE DE EXECUÇÃO (perf 180)
+// ----------------------------------------------------------------------------
+// Durante getDashboardData, dezenas de getProperty individuais somam
+// centenas de ms. props_() lê todas as propriedades numa chamada só
+// (getProperties) e serve do mapa em memória, com write-through nas
+// escritas. O cache só fica ativo dentro de getDashboardData (carga de
+// leitura); fora dele props_() é passthrough direto, para fluxos de
+// salvamento/lock continuarem lendo sempre o valor fresco.
+var _propsCache = null;
+var _propsCacheAtivo = false;
+function props_() {
+  var real = PropertiesService.getScriptProperties();
+  if (!_propsCacheAtivo) return real;
+  function mapa_() {
+    if (!_propsCache) _propsCache = real.getProperties();
+    return _propsCache;
+  }
+  return {
+    getProperty: function (k) { var m = mapa_(); return (k in m) ? m[k] : null; },
+    setProperty: function (k, v) { real.setProperty(k, v); if (_propsCache) _propsCache[k] = String(v); },
+    deleteProperty: function (k) { real.deleteProperty(k); if (_propsCache) delete _propsCache[k]; },
+    getProperties: function () { var m = mapa_(); var copia = {}; for (var k in m) copia[k] = m[k]; return copia; },
+    setProperties: function (o, apagarOutras) { real.setProperties(o, apagarOutras); _propsCache = null; },
+    deleteAllProperties: function () { real.deleteAllProperties(); _propsCache = {}; }
+  };
+}
+
 // -----------------------------------------------------------------------------
 // WEB APP E MENU
 // -----------------------------------------------------------------------------
@@ -218,7 +246,7 @@ function emailDaSessao_() {
  * Não bloqueia quando não há usuário na sessão (gatilhos do Apps Script).
  */
 function exigirDono_() {
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   var dono = String(props.getProperty('EMAIL_DESTINO') || '').trim().toLowerCase();
   var executor = '';
   try { executor = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase(); } catch (e) {}
@@ -237,7 +265,7 @@ function exigirDono_() {
 function exigirDonoWeb_() {
   var quem = emailDaSessao_();
   if (!quem) throw new Error('Acesso restrito.');
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   var dono = String(props.getProperty('EMAIL_DESTINO') || '').trim().toLowerCase();
   var executor = '';
   try { executor = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase(); } catch (e) {}
@@ -252,9 +280,13 @@ function exigirDonoWeb_() {
  * time-driven o "ativo" pode vir nulo; aí abrimos pelo ID já guardado.
  */
 var SPREADSHEET_ID_CACHE_ = null;
+var SPREADSHEET_OBJ_CACHE_ = null;
 
 function getSpreadsheet_() {
-  var props = PropertiesService.getScriptProperties();
+  // Perf (180): uma resolução por execução; getActiveSpreadsheet/openById
+  // são chamadas de serviço repetidas em vários pontos da carga.
+  if (SPREADSHEET_OBJ_CACHE_) return SPREADSHEET_OBJ_CACHE_;
+  var props = props_();
   // Web app/menu tem planilha ativa: usa ela e guarda o ID para os gatilhos.
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   if (ss) {
@@ -267,12 +299,13 @@ function getSpreadsheet_() {
       } catch (e2) {}
       SPREADSHEET_ID_CACHE_ = idAtiva;
     }
+    SPREADSHEET_OBJ_CACHE_ = ss;
     return ss;
   }
   // Gatilho time-driven pode vir sem planilha ativa: abre pelo ID guardado.
   var id = String(props.getProperty(APP.PROPERTIES.SPREADSHEET_ID) || '').trim();
   if (id) {
-    try { return SpreadsheetApp.openById(id); }
+    try { SPREADSHEET_OBJ_CACHE_ = SpreadsheetApp.openById(id); return SPREADSHEET_OBJ_CACHE_; }
     catch (e) { console.warn('Planilha salva não abriu: ' + e.message); }
   }
   throw new Error('Planilha não encontrada. Abra o dashboard uma vez para registrar a planilha.');
@@ -418,7 +451,7 @@ function sendAaveLoanAlert_(forcarTeste) {
   }
 
   // Anti-spam: no máximo 1 por dia; repete antes se a margem piorar 5 p.p.
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   var hoje = toIsoDate_(new Date());
   var ultimoDia = props.getProperty('AAVE_ALERT_LAST') || '';
   var ultimaQueda = cleanNumber_(props.getProperty('AAVE_ALERT_QUEDA'));
@@ -479,7 +512,7 @@ function sendAaveLoanAlert_(forcarTeste) {
 /** Garante o gatilho de hora em hora (uma verificação, migrando o diário antigo). */
 function ensureAaveTrigger_() {
   try {
-    var props = PropertiesService.getScriptProperties();
+    var props = props_();
     if (props.getProperty('AAVE_TRIGGER_HOURLY') === '1') return;
     ScriptApp.getProjectTriggers().forEach(function (t) {
       if (t.getHandlerFunction() === 'sendAaveLoanAlert') {
@@ -537,6 +570,7 @@ function installTriggers_() {
   ensureTrigger_('aquecerHalving', function () {
     ScriptApp.newTrigger('aquecerHalving').timeBased().everyMinutes(15).create();
   });
+  garantirTriggerAquecerDashboard_();
   ensureTrigger_('accrualAaveDebt', function () {
     ScriptApp.newTrigger('accrualAaveDebt').timeBased().everyHours(1).create();
   });
@@ -611,18 +645,22 @@ function applySheetStandard_(sheet, opts) {
   var cols = Math.max(1, opts.columns || sheet.getLastColumn() || 1);
   var lastRow = Math.max(1, sheet.getLastRow());
 
-  sheet.setFrozenRows(1);
+  // Perf (182): somenteCorpo pula cabeçalho/larguras/congelamento já
+  // aplicados (rebuilds frequentes de IRPF/Mensal a cada salvamento).
+  if (!opts.somenteCorpo) {
+    sheet.setFrozenRows(1);
 
-  var head = sheet.getRange(1, 1, 1, cols);
-  head.setBackground(SHEET_STD.headerBg)
-    .setFontColor(SHEET_STD.headerColor)
-    .setFontWeight('bold')
-    .setFontFamily(SHEET_STD.font)
-    .setFontSize(SHEET_STD.headerSize)
-    .setVerticalAlignment('middle')
-    .setHorizontalAlignment('left')
-    .setWrap(false);
-  sheet.setRowHeight(1, SHEET_STD.headerHeight);
+    var head = sheet.getRange(1, 1, 1, cols);
+    head.setBackground(SHEET_STD.headerBg)
+      .setFontColor(SHEET_STD.headerColor)
+      .setFontWeight('bold')
+      .setFontFamily(SHEET_STD.font)
+      .setFontSize(SHEET_STD.headerSize)
+      .setVerticalAlignment('middle')
+      .setHorizontalAlignment('left')
+      .setWrap(false);
+    sheet.setRowHeight(1, SHEET_STD.headerHeight);
+  }
 
   if (lastRow > 1) {
     var body = sheet.getRange(2, 1, lastRow - 1, cols);
@@ -645,7 +683,7 @@ function applySheetStandard_(sheet, opts) {
     if (f.col > cols || lastRow < 2) return;
     sheet.getRange(2, f.col, lastRow - 1, 1).setNumberFormat(f.fmt);
   });
-  (opts.widths || []).forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
+  if (!opts.somenteCorpo) (opts.widths || []).forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
 }
 
 /** Formata uma linha nova no padrão (fonte, borda, zebra e números). */
@@ -711,13 +749,12 @@ function formatContributionRow_(sheet, row) {
     .setHorizontalAlignment('left')
     .setBorder(true, true, true, true, true, true, SHEET_STD.border, SpreadsheetApp.BorderStyle.SOLID)
     .setBackground(row % 2 === 0 ? SHEET_STD.bandA : SHEET_STD.bandB);
-  sheet.getRange(row, 1).setNumberFormat('dd/MM/yyyy');
-  sheet.getRange(row, 3).setNumberFormat('$#,##0.00;-$#,##0.00');
-  sheet.getRange(row, 4).setNumberFormat('$#,##0.00');
-  sheet.getRange(row, 5).setNumberFormat('"R$" #,##0.00');
-  sheet.getRange(row, 6).setNumberFormat('0.00000000');
-  sheet.getRange(row, FX_COLUMN).setNumberFormat('"R$" #,##0.0000');
-  try { sheet.getRange(row, CREATED_COLUMN).setNumberFormat('dd/MM/yyyy HH:mm'); } catch (eCreated) {}
+  // Perf (182): formatos numéricos em uma chamada só.
+  sheet.getRange(row, 1, 1, FX_PROVISIONAL_COLUMN).setNumberFormats([[
+    'dd/MM/yyyy', 'General', '$#,##0.00;-$#,##0.00', '$#,##0.00', '"R$" #,##0.00',
+    '0.00000000', 'General', 'General', '"R$" #,##0.0000', 'dd/MM/yyyy HH:mm',
+    'General', 'General', 'General'
+  ]]);
 }
 
 function formatSheets_(ss) {
@@ -836,7 +873,7 @@ var NOTIF_DEFAULTS = { telegram: true, email: true, dca: true, weekly: false, mo
 var AAVE_ALERT_MARGIN = 40;
 
 function notifBool_(prop, padrao) {
-  var raw = PropertiesService.getScriptProperties().getProperty(prop);
+  var raw = props_().getProperty(prop);
   if (raw === null || raw === undefined || raw === '') return padrao;
   return String(raw) === 'on';
 }
@@ -852,7 +889,7 @@ var AVISO_PADRAO = {
 };
 
 function lerCanaisAviso_() {
-  var raw = PropertiesService.getScriptProperties().getProperty('NOTIFY_CHANNELS');
+  var raw = props_().getProperty('NOTIFY_CHANNELS');
   var map = {};
   if (raw) { try { map = JSON.parse(raw) || {}; } catch (e) { map = {}; } }
   return map;
@@ -871,7 +908,7 @@ function canaisAvisoBrutos_(tipo) {
 function avisoCanais_(tipo) {
   var c = canaisAvisoBrutos_(tipo);
   // Chaves mestras de canal pausam o envio, sem apagar a escolha por tipo.
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   var tg = c.tg, email = c.email;
   if (!notifBool_(APP.PROPERTIES.NOTIFY_TELEGRAM, NOTIF_DEFAULTS.telegram)) tg = false;
   if (!notifBool_(APP.PROPERTIES.NOTIFY_EMAIL, NOTIF_DEFAULTS.email)) email = false;
@@ -913,7 +950,7 @@ function registrarEntregaTeste_(tipo, ok, message) {
   var t = String(tipo || '').toLowerCase();
   if (!t) return;
   try {
-    var props = PropertiesService.getScriptProperties();
+    var props = props_();
     props.setProperty('NOTIFY_LAST_' + t.toUpperCase(), JSON.stringify({
       at: new Date().toISOString(),
       ok: !!ok,
@@ -924,7 +961,7 @@ function registrarEntregaTeste_(tipo, ok, message) {
 
 function ultimaEntregaNotif_(tipo) {
   try {
-    var raw = PropertiesService.getScriptProperties().getProperty('NOTIFY_LAST_' + String(tipo || '').toUpperCase());
+    var raw = props_().getProperty('NOTIFY_LAST_' + String(tipo || '').toUpperCase());
     if (!raw) return null;
     var o = JSON.parse(raw);
     return { at: o.at || '', ok: !!o.ok, message: o.message || '' };
@@ -934,7 +971,7 @@ function ultimaEntregaNotif_(tipo) {
 function getNotificationSettings() {
   exigirDonoWeb_();
   var P = APP.PROPERTIES, d = NOTIF_DEFAULTS;
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   var chatId = props.getProperty(P.TELEGRAM_CHAT_ID) || '';
   var token = props.getProperty(P.TELEGRAM_TOKEN) || '';
   return {
@@ -978,7 +1015,7 @@ function saveNotificationSettings(payload) {
   exigirDonoWeb_();
   payload = payload || {};
   var P = APP.PROPERTIES;
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   if (payload.updatedAt !== undefined && String(payload.updatedAt || '') !== String(props.getProperty('NOTIFY_UPDATED_AT') || '')) {
     throw new Error('As configurações mudaram em outra aba. Reabra o painel e tente de novo.');
   }
@@ -1019,14 +1056,14 @@ function saveNotificationSettings(payload) {
 }
 
 function getGoalsBtc_() {
-  var raw = PropertiesService.getScriptProperties().getProperty('GOALS_BTC_JSON');
+  var raw = props_().getProperty('GOALS_BTC_JSON');
   if (!raw) return {};
   try { var obj = JSON.parse(raw); return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {}; } catch (e) { return {}; }
 }
 
 function getIntegrationStatus() {
   exigirDonoWeb_();
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   var chatId = props.getProperty(APP.PROPERTIES.TELEGRAM_CHAT_ID) || '';
   return {
     telegramConfigured: Boolean(props.getProperty(APP.PROPERTIES.TELEGRAM_TOKEN) && chatId),
@@ -1039,7 +1076,7 @@ function getIntegrationStatus() {
 
 /** Meta de acúmulo em BTC configurável. 0 = automática (próximo inteiro acima da posição). */
 function getGoalBtc_() {
-  var raw = PropertiesService.getScriptProperties().getProperty(APP.PROPERTIES.GOAL_BTC);
+  var raw = props_().getProperty(APP.PROPERTIES.GOAL_BTC);
   var value = cleanNumber_(raw);
   return value > 0 ? value : 0;
 }
@@ -1133,7 +1170,7 @@ function getAaveLoan_(skipLock) {
   try { return getAaveLoanUnlocked_(); } finally { lock.releaseLock(); }
 }
 function getAaveLoanUnlocked_() {
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   if (AAVE_LOAN_SEED && props.getProperty(APP.PROPERTIES.AAVE_LOAN_SEED_REV) !== AAVE_SEED_REV) {
     try {
       var seed = JSON.parse(JSON.stringify(AAVE_LOAN_SEED));
@@ -1609,7 +1646,7 @@ function saveAaveLoan_(payload) {
   if (existentePre && (existentePre.partials || []).length) throw new Error('Empréstimo com liquidação parcial não pode ser editado ou removido por aqui. Use o histórico/liquidação.');
   var exLotesPre = {};
   ((existentePre && existentePre.lots) || []).forEach(function (l) { if (l && l.id) exLotesPre[l.id] = l; });
-  if (PropertiesService.getScriptProperties().getProperty('AAVE_SETTLEMENT_PENDING') || PropertiesService.getScriptProperties().getProperty('AAVE_PARTIAL_PENDING')) throw new Error('Há uma liquidação Aave pendente. Cancele ou conclua antes de editar o empréstimo.');
+  if (props_().getProperty('AAVE_SETTLEMENT_PENDING') || props_().getProperty('AAVE_PARTIAL_PENDING')) throw new Error('Há uma liquidação Aave pendente. Cancele ou conclua antes de editar o empréstimo.');
   var ss = getSpreadsheet_();
 
   var lots = [];
@@ -1838,7 +1875,7 @@ function saveAaveLoan_(payload) {
   try {
     normalized = normalizeAaveLoan_(loan);
     if (!normalized) throw new Error('Aportes inválidos.');
-    PropertiesService.getScriptProperties().setProperty(APP.PROPERTIES.AAVE_LOAN, JSON.stringify(aaveLoanBase_(normalized)));
+    props_().setProperty(APP.PROPERTIES.AAVE_LOAN, JSON.stringify(aaveLoanBase_(normalized)));
   } catch (eSaveLoan) {
     criados.forEach(function (pid) { removerParSupplyAave_(ss, pid); });
     var falhasRecriacao2 = [];
@@ -1846,7 +1883,7 @@ function saveAaveLoan_(payload) {
     if (falhasRecriacao2.length) throw new Error(eSaveLoan.message + ' Atenção: a reversão não conseguiu recriar ' + falhasRecriacao2.length + ' par(es) de supply removido(s): ' + falhasRecriacao2.join(' | ') + ' Confira as Movimentações antes de salvar de novo.');
     throw eSaveLoan;
   }
-  try { PropertiesService.getScriptProperties().deleteProperty('AAVE_SETTLEMENT_PENDING'); } catch (ePendClear) {}
+  try { props_().deleteProperty('AAVE_SETTLEMENT_PENDING'); } catch (ePendClear) {}
   try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheA) {}
   registrarAaveDebt_(normalized.rate, normalized.debtUsd, 'conferência manual');
   if (rebuildDe) { try { rebuildHistoriesFrom_(ss, rebuildDe); } catch (eRbSupply) { console.warn('Rebuild supply: ' + eRbSupply.message); } }
@@ -1859,7 +1896,7 @@ function clearAaveLoan() {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    if (PropertiesService.getScriptProperties().getProperty('AAVE_SETTLEMENT_PENDING') || PropertiesService.getScriptProperties().getProperty('AAVE_PARTIAL_PENDING')) throw new Error('Há uma liquidação Aave pendente. Cancele ou conclua antes de remover o empréstimo.');
+    if (props_().getProperty('AAVE_SETTLEMENT_PENDING') || props_().getProperty('AAVE_PARTIAL_PENDING')) throw new Error('Há uma liquidação Aave pendente. Cancele ou conclua antes de remover o empréstimo.');
     var loanAtual = getAaveLoan_(true);
     if (loanAtual && (loanAtual.partials || []).length) throw new Error('Empréstimo com liquidação parcial não pode ser removido; liquide o restante ou use o histórico.');
     var ssClear = getSpreadsheet_();
@@ -1868,8 +1905,8 @@ function clearAaveLoan() {
       (loanAtual.lots || []).forEach(function (l) { if (l.source === 'supply' && l.date && (!rebuildClear || l.date < rebuildClear)) rebuildClear = l.date; });
       removerParesDoEmprestimoAave_(ssClear, loanAtual);
     }
-    PropertiesService.getScriptProperties().deleteProperty(APP.PROPERTIES.AAVE_LOAN);
-    PropertiesService.getScriptProperties().deleteProperty('AAVE_SETTLEMENT_PENDING');
+    props_().deleteProperty(APP.PROPERTIES.AAVE_LOAN);
+    props_().deleteProperty('AAVE_SETTLEMENT_PENDING');
     if (rebuildClear) { try { rebuildHistoriesFrom_(ssClear, rebuildClear); } catch (eRbClear) { console.warn('Rebuild clear supply: ' + eRbClear.message); } }
     try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheC) {}
     return comLedgerAtual_(ssClear, { success: true, message: 'Empréstimo removido.', aaveLoan: null, aaveHistory: lerHistoricoAave_(), aavePending: false });
@@ -1951,7 +1988,7 @@ function restaurarParesSupplyOrfaos() {
     // botão por mais de 60s. Fica marcado como sujo para a próxima edição.
     if (rowsRemovidas.length) {
       try {
-        var props = PropertiesService.getScriptProperties();
+        var props = props_();
         props.setProperty('AAVE_HISTORY_DIRTY', '1');
         props.setProperty('IRPF_SHEET_DIRTY', '1');
       } catch (eDirtyOrf) {}
@@ -1994,10 +2031,10 @@ function settleAaveLoan(payload) {
     var sheet = ss.getSheetByName(APP.SHEETS.CONTRIBUTIONS);
     if (!sheet) throw new Error('Aba "Aportes" não encontrada. Execute setupProject().');
 
-    var props = PropertiesService.getScriptProperties();
+    var props = props_();
     var loan = getAaveLoan_(true);
     if (!loan) return { success: true, skipped: true, message: 'Sem empréstimo cadastrado.' };
-    if (PropertiesService.getScriptProperties().getProperty('AAVE_PARTIAL_PENDING')) throw new Error('Há uma parcial Aave pendente. Cancele ou conclua antes da liquidação total.');
+    if (props_().getProperty('AAVE_PARTIAL_PENDING')) throw new Error('Há uma parcial Aave pendente. Cancele ou conclua antes da liquidação total.');
 
     var register = payload.register !== false && String(payload.register) !== 'false';
     if (!register) throw new Error('O registro no ledger é obrigatório para liquidar a Aave.');
@@ -2239,7 +2276,7 @@ function cancelarAavePendente() {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    var props = PropertiesService.getScriptProperties();
+    var props = props_();
     var ss = getSpreadsheet_();
     var sheet = ss.getSheetByName(APP.SHEETS.CONTRIBUTIONS);
     var loan = getAaveLoan_(true);
@@ -2393,9 +2430,9 @@ function settleAaveLoanPartial(payload) {
         throw new Error('Parcial já gravada, mas o pós-processamento/histórico ainda falha. Tente novamente: ' + eRetryPar.message);
       }
       try {
-        var pendAtualRetry = PropertiesService.getScriptProperties().getProperty('AAVE_PARTIAL_PENDING');
-        if (!pendAtualRetry) PropertiesService.getScriptProperties().deleteProperty('AAVE_PARTIAL_PENDING');
-        else { var pRetry = JSON.parse(pendAtualRetry); if (pRetry && pRetry.id === requestId) PropertiesService.getScriptProperties().deleteProperty('AAVE_PARTIAL_PENDING'); }
+        var pendAtualRetry = props_().getProperty('AAVE_PARTIAL_PENDING');
+        if (!pendAtualRetry) props_().deleteProperty('AAVE_PARTIAL_PENDING');
+        else { var pRetry = JSON.parse(pendAtualRetry); if (pRetry && pRetry.id === requestId) props_().deleteProperty('AAVE_PARTIAL_PENDING'); }
       } catch (ePP) {}
       return { success: true, already: true, message: 'Liquidação parcial já registrada.', aaveLoan: loan };
     }
@@ -2415,7 +2452,7 @@ function settleAaveLoanPartial(payload) {
     var price = ctxParcial.retro ? ctxParcial.price : getAaveWbtcPrice_(ctxParcial.priceMarket);
     var fx = ctxParcial.fx;
     if (!(price > 0) || !(fx > 0)) throw new Error('Sem cotação do BTC/dólar para liquidar.');
-    if (PropertiesService.getScriptProperties().getProperty('AAVE_SETTLEMENT_PENDING') || PropertiesService.getScriptProperties().getProperty('AAVE_PARTIAL_PENDING')) throw new Error('Há uma liquidação Aave pendente. Cancele ou conclua o retry antes de fazer uma parcial.');
+    if (props_().getProperty('AAVE_SETTLEMENT_PENDING') || props_().getProperty('AAVE_PARTIAL_PENDING')) throw new Error('Há uma liquidação Aave pendente. Cancele ou conclua o retry antes de fazer uma parcial.');
 
     var register = payload.register !== false && String(payload.register) !== 'false';
     var irpf = payload.irpf === true || String(payload.irpf) === 'true';
@@ -2430,7 +2467,7 @@ function settleAaveLoanPartial(payload) {
     var totalColParcial = (loan.lots || []).reduce(function (a, l) { return a + cleanNumber_(l.btc); }, 0);
     if (btcSold > totalColParcial + 1e-8) throw new Error('A parcela venderia mais BTC do que o colateral total (' + btcSold.toFixed(8) + ' > ' + totalColParcial.toFixed(8) + ').');
     if (btcSold >= totalColParcial - 1e-8 && amount < debt - 0.005) throw new Error('A parcela venderia todo o colateral e ainda faltariam US$ ' + (debt - amount).toFixed(2) + ' da dívida. Use a liquidação total (ela registra a falta paga fora do colateral).');
-    var propsParcial = PropertiesService.getScriptProperties();
+    var propsParcial = props_();
     propsParcial.setProperty('AAVE_PARTIAL_PENDING', JSON.stringify({ id: requestId, date: dateIso, amount: amount, register: register, irpf: irpf }));
     var linhasGravadasPar = false;
     try {
@@ -2507,7 +2544,7 @@ function settleAaveLoanPartial(payload) {
         candidate.push({ row: targetRow + i, date: m.date, amountUsd: m.amountUsd, quantity: m.quantity, investor: m.investor, origin: m.origin, isAdjustment: false, isCoinAdjustment: false });
       });
       validateLedgerBalances_(candidate);
-      PropertiesService.getScriptProperties().setProperty('AAVE_PARTIAL_PENDING', JSON.stringify({
+      props_().setProperty('AAVE_PARTIAL_PENDING', JSON.stringify({
         id: requestId, date: dateIso, amount: amount, targetRow: targetRow, rows: rows.length, register: register, irpf: irpf
       }));
       var pendAtual = JSON.parse(propsParcial.getProperty('AAVE_PARTIAL_PENDING') || '{}');
@@ -2568,7 +2605,7 @@ function settleAaveLoanPartial(payload) {
     // leitura seguinte: a tela confirma a parcial sem falso alarme.
     carimbarFxLotesAave_(normalized);
     if (normalized.__fxCarimbado) delete normalized.__fxCarimbado;
-    PropertiesService.getScriptProperties().setProperty(APP.PROPERTIES.AAVE_LOAN, JSON.stringify(aaveLoanBase_(normalized)));
+    props_().setProperty(APP.PROPERTIES.AAVE_LOAN, JSON.stringify(aaveLoanBase_(normalized)));
     try { registrarParcialAave_(normalized, partial); } catch (eHistPar) {
       return { success: false, aavePending: true, message: 'Parcial gravada no empréstimo, mas o histórico falhou. O empréstimo foi mantido; tente novamente: ' + eHistPar.message, aaveLoan: normalized };
     }
@@ -2580,7 +2617,7 @@ function settleAaveLoanPartial(payload) {
         return { success: false, aavePending: true, message: 'Parcial gravada, mas o IRPF falhou. Tente novamente: ' + eIrpfP.message, aaveLoan: normalized };
       }
     }
-    try { PropertiesService.getScriptProperties().deleteProperty('AAVE_PARTIAL_PENDING'); } catch (ePP2) {}
+    try { props_().deleteProperty('AAVE_PARTIAL_PENDING'); } catch (ePP2) {}
     try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCachePar) {}
     return comLedgerAtual_(ss, {
       success: true,
@@ -2670,6 +2707,76 @@ function getAaveWbtcRisk_() {
   return fallback;
 }
 
+/**
+ * Perf (180): preço do oráculo + parâmetros de risco num lote só.
+ * Antes eram duas consultas sequenciais (cada uma podendo varrer 4
+ * RPCs em série). Agora: caches primeiro; o que faltar vai num único
+ * fetchAll (preço e risco × RPCs em paralelo, timeout por requisição)
+ * e vale a primeira resposta válida na ordem dos RPCs. Se o lote
+ * falhar inteiro, cai para as consultas sequenciais originais.
+ * Cache de risco: 6h (parâmetros da reserva mudam raramente; o
+ * fetchedAt continua exposto e o fallback verificado permanece).
+ */
+function getAaveMarket_(fallbackBtcUsd) {
+  var cache = CacheService.getScriptCache();
+  var price = 0;
+  var risk = null;
+  var salvoP = cache.get('AAVE_WBTC_PRICE_V1');
+  if (salvoP) price = Number(salvoP) || 0;
+  var salvoR = cache.get('AAVE_WBTC_RISK_V1');
+  if (salvoR) { try { var pr = JSON.parse(salvoR); if (pr && pr.liqThreshold > 0) risk = pr; } catch (eCacheR) {} }
+  if (!(price > 0) || !risk) {
+    var asset = AAVE_MARKET.WBTC.replace(/^0x/i, '').toLowerCase();
+    var dataPrice = '0xb3596f07' + ('000000000000000000000000' + asset).slice(-64);
+    var dataRisk = '0x35ea6a75' + ('000000000000000000000000' + asset).slice(-64);
+    var bodyPrice = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: AAVE_MARKET.ORACLE, data: dataPrice }, 'latest'] });
+    var bodyRisk = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: AAVE_MARKET.POOL, data: dataRisk }, 'latest'] });
+    var reqs = [];
+    var kinds = [];
+    AAVE_MARKET.RPCS.forEach(function (rpc) {
+      if (!(price > 0)) { reqs.push({ url: rpc, method: 'post', contentType: 'application/json', payload: bodyPrice, muteHttpExceptions: true, timeoutSeconds: 8 }); kinds.push('price'); }
+      if (!risk) { reqs.push({ url: rpc, method: 'post', contentType: 'application/json', payload: bodyRisk, muteHttpExceptions: true, timeoutSeconds: 8 }); kinds.push('risk'); }
+    });
+    var resps = null;
+    try { resps = UrlFetchApp.fetchAll(reqs); } catch (eBatch) { resps = null; }
+    if (resps) {
+      for (var i = 0; i < resps.length; i++) {
+        try {
+          if (resps[i].getResponseCode() !== 200) continue;
+          var json = JSON.parse(resps[i].getContentText());
+          if (!json || !json.result) continue;
+          if (kinds[i] === 'price' && !(price > 0)) {
+            if (json.result.length < 3) continue;
+            var p = parseInt(json.result.slice(2), 16) / 1e8;
+            if (p > 1000 && p < 10000000) { price = p; cache.put('AAVE_WBTC_PRICE_V1', String(p), 900); }
+          } else if (kinds[i] === 'risk' && !risk) {
+            var result = String(json.result || '');
+            if (!/^0x[0-9a-f]+$/i.test(result) || result.length < 66) continue;
+            var hexCfg = result.slice(2, 66);
+            var ltv = parseInt(hexCfg.slice(-4), 16) / 100;
+            var thr = parseInt(hexCfg.slice(-8, -4), 16) / 100;
+            var bonus = parseInt(hexCfg.slice(-12, -8), 16) / 100 - 100;
+            if (!(ltv > 0) || ltv > 100 || !(thr >= ltv) || thr > 100 || !(bonus >= 0) || bonus > 100) continue;
+            risk = { liqThreshold: thr, ltvMax: ltv, liqBonus: bonus, source: 'Aave V3 on-chain', fetchedAt: new Date().toISOString() };
+            try { cache.put('AAVE_WBTC_RISK_V1', JSON.stringify(risk), 21600); } catch (ePutR) {}
+          }
+        } catch (eResp) { /* próxima resposta */ }
+      }
+    }
+    // Lote sem resultado: consultas sequenciais originais (resiliência).
+    if (!(price > 0)) price = getAaveWbtcPrice_(fallbackBtcUsd);
+    if (!risk) risk = getAaveWbtcRisk_();
+  }
+  return {
+    btcUsd: price > 0 ? price : (Number(fallbackBtcUsd) || 0),
+    liqThreshold: risk.liqThreshold,
+    ltvMax: risk.ltvMax,
+    liqBonus: risk.liqBonus,
+    riskSource: risk.source,
+    riskFetchedAt: risk.fetchedAt
+  };
+}
+
 function getAaveUsdtRate() {
   exigirDonoWeb_();
   return getAaveUsdtRate_();
@@ -2736,7 +2843,7 @@ function getAaveUsdtRate_() {
 
 /** Trigger horária: acumula juros pela taxa pública USDT/USD e grava a coleta. */
 function accrualAaveDebt() {
-  var propsAccrual = PropertiesService.getScriptProperties();
+  var propsAccrual = props_();
   if (propsAccrual.getProperty('AAVE_SETTLEMENT_PENDING') || propsAccrual.getProperty('AAVE_PARTIAL_PENDING')) return { skipped: true, message: 'Liquidação Aave pendente; accrual não executado.' };
   var primeiro = getAaveLoan_();
   if (!primeiro || !(cleanNumber_(primeiro.debtUsd) > 0)) {
@@ -2754,7 +2861,7 @@ function accrualAaveDebt() {
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    if (PropertiesService.getScriptProperties().getProperty('AAVE_SETTLEMENT_PENDING') || PropertiesService.getScriptProperties().getProperty('AAVE_PARTIAL_PENDING')) return { skipped: true, message: 'Liquidação Aave pendente; accrual não executado.' };
+    if (props_().getProperty('AAVE_SETTLEMENT_PENDING') || props_().getProperty('AAVE_PARTIAL_PENDING')) return { skipped: true, message: 'Liquidação Aave pendente; accrual não executado.' };
     var loan = getAaveLoan_(true);
     if (!loan || !(cleanNumber_(loan.debtUsd) > 0)) {
       try { registrarExecucao_('job', 'aaveDebt', 'ok', 'Ignorado: sem empréstimo/dívida Aave.', '', 0); } catch (eSkip2) {}
@@ -2785,7 +2892,7 @@ function accrualAaveDebt() {
     });
     var normalized = normalizeAaveLoan_(atualizado);
     if (!normalized) throw new Error('Empréstimo inválido ao acumular.');
-    PropertiesService.getScriptProperties().setProperty(APP.PROPERTIES.AAVE_LOAN, JSON.stringify(aaveLoanBase_(normalized)));
+    props_().setProperty(APP.PROPERTIES.AAVE_LOAN, JSON.stringify(aaveLoanBase_(normalized)));
     registrarAaveDebt_(taxa, debtNovo, 'trigger');
     try {
       registrarExecucao_('job', 'aaveDebt', 'ok', 'Dívida estimada: ' + formatMoney_(debtNovo, 'USD') + ' · ' + taxa.toFixed(2) + '% a.a. · ' + elapsedDias.toFixed(3) + ' dia(s)', '', 0);
@@ -2817,7 +2924,7 @@ function garantirTriggerAaveDebt_() {
 /** Garante o monitor de automações em instalações existentes (a cada hora). */
 function garantirTriggerMonitor_() {
   try {
-    var props = PropertiesService.getScriptProperties();
+    var props = props_();
     var triggers = ScriptApp.getProjectTriggers();
     var encontrados = [];
     for (var i = 0; i < triggers.length; i++) {
@@ -2842,7 +2949,7 @@ function garantirTriggerMonitor_() {
 function saveIntegrationSettings(settings) {
   exigirDonoWeb_();
   settings = settings || {};
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
 
   if (settings.telegramToken) {
     var token = String(settings.telegramToken).trim();
@@ -2896,6 +3003,7 @@ var AUTOMATION_JOBS = Object.freeze([
   { id: 'monthly', nome: 'Relatório mensal', categoria: 'relatorios', fn: 'sendMonthlyReportIfNeeded', schedule: { type: 'daily', hour: 22 }, scheduleText: 'Checagem diária · 22:00', expected: 24, warn: 30, red: 36, runNow: false, note: 'Envia no último dia do mês.' },
   { id: 'aave', nome: 'Alerta de risco Aave', categoria: 'alertas', fn: 'sendAaveLoanAlert', schedule: { type: 'hourly' }, scheduleText: 'A cada hora', expected: 1, warn: 2, red: 3, runNow: false, note: '' },
   { id: 'halving', nome: 'Cotação do halving', categoria: 'dados', fn: 'aquecerHalving', schedule: { type: 'minutes', minutes: 15 }, scheduleText: 'A cada 15 min', expected: 0.25, warn: 0.5, red: 1, runNow: true, note: 'Mantém a janela do DCA atualizada.' },
+  { id: 'aquecimento', nome: 'Pré-aquecimento do dashboard', categoria: 'dados', fn: 'aquecerDashboard', schedule: { type: 'hourly' }, scheduleText: 'A cada hora', expected: 1, warn: 2, red: 3, runNow: true, note: 'Pré-calcula mercado, histórico e resumo para a primeira abertura ser rápida. Não envia notificações nem altera dados.' },
   { id: 'aaveDebt', nome: 'Juros Aave (coleta)', categoria: 'dados', fn: 'accrualAaveDebt', schedule: { type: 'hourly' }, scheduleText: 'A cada hora', expected: 1, warn: 2, red: 3, runNow: true, note: 'Acumula juros decorridos pela taxa pública USDT.' },
   { id: 'monitor', nome: 'Monitor de automações', categoria: 'dados', fn: 'monitorAutomacoes', schedule: { type: 'hourly' }, scheduleText: 'A cada hora', expected: 1, warn: 2, red: 3, runNow: false, note: 'Verifica os demais jobs.' }
 ]);
@@ -2941,7 +3049,7 @@ function registrarExecucao_(tipo, job, status, detalhe, canal, duracaoMs) {
     console.warn('Falha ao registrar execução: ' + e.message);
     // Falha de registro fica exposta em propriedade (não some em
     // silêncio): o status reconcilia com a evidência (ex.: Drive).
-    try { PropertiesService.getScriptProperties().setProperty('LOG_FALHA_' + String(job || ''), new Date().toISOString() + ' ' + e.message); } catch (eLogFalha) {}
+    try { props_().setProperty('LOG_FALHA_' + String(job || ''), new Date().toISOString() + ' ' + e.message); } catch (eLogFalha) {}
     return { ok: false, error: e.message };
   } finally {
     if (lockReg) { try { lockReg.releaseLock(); } catch (eRel) {} }
@@ -2980,7 +3088,7 @@ function executarJob_(jobId, jobName, fn) {
   var started = Date.now();
   // Heartbeat de início: prova de que o gatilho disparou, mesmo se o
   // registro da execução falhar depois.
-  try { PropertiesService.getScriptProperties().setProperty('JOB_LAST_STARTED_' + String(jobId || ''), new Date(started).toISOString()); } catch (eHb) {}
+  try { props_().setProperty('JOB_LAST_STARTED_' + String(jobId || ''), new Date(started).toISOString()); } catch (eHb) {}
   try {
     var result = fn();
     var detail = (result && (result.message || result.mensagem)) || (jobName + ' executado.');
@@ -3089,7 +3197,7 @@ function statusPrimeiraExecucao_(job, now, inicioMs) {
 
 /** Token interno do status de automações (não exposto ao navegador). */
 function automationStatusToken_() {
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   var token = props.getProperty('AUTOMATION_STATUS_TOKEN');
   if (!token) {
     token = Utilities.getUuid();
@@ -3108,6 +3216,7 @@ function getAutomationStatus(force) {
 function buildAutomationStatus_(force, internalToken) {
   if (!internalToken || internalToken !== automationStatusToken_()) throw new Error('Acesso restrito.');
   garantirTriggerHalving_();
+  garantirTriggerAquecerDashboard_();
   garantirTriggerAaveDebt_();
   garantirTriggerMonitor_();
   try { garantirTriggerBackup_(); } catch (eBackupTrigger) { console.warn('Trigger de backup: ' + eBackupTrigger.message); }
@@ -3133,7 +3242,7 @@ function buildAutomationStatus_(force, internalToken) {
   nomes.aportes = 'Confirmação de aporte';
 
   var now = new Date();
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   var logStartedAt = props.getProperty(APP.PROPERTIES.AUTOMATION_LOG_STARTED_AT);
   if (!logStartedAt) {
     logStartedAt = now.toISOString();
@@ -3175,6 +3284,23 @@ function buildAutomationStatus_(force, internalToken) {
           tipo: 'job', job: 'monitor', status: 'ok', detalhe: 'Execução em andamento.', duracaoMs: 0
         };
       }
+    }
+    if (j.fn === 'aquecerDashboard') {
+      try {
+        var warmD = JSON.parse(props.getProperty('DASH_WARM_STATUS') || 'null');
+        var warmAt = Number(props.getProperty('DASH_WARM_AT') || 0);
+        var warmWhen = warmD && warmD.when ? warmD.when : (warmAt ? new Date(warmAt).toISOString() : '');
+        if (warmWhen && (!last || new Date(warmWhen).getTime() > new Date(last.when).getTime())) {
+          last = {
+            when: warmWhen,
+            whenLabel: Utilities.formatDate(new Date(warmWhen), getTimeZone_(), 'dd/MM HH:mm'),
+            tipo: 'job', job: j.id,
+            status: (warmD && warmD.status) || 'ok',
+            detalhe: (warmD && warmD.detalhe) || 'Caches precomputados.',
+            duracaoMs: (warmD && warmD.duracaoMs) || 0
+          };
+        }
+      } catch (eWarmD) {}
     }
     if (j.fn === 'aquecerHalving') {
       try {
@@ -3234,7 +3360,7 @@ function buildAutomationStatus_(force, internalToken) {
     } else if (monthlyPendente && !avisoCanais_('monthly').algum) {
       monthlyPausado = true;
     }
-    var desligado = jobNotificacaoDesligado_(j.id);
+    var desligado = jobNotificacaoDesligado_(j.id) || (j.id === 'aquecimento' && props.getProperty('DASH_WARM_OFF') === '1');
     if (semDividaAave) {
       light = 'green'; statusText = 'Sem dívida';
     } else if (desligado && !monthlyPendente) {
@@ -3353,7 +3479,7 @@ function buildAutomationStatus_(force, internalToken) {
 function monitorAutomacoes(forcarTeste) {
   var started = Date.now();
   try { garantirTriggerMonitor_(); } catch (eTrigMon) {}
-  try { PropertiesService.getScriptProperties().setProperty('MONITOR_LAST_STARTED_AT', new Date().toISOString()); } catch (eHeart) {}
+  try { props_().setProperty('MONITOR_LAST_STARTED_AT', new Date().toISOString()); } catch (eHeart) {}
   try {
     var r = monitorAutomacoes_(forcarTeste);
     var st = (r && r.success === false) ? 'erro' : ((r && r.disabled) ? 'ignorado' : 'ok');
@@ -3382,7 +3508,7 @@ function monitorAutomacoes_(forcarTeste) {
       return { ok: true, skipped: true, message: forcarTeste ? 'Nenhum job com problema no momento; teste de falha não enviado.' : 'Nenhuma automação com scheduler com problema.' };
     }
 
-    var props = PropertiesService.getScriptProperties();
+    var props = props_();
     var hoje = toIsoDate_(new Date());
     var agora = Date.now();
     var sent = {};
@@ -3512,6 +3638,7 @@ function runAutomationNow(jobId) {
   else if (id === 'backup') result = backupDiario();
   else if (id === 'weekly') result = sendWeeklySummary();
   else if (id === 'halving') result = aquecerHalving(true);
+  else if (id === 'aquecimento') result = aquecerDashboard();
   else if (id === 'aaveDebt') result = accrualAaveDebt();
   else throw new Error('Este job não pode ser executado manualmente.');
   try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCache) {}
@@ -4958,7 +5085,7 @@ function getAaveHistory() {
 
 /** Confere/cria os gatilhos no máximo a cada 6h, em vez de a cada abertura. */
 function garantirTriggersDashboard_() {
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   var ultimo = Number(props.getProperty('TRIGGERS_CHECKED_AT') || 0);
   if (Date.now() - ultimo <= 21600000) return false;
   garantirTriggerHalving_();
@@ -4997,32 +5124,98 @@ function comLedgerAtual_(ss, res) {
     res.cash = cashCompleto_(ss, contributions, market);
   } catch (eLedger) { console.warn('Ledger na resposta: ' + eLedger.message); }
   res.generatedAt = new Date().toISOString();
+  res.dataVersion = bumpDadosVersao_();
+  res.pendenteConfirmacao = true;
   return res;
 }
 
-function getDashboardData() {
+function getDashboardData(forceLive) {
   exigirDonoWeb_();
-  // Aquece o halving se o cache expirou (equivalente ao 107; o bloco antigo no getDashboardData foi refatorado).
+  // Perf (183): abertura pinta o payload precomputado (se a versao dos
+  // dados e a mesma e ele tem no maximo 20 min) e o cliente busca o
+  // vivo em seguida. forceLive pula o cache e recomputa.
+  if (forceLive !== true) {
+    var pre = dashPayloadCacheGet_();
+    if (pre) {
+      // O cache guarda so derivados do ledger (posicao, historicos,
+      // planos). Spot/cambio sao buscados AO VIVO ja nesta pintura e o
+      // caixa em R$ e recalculado com eles; o restante confirma na
+      // leitura viva logo atras (selo "Atualizando...").
+      try {
+        var _tm0 = Date.now();
+        var mktVivo = getMarketSnapshot_();
+        pre.market = mktVivo;
+        pre.cash = cashCompleto_(getSpreadsheet_(), pre.contributions, mktVivo);
+        try { pre.aaveMarket = getAaveMarket_(mktVivo.btcUsd); } catch (eAaveVivo) {}
+        // Planos e Aave tambem dependem do mercado: recalculados com o
+        // spot ao vivo (a quantidade BTC vem do ledger versionado; o
+        // valor em R$/US$ nunca fica fixo do cache).
+        try { pre.accumulationPlan = buildAccumulationPlan_(mktVivo, pre.cash, pre.halving, pre.contributions); } catch (ePlanVivo) {}
+        try { pre.sellPlan = buildSellPlan_(mktVivo, pre.halving, pre.contributions); } catch (eSellVivo) {}
+        try { pre.aaveLoan = getAaveLoan_(); } catch (eLoanVivo) {}
+        pre._mercadoAoVivo = true;
+        pre._perf.mercadoMs = Date.now() - _tm0;
+      } catch (eMktVivo) { /* sem rede: vale o mercado do cache, com selo */ }
+      return pre;
+    }
+  }
+  // Perf (180): cache de propriedades só nesta carga de leitura.
+  _propsCacheAtivo = true;
   try {
-    var warmH = null;
-    try { warmH = JSON.parse(PropertiesService.getScriptProperties().getProperty(APP.PROPERTIES.HALVING_WARM) || 'null'); } catch (eWarmH) {}
-    if (!warmH || !warmH.when || (Date.now() - new Date(warmH.when).getTime()) > 30 * 60000 || !CacheService.getScriptCache().get(APP.CACHE.HALVING)) aquecerHalving(false);
+    var payload = getDashboardData_();
+    payload.dataVersion = dadosVersao_();
+    dashPayloadCachePut_(payload);
+    return payload;
+  } finally {
+    _propsCacheAtivo = false;
+    _propsCache = null;
+  }
+}
+
+function getDashboardData_() {
+  var _p0 = Date.now();
+  var _perf = {};
+  var _pm = _p0;
+  function _mark(nome) { var agora = Date.now(); _perf[nome] = agora - _pm; _pm = agora; }
+  exigirDonoWeb_();
+  _mark('acesso');
+  // Perf (180): aquecer o halving aqui custava uma chamada de rede
+  // síncrona (blockchain.info/mempool) em cargas com cache expirado.
+  // O gatilho de 15 min mantém a projeção fresca e a fase 2 do cliente
+  // (refreshHalvingPlan) busca ao vivo quando não há projeção
+  // autoritativa. Só aquece em linha se a última projeção ao vivo
+  // tiver mais de 6h (gatilho parado) — aí uma carga repara o estado.
+  try {
+    var ultimoLiveWarm = halvingUltimoLive_();
+    var idadeLiveWarm = ultimoLiveWarm && ultimoLiveWarm.updatedAt ? (Date.now() - new Date(ultimoLiveWarm.updatedAt).getTime()) : Infinity;
+    if (!(idadeLiveWarm <= 6 * 3600000)) aquecerHalving(false);
   } catch (eAutoHalving) {}
+  _mark('halvingWarm');
   garantirTriggersDashboard_();
+  _mark('triggers');
   var ss = getSpreadsheet_();
   var market = getMarketSnapshot_();
-  var aaveRisk = getAaveWbtcRisk_();
-  var aaveMarket = { btcUsd: getAaveWbtcPrice_(market.btcUsd), liqThreshold: aaveRisk.liqThreshold, ltvMax: aaveRisk.ltvMax, liqBonus: aaveRisk.liqBonus, riskSource: aaveRisk.source, riskFetchedAt: aaveRisk.fetchedAt };
+  _mark('mercado');
+  var aaveMarket = getAaveMarket_(market.btcUsd);
+  _mark('aaveMercado');
   var contributions = readContributions_(ss);
+  _mark('aportes');
   // Aba IRPF é espelho: reconstrói aqui (uma vez) quando algum ajuste
   // fiscal marcou dirty, em vez de travar cada salvamento fiscal.
   try {
-    if (PropertiesService.getScriptProperties().getProperty('IRPF_SHEET_DIRTY')) {
+    if (props_().getProperty('IRPF_SHEET_DIRTY')) {
       var lkIrpfDash = LockService.getScriptLock();
       if (lkIrpfDash.tryLock(2000)) { try { rebuildIrpfSheet_(ss); } finally { lkIrpfDash.releaseLock(); } }
     }
   } catch (eIrpfDash) { console.warn('Rebuild IRPF preguiçoso: ' + eIrpfDash.message); }
-  var daily = readDailyHistory_(ss);
+  _mark('irpfRebuild');
+  // Perf (183): rebuild do diario e notificacoes adiados pelo
+  // salvamento sao processados aqui, uma vez, antes de ler o diario.
+  try { processarPendenciasPerf_(ss); } catch (ePendPerf) { console.warn('Pendencias perf: ' + ePendPerf.message); }
+  _mark('pendencias');
+  var diarioLite_ = lerDiarioLite_(ss);
+  var daily = diarioLite_.daily;
+  _perf.diarioCacheHit = diarioLite_.cacheHit ? 1 : 0;
   // Aporte retroativo sem dias no Diário (ex.: 2023/2024 com Diário começando
   // depois): insere os dias faltantes com preços/câmbio históricos, no
   // máximo 1x por hora, e relê. Sem isso a rentabilidade mensal retroativa
@@ -5046,7 +5239,7 @@ function getDashboardData() {
       }
     }
     if (faltaRetro) {
-      var ppDash = PropertiesService.getScriptProperties();
+      var ppDash = props_();
       var ultBackfillDash = Number(ppDash.getProperty('DAILY_BACKFILL_AT') || 0);
       if (Date.now() - ultBackfillDash > 3600000) {
         var lkDash = LockService.getScriptLock();
@@ -5057,9 +5250,11 @@ function getDashboardData() {
       }
     }
   } catch (eBackfillDash) { console.warn('Backfill diário retroativo: ' + eBackfillDash.message); }
+  _mark('diario');
   // A mesma estimativa usada no plano do DCA é a que vai para a tela.
   // Sem rede aqui: usa o cache/fallback; a janela não pisca e a carga não espera.
   var halving = getCachedHalvingData_();
+  _mark('halvingCache');
   var cash = cashCompleto_(ss, contributions, market);
 
   // O plano NUNCA pode derrubar o dashboard: qualquer falha vira plano inativo.
@@ -5070,6 +5265,15 @@ function getDashboardData() {
     console.warn('Plano de acúmulo indisponível: ' + planError.message);
     plan = { active: false, reason: 'error' };
   }
+  var sellPlan;
+  try { sellPlan = buildSellPlan_(market, halving, contributions); } catch (eSell) { console.warn('Plano de venda indisponível: ' + eSell.message); sellPlan = { active:false, reason:'error' }; }
+  _mark('caixaPlanos');
+  var aaveLoanDash = getAaveLoan_();
+  var aaveHistoryDash = (function(){ var h=lerHistoricoAave_(); try { var pp=props_(); var ult=Number(pp.getProperty('AAVE_BACKFILL_AT')||0); var semRetrato=h.some(function(x){return !(x.retrato>=1)}); if((semRetrato&&Date.now()-ult>60000)||Date.now()-ult>3600000){try{var lk33=LockService.getScriptLock(); if(lk33.tryLock(2000)){try{migrarRetratoAave_(ss); corrigirHistoricosParciaisAave_(ss);}finally{lk33.releaseLock();}}}catch(eMig33){console.warn('Migração parcial antiga: '+eMig33.message);} h=lerHistoricoAave_(); backfillAaveHistoryBrl_(h); pp.setProperty('AAVE_BACKFILL_AT',String(Date.now()));} } catch (eBf) {} return h; })();
+  _mark('aave');
+  var integrationDash = getIntegrationStatus();
+  _mark('integracao');
+  _perf.total = Date.now() - _p0;
 
   return {
     version: APP.VERSION,
@@ -5079,10 +5283,10 @@ function getDashboardData() {
     halving: halving,
     onchain: getCachedOnChainSnapshot_(),
     contributions: contributions,
-    sellPlan: (function(){ try { return buildSellPlan_(market, halving, contributions); } catch (e) { console.warn('Plano de venda indisponível: ' + e.message); return { active:false, reason:'error' }; } })(),
-    dailyHistory: daily,
+    sellPlan: sellPlan,
+    dailyHistory: diarioLite_.lite,
     cash: cash,
-    irpfPm: cleanNumber_(PropertiesService.getScriptProperties().getProperty('IRPF_PM')),
+    irpfPm: cleanNumber_(props_().getProperty('IRPF_PM')),
     irpfPmMap: lerIrpfPmMap_(),
     irpfOverrides: lerIrpfOverrides_(),
     irpfHidden: lerIrpfHidden_(),
@@ -5090,10 +5294,11 @@ function getDashboardData() {
     irpfExtra: lerIrpfExtra_(),
     irpfMissingDates: irpfMissingDates_(),
     accumulationPlan: plan,
-    aaveLoan: getAaveLoan_(),
-    aaveHistory: (function(){ var h=lerHistoricoAave_(); try { var pp=PropertiesService.getScriptProperties(); var ult=Number(pp.getProperty('AAVE_BACKFILL_AT')||0); var semRetrato=h.some(function(x){return !(x.retrato>=1)}); if((semRetrato&&Date.now()-ult>60000)||Date.now()-ult>3600000){try{var lk33=LockService.getScriptLock(); if(lk33.tryLock(2000)){try{migrarRetratoAave_(ss); corrigirHistoricosParciaisAave_(ss);}finally{lk33.releaseLock();}}}catch(eMig33){console.warn('Migração parcial antiga: '+eMig33.message);} h=lerHistoricoAave_(); backfillAaveHistoryBrl_(h); pp.setProperty('AAVE_BACKFILL_AT',String(Date.now()));} } catch (eBf) {} return h; })(),
-    aavePending: !!(PropertiesService.getScriptProperties().getProperty('AAVE_SETTLEMENT_PENDING') || PropertiesService.getScriptProperties().getProperty('AAVE_PARTIAL_PENDING')),
-    integrationStatus: getIntegrationStatus()
+    aaveLoan: aaveLoanDash,
+    aaveHistory: aaveHistoryDash,
+    aavePending: !!(props_().getProperty('AAVE_SETTLEMENT_PENDING') || props_().getProperty('AAVE_PARTIAL_PENDING')),
+    integrationStatus: integrationDash,
+    _perf: _perf
   };
 }
 
@@ -5163,6 +5368,261 @@ function readContributions_(ss) {
   return rows;
 }
 
+// Perf (180): CacheService em chunks (limite de 100KB por item). O
+// historico diario enxuto (lite) cabe em 1-2 chunks; o formato antigo
+// (objetos com 7 campos) nao caberia e ainda custava ~3x mais bytes no
+// payload do boot.
+function cachePutChunked_(keyBase, texto, ttlSegundos) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var TAM = 60000;
+    var n = Math.max(1, Math.ceil(texto.length / TAM));
+    var obj = {};
+    obj[keyBase + '_n'] = String(n);
+    for (var i = 0; i < n; i++) obj[keyBase + '_' + i] = texto.slice(i * TAM, (i + 1) * TAM);
+    cache.putAll(obj, ttlSegundos);
+  } catch (e) {}
+}
+function cacheGetChunked_(keyBase) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var meta = cache.get(keyBase + '_n');
+    if (!meta) return null;
+    var n = parseInt(meta, 10);
+    if (!(n >= 1 && n <= 20)) return null;
+    var chaves = [];
+    for (var i = 0; i < n; i++) chaves.push(keyBase + '_' + i);
+    var partes = cache.getAll(chaves);
+    var texto = '';
+    for (var j = 0; j < n; j++) {
+      var p = partes[keyBase + '_' + j];
+      if (p === undefined || p === null) return null;
+      texto += p;
+    }
+    return texto;
+  } catch (e) { return null; }
+}
+// Invalida o cache do diario: chamada por TODA escrita na aba Historico
+// Diario (snapshot diario, backfills, rebuilds, restore). A chave do
+// cache tambem inclui a ultima linha da aba, entao appends invalidam
+// mesmo se algum caminho esquecer o bump; o TTL de 6h e o teto final.
+function bumpDiarioVersao_() {
+  try { props_().setProperty('DAILY_VERSION', String(Date.now())); } catch (e) {}
+}
+// Perf (183): versao dos dados do ledger. Toda escrita que muda o que a
+// tela mostra incrementa; o cache de payload do dashboard e chaveado
+// por ela, entao payload precomputado nunca sobrevive a um salvamento.
+function bumpDadosVersao_() {
+  var v = String(Date.now());
+  try { props_().setProperty('DATA_VERSION', v); } catch (e) {}
+  return v;
+}
+function dadosVersao_() {
+  try { return props_().getProperty('DATA_VERSION') || '0'; } catch (e) { return '0'; }
+}
+// Perf (183): o salvamento nao reconstrói o diario na hora (era parte
+// dos 10-18s reais): marca o trecho sujo e a proxima leitura completa
+// (confirmacao em segundo plano / abertura) reconstrói uma vez. Os
+// saldos da tela nao dependem da aba: o cliente recalcula das
+// movimentacoes + precos do diario, que nao mudam com o salvamento.
+function marcarDiarioDirty_(fromIso) {
+  try {
+    var p = props_();
+    var atual = p.getProperty('DAILY_DIRTY_FROM') || '';
+    var novo = String(fromIso || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(novo)) novo = '2000-01-01';
+    if (!atual || novo < atual) p.setProperty('DAILY_DIRTY_FROM', novo);
+  } catch (e) {}
+  bumpDadosVersao_();
+}
+// Perf (183): processa o que o salvamento adiou (rebuild do diario,
+// notificacoes enfileiradas) na leitura completa seguinte.
+var _aquecimentoSemNotif = false;
+function processarPendenciasPerf_(ss) {
+  var p = props_();
+  var dirtyFrom = p.getProperty('DAILY_DIRTY_FROM') || '';
+  var filaRaw = p.getProperty('NOTIF_QUEUE') || '';
+  if (!dirtyFrom && !filaRaw) return;
+  var lk = LockService.getScriptLock();
+  if (!lk.tryLock(3000)) return;
+  try {
+    if (dirtyFrom) {
+      rebuildHistoriesFrom_(ss, dirtyFrom);
+      try { p.deleteProperty('DAILY_DIRTY_FROM'); } catch (eD) {}
+      bumpDiarioVersao_();
+    }
+    if (filaRaw && !_aquecimentoSemNotif) {
+      var fila = [];
+      try { fila = JSON.parse(filaRaw) || []; } catch (eF) { fila = []; }
+      if (fila.length) {
+        var contribsN = readContributions_(ss);
+        fila.forEach(function (item) {
+          var criada = contribsN.filter(function (c) { return Number(c.row) === Number(item.row); })[0];
+          if (criada && criada.amountUsd) { try { notificarAporte_(contribsN, criada); } catch (eN) { console.warn('Notificacao adiada: ' + eN.message); } }
+        });
+      }
+      try { p.deleteProperty('NOTIF_QUEUE'); } catch (eQ) {}
+    }
+    bumpDadosVersao_();
+  } finally { lk.releaseLock(); }
+}
+// Perf (183): payload precomputado do dashboard (cache resumo servidor).
+// Chave = versao dos dados: qualquer salvamento invalida. A abertura
+// pinta o precomputado com selo "Atualizando..." e busca o vivo em
+// seguida — nunca e o estado final.
+// A chave do payload precomputado e uma impressao digital de TUDO que
+// muda a tela: versao dos dados, PM fiscal, ajustes/ocultos/extras
+// fiscais, metas, caixa especial, emprestimo Aave e versao do diario.
+// Qualquer escrita nessas fontes muda a chave e o cache antigo e
+// descartado — o precomputado so serve para o estado exato atual.
+function dashCacheKey_() {
+  var p = {};
+  try { p = props_().getProperties() || {}; } catch (e) {}
+  var chaves = ['DATA_VERSION', 'DAILY_VERSION', 'IRPF_PM', 'IRPF_PM_MAP', 'IRPF_OVERRIDES', 'IRPF_HIDDEN', 'IRPF_HIDDEN_MAP', 'IRPF_EXTRA', 'IRPF_FLAG', 'GOAL_BTC', 'GOALS_BTC', 'CASH_SPECIAL', 'AAVE_LOAN', 'AAVE_SETTLEMENT_PENDING', 'AAVE_PARTIAL_PENDING', 'SELL_TARGET_BTC', 'SELL_TARGET_ISO', 'DCA_WEEKLY_FIXED'];
+  var texto = chaves.map(function (k) { return k + '=' + (p[k] || ''); }).join('|') + '|HOJE=' + toIsoDate_(new Date());
+  var h = 5381;
+  for (var i = 0; i < texto.length; i++) h = ((h << 5) + h + texto.charCodeAt(i)) >>> 0;
+  return 'DASH_PAYLOAD_V2_' + h.toString(16) + '_' + texto.length;
+}
+function dashPayloadCacheGet_() {
+  try {
+    var texto = cacheGetChunked_(dashCacheKey_());
+    if (!texto) return null;
+    var obj = JSON.parse(texto);
+    if (!obj || !obj.payload || !obj.generatedAt) return null;
+    var idade = Date.now() - new Date(obj.generatedAt).getTime();
+    if (!(idade >= 0 && idade <= 70 * 60000)) return null;
+    obj.payload._precomputado = true;
+    obj.payload._perf = { cacheHit: 1, idadeMs: idade };
+    return obj.payload;
+  } catch (e) { return null; }
+}
+function dashPayloadCachePut_(payload) {
+  try {
+    var copia = {};
+    Object.keys(payload).forEach(function (k) { if (k !== '_perf' && k !== '_precomputado') copia[k] = payload[k]; });
+    cachePutChunked_(dashCacheKey_(), JSON.stringify({ generatedAt: payload.generatedAt, payload: copia }), 21600);
+  } catch (e) {}
+}
+// Perf (183): gatilho de aquecimento leve (1h — 24 execucoes/dia de
+// poucos segundos, folga larga nas quotas; o mercado e buscado ao vivo
+// na abertura e o restante so muda com escrita, entao 10 min nao
+// traria ganho). Mantem mercado, diario e
+// payload precomputado frescos e o script "acordado", para a primeira
+// abertura apos idle nao pagar cold start + rede + recomputacao.
+function aquecimentoDesligado_() {
+  try { return props_().getProperty('DASH_WARM_OFF') === '1'; } catch (e) { return false; }
+}
+function aquecerDashboard() {
+  if (aquecimentoDesligado_()) return { ok: false, desligado: true };
+  try { garantirTriggerAquecerDashboard_(); } catch (eTrig) {}
+  var lk = LockService.getScriptLock();
+  if (!lk.tryLock(5000)) return { ok: false, motivo: 'ocupado' };
+  var t0 = Date.now();
+  try {
+    // Aquecimento nunca envia notificacao nem altera dados do usuario:
+    // so precomputa caches (mercado, diario, payload) e processa o
+    // rebuild derivado pendente. Notificacoes enfileiradas esperam a
+    // proxima abertura real.
+    _aquecimentoSemNotif = true;
+    try { getDashboardData(true); } finally { _aquecimentoSemNotif = false; }
+    var dur = Date.now() - t0;
+    try { props_().setProperty('DASH_WARM_AT', String(Date.now())); } catch (e) {}
+    try { props_().setProperty('DASH_WARM_STATUS', JSON.stringify({ when: new Date().toISOString(), status: 'ok', detalhe: 'Caches precomputados para a primeira abertura.', duracaoMs: dur })); } catch (eS) {}
+    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eC) {}
+    return { ok: true, status: 'ok', detalhe: 'Caches precomputados para a primeira abertura.', ms: dur };
+  } catch (e) {
+    var durErro = Date.now() - t0;
+    try { props_().setProperty('DASH_WARM_STATUS', JSON.stringify({ when: new Date().toISOString(), status: 'erro', detalhe: e.message, duracaoMs: durErro })); } catch (eS2) {}
+    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eC2) {}
+    return { ok: false, status: 'erro', detalhe: e.message, ms: durErro };
+  } finally { lk.releaseLock(); }
+}
+// Liga/desliga o aquecimento (aba Automacoes). Desligar apaga o gatilho
+// horario (e um eventual gatilho antigo das 04:30); ligar recria somente
+// o gatilho de 1h. Nenhum outro job e afetado.
+function setAquecimentoAtivo(ativo) {
+  exigirDonoWeb_();
+  var ligar = ativo === true || String(ativo) === 'true';
+  var p = props_();
+  if (ligar) {
+    try { p.deleteProperty('DASH_WARM_OFF'); } catch (e) {}
+    garantirTriggerAquecerDashboard_();
+  } else {
+    try { p.setProperty('DASH_WARM_OFF', '1'); } catch (e) {}
+    try {
+      ScriptApp.getProjectTriggers().forEach(function (t) {
+        var fn = t.getHandlerFunction();
+        if (fn === 'aquecerDashboard' || fn === 'aquecerDashboardMadrugada') ScriptApp.deleteTrigger(t);
+      });
+    } catch (eT) {}
+  }
+  try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eC) {}
+  return { success: true, ativo: ligar, status: getAutomationStatus(true) };
+}
+function garantirTriggerAquecerDashboard_() {
+  if (aquecimentoDesligado_()) return false;
+  try {
+    var temLeve = false;
+    ScriptApp.getProjectTriggers().forEach(function (t) {
+      if (t.getHandlerFunction() === 'aquecerDashboard') temLeve = true;
+      if (t.getHandlerFunction() === 'aquecerDashboardMadrugada') ScriptApp.deleteTrigger(t);
+    });
+    var criou = false;
+    if (!temLeve) { ScriptApp.newTrigger('aquecerDashboard').timeBased().everyHours(1).create(); criou = true; }
+    return criou;
+  } catch (e) {
+    console.warn('Nao consegui instalar o trigger de aquecimento: ' + e.message);
+    return false;
+  }
+}
+function fxEfetivoDiario_(row) {
+  var fx = cleanNumber_(row.fx);
+  if (fx > 0) return fx;
+  var usd = cleanNumber_(row.balanceUsd), brl = cleanNumber_(row.balanceBrl);
+  return usd > 0 ? brl / usd : 0;
+}
+// Le o diario no formato enxuto enviado ao cliente no boot:
+// [data, precoBtc, fxEfetivo, saldoBrl, saldoUsd] por dia. E tudo que
+// o cliente usa (posicao/graficos recalculam saldos das movimentacoes;
+// PM 200s usa preco; cambios usam fxEfetivo/razao). O mensal do
+// servidor expande os mesmos campos (fxEfetivo == fx||razao, identico
+// ao uso anterior). Cache com chave = versao dos dados + ultima linha.
+function lerDiarioLite_(ss) {
+  var sheet = ss.getSheetByName(APP.SHEETS.DAILY);
+  if (!sheet || sheet.getLastRow() < 2) return { lite: [], daily: [], cacheHit: false };
+  var lastRow = sheet.getLastRow();
+  var versao = '0';
+  try { versao = props_().getProperty('DAILY_VERSION') || '0'; } catch (e) {}
+  var keyBase = 'DAILY_LITE_V1_' + versao + '_' + lastRow;
+  var texto = cacheGetChunked_(keyBase);
+  if (texto) {
+    try {
+      var liteHit = JSON.parse(texto);
+      if (Array.isArray(liteHit)) {
+        return { lite: liteHit, daily: liteHit.map(expandirDiarioLite_), cacheHit: true };
+      }
+    } catch (e) {}
+  }
+  var daily = readDailyHistory_(ss);
+  var lite = daily.map(function (row) {
+    return [row.date, row.btcPrice, fxEfetivoDiario_(row), row.balanceBrl, row.balanceUsd];
+  });
+  cachePutChunked_(keyBase, JSON.stringify(lite), 21600);
+  return { lite: lite, daily: daily, cacheHit: false };
+}
+function expandirDiarioLite_(a) {
+  return {
+    date: a[0],
+    btcPrice: a[1],
+    fx: a[2],
+    balanceBrl: a[3],
+    balanceUsd: a[4],
+    quantityBtc: 0,
+    averagePrice: 0
+  };
+}
+
 function readDailyHistory_(ss) {
   var sheet = ss.getSheetByName(APP.SHEETS.DAILY);
   if (!sheet || sheet.getLastRow() < 2) return [];
@@ -5218,12 +5678,18 @@ function dedupeByDate_(rows) {
 function getMarketSnapshot_() {
   var cache = CacheService.getScriptCache();
   var cached = cache.get(APP.CACHE.MARKET);
-  if (cached) return JSON.parse(cached);
+  var stale = null;
+  if (cached) {
+    try {
+      var parsedCache = JSON.parse(cached);
+      var idadeMs = parsedCache && parsedCache.updatedAt ? (Date.now() - new Date(parsedCache.updatedAt).getTime()) : Infinity;
+      // Fresco: devolve direto. Vencido: vira reserva resiliente (a
+      // entrada vive 1h no cache; o frescor é governado por updatedAt).
+      if (idadeMs <= APP.CACHE.MARKET_SECONDS * 1000) return parsedCache;
+      if (parsedCache && cleanNumber_(parsedCache.btcUsd) > 0 && cleanNumber_(parsedCache.usdBrl) > 0) stale = parsedCache;
+    } catch (eCache) {}
+  }
 
-  var ss = getSpreadsheet_();
-  var currencySheet = ss.getSheetByName(APP.SHEETS.CURRENCIES);
-  var sheetBtc = currencySheet ? cleanNumber_(currencySheet.getRange('B1').getValue()) : 0;
-  var sheetUsdBrl = currencySheet ? cleanNumber_(currencySheet.getRange('B2').getValue()) : 0;
   var saneBtc = function (v) { return v > 1000 && v < 10000000; };
   var saneFx = function (v) { return v > 1 && v < 20; };
 
@@ -5235,28 +5701,41 @@ function getMarketSnapshot_() {
   // Fonte live primeiro: a aba Moedas é manual e pode estar velha. Ela vira
   // fallback (marcado) apenas quando a API não responde ou devolve valor fora
   // de uma faixa mínima de sanidade.
-  try {
-    var spot = fetchJson_('https://api.coinbase.com/v2/prices/BTC-USD/spot');
-    var liveBtc = cleanNumber_(spot.data.amount);
+  // Perf (180): as duas consultas Coinbase em paralelo (fetchAll), com
+  // timeout por requisição — antes eram sequenciais (~1,4s somados).
+  var live = fetchJsonAll_([
+    'https://api.coinbase.com/v2/prices/BTC-USD/spot',
+    'https://api.coinbase.com/v2/exchange-rates?currency=USD'
+  ]);
+  if (live[0] && live[0].ok) {
+    var liveBtc = cleanNumber_(live[0].data && live[0].data.data && live[0].data.data.amount);
     if (saneBtc(liveBtc)) { btcUsd = liveBtc; addSource('Coinbase'); }
-  } catch (e) {
-    console.warn('Coinbase BTC/USD indisponível: ' + e.message);
+  } else {
+    console.warn('Coinbase BTC/USD indisponível: ' + (live[0] && live[0].error));
   }
-  if (!btcUsd && saneBtc(sheetBtc)) {
-    btcUsd = sheetBtc;
-    addSource('Planilha (fallback)');
+  if (live[1] && live[1].ok) {
+    var liveFx = cleanNumber_(live[1].data && live[1].data.data && live[1].data.data.rates && live[1].data.data.rates.BRL);
+    if (saneFx(liveFx)) { usdBrl = liveFx; addSource('Coinbase'); }
+  } else {
+    console.warn('Coinbase USD/BRL indisponível: ' + (live[1] && live[1].error));
   }
 
-  try {
-    var rates = fetchJson_('https://api.coinbase.com/v2/exchange-rates?currency=USD');
-    var liveFx = cleanNumber_(rates.data.rates.BRL);
-    if (saneFx(liveFx)) { usdBrl = liveFx; addSource('Coinbase'); }
-  } catch (e2) {
-    console.warn('Coinbase USD/BRL indisponível: ' + e2.message);
-  }
-  if (!usdBrl && saneFx(sheetUsdBrl)) {
-    usdBrl = sheetUsdBrl;
-    addSource('Planilha (fallback)');
+  // Fallbacks só quando o live falta: último snapshot em cache (≤1h,
+  // mais fresco que a aba manual), depois a aba Moedas (1 leitura).
+  if (!btcUsd && stale && saneBtc(cleanNumber_(stale.btcUsd))) { btcUsd = cleanNumber_(stale.btcUsd); addSource('Cache (fallback)'); }
+  if (!usdBrl && stale && saneFx(cleanNumber_(stale.usdBrl))) { usdBrl = cleanNumber_(stale.usdBrl); addSource('Cache (fallback)'); }
+  if (!btcUsd || !usdBrl) {
+    var sheetBtc = 0, sheetUsdBrl = 0;
+    try {
+      var currencySheet = getSpreadsheet_().getSheetByName(APP.SHEETS.CURRENCIES);
+      if (currencySheet) {
+        var valsMoedas = currencySheet.getRange('B1:B2').getValues();
+        sheetBtc = cleanNumber_(valsMoedas[0] && valsMoedas[0][0]);
+        sheetUsdBrl = cleanNumber_(valsMoedas[1] && valsMoedas[1][0]);
+      }
+    } catch (eSheet) {}
+    if (!btcUsd && saneBtc(sheetBtc)) { btcUsd = sheetBtc; addSource('Planilha (fallback)'); }
+    if (!usdBrl && saneFx(sheetUsdBrl)) { usdBrl = sheetUsdBrl; addSource('Planilha (fallback)'); }
   }
 
   // Fallback do câmbio: em vez de 5.5 fixo (defasado), usa o último câmbio válido conhecido.
@@ -5270,21 +5749,26 @@ function getMarketSnapshot_() {
     btcBrl: btcUsd * usdBrl,
     usdBrl: usdBrl,
     source: source.join(' + ') || 'Fallback',
-    fallback: source.some(function (s) { return s.indexOf('Planilha') >= 0; }),
+    fallback: source.some(function (s) { return s.indexOf('fallback') >= 0; }),
     updatedAt: new Date().toISOString()
   };
-  cache.put(APP.CACHE.MARKET, JSON.stringify(result), APP.CACHE.MARKET_SECONDS);
+  // TTL de 1h só para a reserva resiliente; a renovação continua a
+  // cada MARKET_SECONDS pela idade de updatedAt.
+  cache.put(APP.CACHE.MARKET, JSON.stringify(result), 3600);
   return result;
 }
 
 /** Persiste o último câmbio USD/BRL válido para servir de fallback quando a API falhar. */
 function rememberFx_(fx) {
-  try { PropertiesService.getScriptProperties().setProperty(APP.PROPERTIES.LAST_FX, String(fx)); } catch (e) {}
+  try {
+    var atual = props_().getProperty(APP.PROPERTIES.LAST_FX);
+    if (atual !== String(fx)) props_().setProperty(APP.PROPERTIES.LAST_FX, String(fx));
+  } catch (e) {}
 }
 
 /** Recupera o último câmbio conhecido: Script Property, senão histórico diário, senão 5.5. */
 function getLastKnownFx_() {
-  var stored = cleanNumber_(PropertiesService.getScriptProperties().getProperty(APP.PROPERTIES.LAST_FX));
+  var stored = cleanNumber_(props_().getProperty(APP.PROPERTIES.LAST_FX));
   if (stored > 0) return stored;
   try {
     var ss = getSpreadsheet_();
@@ -5316,7 +5800,7 @@ function aquecerHalving(manual) {
     detalhe = 'Falha ao atualizar: ' + e.message;
   }
   try {
-    var propsH = PropertiesService.getScriptProperties();
+    var propsH = props_();
     var anteriorWarm = null;
     try { anteriorWarm = JSON.parse(propsH.getProperty(APP.PROPERTIES.HALVING_WARM) || 'null'); } catch (eWarmOld) {}
     if (status === 'degradado') {
@@ -5390,7 +5874,7 @@ function getHalvingData(force) {
   // inicial não pode alternar entre alvo ao vivo e fallback determinístico
   // (a janela do DCA mudava de um carregamento para outro).
   if (result && result.source !== 'deterministic-date') {
-    try { PropertiesService.getScriptProperties().setProperty('HALVING_LAST_LIVE', JSON.stringify(result)); } catch (eLive) {}
+    try { props_().setProperty('HALVING_LAST_LIVE', JSON.stringify(result)); } catch (eLive) {}
   }
   return result;
 }
@@ -5403,7 +5887,7 @@ function getHalvingData(force) {
 /** Última projeção AO VIVO persistida (cache validado), ou null. */
 function halvingUltimoLive_() {
   try {
-    var lastLive = PropertiesService.getScriptProperties().getProperty('HALVING_LAST_LIVE');
+    var lastLive = props_().getProperty('HALVING_LAST_LIVE');
     if (lastLive) {
       var pLive = JSON.parse(lastLive);
       if (pLive && pLive.targetDate && pLive.source !== 'deterministic-date') {
@@ -5597,14 +6081,14 @@ function createHalvingFallback_(now) {
 
 /** Valor reservado no caixa especial (Script Property). Nunca maior que o caixa total. */
 function getSpecialCashUsd_(totalCashUsd) {
-  var v = cleanNumber_(PropertiesService.getScriptProperties().getProperty(APP.PROPERTIES.CASH_SPECIAL));
+  var v = cleanNumber_(props_().getProperty(APP.PROPERTIES.CASH_SPECIAL));
   if (!(v > 0)) return 0;
   // Nunca pode exceder o caixa total disponível.
   if (totalCashUsd !== undefined && v > totalCashUsd) return Math.max(0, totalCashUsd);
   return v;
 }
 
-function setSpecialCashUsd_(v) { PropertiesService.getScriptProperties().setProperty(APP.PROPERTIES.CASH_SPECIAL, String(round2_(Math.max(0, cleanNumber_(v))))); }
+function setSpecialCashUsd_(v) { props_().setProperty(APP.PROPERTIES.CASH_SPECIAL, String(round2_(Math.max(0, cleanNumber_(v))))); }
 
 /**
  * Soma (USD) dos aportes do caixa NORMAL feitos na semana corrente (domingo→sábado).
@@ -5755,10 +6239,10 @@ function cashBuysThisWeekUsd_(contributions, market) {
 
 /** Aporte semanal FIXO (USD), calculado 1x no início do ciclo e guardado. */
 function getWeeklyFixedUsd_() {
-  return cleanNumber_(PropertiesService.getScriptProperties().getProperty(APP.PROPERTIES.DCA_WEEKLY_FIXED));
+  return cleanNumber_(props_().getProperty(APP.PROPERTIES.DCA_WEEKLY_FIXED));
 }
 function setWeeklyFixedUsd_(v) {
-  PropertiesService.getScriptProperties().setProperty(APP.PROPERTIES.DCA_WEEKLY_FIXED, String(Math.max(0, cleanNumber_(v))));
+  props_().setProperty(APP.PROPERTIES.DCA_WEEKLY_FIXED, String(Math.max(0, cleanNumber_(v))));
 }
 
 /**
@@ -5838,7 +6322,7 @@ function reserveSpecialCash(payload) {
     // Nunca pode exceder o caixa total disponível.
     specialUsd = Math.max(0, Math.min(specialUsd, totalUsd));
     setSpecialCashUsd_(specialUsd);
-    PropertiesService.getScriptProperties().setProperty(APP.PROPERTIES.SPECIAL_INITIALIZED, '1');
+    props_().setProperty(APP.PROPERTIES.SPECIAL_INITIALIZED, '1');
 
     // Reajusta o aporte semanal fixo pelas semanas que FALTAM (meio do ciclo) ou
     // pelo total da janela (fora/início) — usa o que estiver disponível.
@@ -6019,7 +6503,7 @@ function getOnChainSnapshot_(market) {
   // BGeometrics (bitcoin-data.com): API pública, sem chave.
   // Limite do plano gratuito: 10 requisições/hora e atraso de até 7 dias.
   // Fazemos 4 chamadas e guardamos por 6h; se falhar, reaproveita a última leitura.
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   try {
     var rp = bgMetric_('realized-price', 'realizedPrice');
     var sth = bgMetric_('sth-realized-price', 'sthRealizedPrice');
@@ -6098,6 +6582,7 @@ function fetchJsonAll_(urls) {
       url: url,
       muteHttpExceptions: true,
       followRedirects: true,
+      timeoutSeconds: 8,
       headers: {
         'Accept': 'application/json',
         'User-Agent': 'Satoshi-Ledger-Apps-Script/2.0'
@@ -6400,10 +6885,10 @@ function calculatePosition_(contributions, currentPrice) {
  * mês anterior ao primeiro aporte (saldo zero, com câmbio na coluna 7) para
  * a rentabilidade do primeiro mês ter base. Devolve quantos dias gravou.
  */
-function inserirDiasHistoricosFaltantes_(ss, ateIso) {
+function inserirDiasHistoricosFaltantes_(ss, ateIso, contribsOpt) {
   ss = ss || getSpreadsheet_();
   var sheet = ss.getSheetByName(APP.SHEETS.DAILY) || ensureSheet_(ss, APP.SHEETS.DAILY, APP.HEADERS.DAILY);
-  var contribs = readContributions_(ss);
+  var contribs = contribsOpt || readContributions_(ss);
   if (!contribs.length) return 0;
   var primeiroAporte = contribs.map(function (c) { return String(c.date).slice(0, 10); }).filter(Boolean).sort()[0];
   if (!primeiroAporte) return 0;
@@ -6428,8 +6913,11 @@ function inserirDiasHistoricosFaltantes_(ss, ateIso) {
   }
   if (!faltando.length) return 0;
   var inicioBusca = faltando[0] < ultimoDiaMesAnterior ? faltando[0] : ultimoDiaMesAnterior;
+  // Perf (182): só os dias faltantes precisam de preço/câmbio — buscar
+  // até ontem varria anos de fontes externas por um dia faltante.
+  var fimBusca = faltando[faltando.length - 1];
   var fechamentos = {};
-  try { fechamentos = buscarFechamentosCache_(inicioBusca, ate).precos || {}; } catch (eF) { fechamentos = {}; }
+  try { fechamentos = buscarFechamentosCache_(inicioBusca, fimBusca).precos || {}; } catch (eF) { fechamentos = {}; }
   // Semente do carry-forward: último preço já gravado até o início da
   // busca. Sem ela, dias antigos sem fechamento da fonte eram pulados e
   // o mensal ficava sem preço (jun/2019–jan/2020).
@@ -6442,7 +6930,7 @@ function inserirDiasHistoricosFaltantes_(ss, ateIso) {
     });
   }
   var fxSerie = {};
-  try { fxSerie = completarSerieDolar_(buscarCotacoesDolar_(inicioBusca, ate), inicioBusca, ate) || {}; } catch (eFx) { fxSerie = {}; }
+  try { fxSerie = completarSerieDolar_(buscarCotacoesDolar_(inicioBusca, fimBusca), inicioBusca, fimBusca) || {}; } catch (eFx) { fxSerie = {}; }
   if (String(sheet.getRange(1, 7).getValue() || '').trim() !== 'Dólar R$') {
     try { sheet.getRange(1, 7).setValue('Dólar R$').setFontWeight('bold'); } catch (eHdr7) {}
   }
@@ -6472,6 +6960,7 @@ function inserirDiasHistoricosFaltantes_(ss, ateIso) {
   if (!linhas.length) return 0;
   var alvo = sheet.getLastRow() + 1;
   sheet.getRange(alvo, 1, linhas.length, 7).setValues(linhas);
+  bumpDiarioVersao_();
   var total = sheet.getLastRow() - 1;
   if (total > 1) sheet.getRange(2, 1, total, 7).sort([{ column: 1, ascending: true }]);
   return linhas.length;
@@ -6525,6 +7014,7 @@ function recordDailySnapshot_() {
       market.btcUsd
     ]]);
     formatDailyRow_(sheet, targetRow);
+    bumpDiarioVersao_();
     // Salvaguarda: renormaliza as linhas recentes com a lógica atual (evita "degraus"
     // de versões antigas) SEM varrer todo o histórico — o que cresceria O(n) e poderia
     // estourar o limite de 6 min. O rebuild COMPLETO fica no menu (rebuildHistories /
@@ -7227,6 +7717,7 @@ function preencherHistoricoDiario_(dryRun) {
       }
       var alvo = sheet.getLastRow() + 1;
       sheet.getRange(alvo, 1, linhas.length, 7).setValues(linhas);
+      bumpDiarioVersao_();
       // formata o bloco inteiro de uma vez (rápido) e colore a coluna do PM
       var rng = sheet.getRange(alvo, 1, linhas.length, 6);
       rng.setFontFamily('Arial').setFontSize(9)
@@ -7299,10 +7790,11 @@ function rebuildHistories() {
   }
 }
 
-function rebuildMonthlyHistory_(ss) {
+function rebuildMonthlyHistory_(ss, contributionsOpt) {
   var monthlySheet = ss.getSheetByName(APP.SHEETS.MONTHLY) || ensureSheet_(ss, APP.SHEETS.MONTHLY, APP.HEADERS.MONTHLY);
   var daily = readDailyHistory_(ss);
-  var contributions = readContributions_(ss);
+  // Perf (182): quem já leu as movimentações passa a lista pronta.
+  var contributions = contributionsOpt || readContributions_(ss);
   var analytics = buildMonthlyAnalytics_(daily, contributions);
   var rows = analytics.map(function (item) {
     // Coluna "Mês" gravada como string M/yy (ex.: 10/26), mesmo formato da geração
@@ -7310,10 +7802,17 @@ function rebuildMonthlyHistory_(ss) {
     return [monthLabel_(item.month), item.startUsd, item.endUsd, item.startBrl, item.endBrl, item.netFlowUsd];
   });
 
+  var mensalLinhasAntes = Math.max(0, monthlySheet.getLastRow() - 1);
   if (monthlySheet.getLastRow() > 1) monthlySheet.getRange(2, 1, monthlySheet.getLastRow() - 1, 6).clearContent();
   if (rows.length) monthlySheet.getRange(2, 1, rows.length, 6).setValues(rows);
   // Sem isso a aba ficava com a última linha "crua" (sem moeda/negrito/zebra).
-  applySheetStandard_(monthlySheet, MONTHLY_FORMAT);
+  // Perf (182): cabeçalho/larguras já aplicados não são refeitos a cada
+  // salvamento; com o mesmo nº de linhas, formatos/zebra persistem nas
+  // células e nem o corpo precisa ser refeito.
+  var mensalCabecalhoOk = mensalLinhasAntes > 0 && String(monthlySheet.getRange(1, 1).getValue() || '').trim() !== '';
+  if (!(mensalCabecalhoOk && rows.length === mensalLinhasAntes)) {
+    applySheetStandard_(monthlySheet, Object.assign({}, MONTHLY_FORMAT, { somenteCorpo: mensalCabecalhoOk }));
+  }
 }
 
 var MONTHLY_FORMAT = {
@@ -7486,7 +7985,7 @@ function normalizeLegacyPayload_(payload) {
 
 /** Bloqueia alterações no ledger enquanto houver liquidação Aave pendente. */
 function exigirSemPendenteAave_() {
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   if (props.getProperty('AAVE_SETTLEMENT_PENDING') || props.getProperty('AAVE_PARTIAL_PENDING')) {
     throw new Error('Há uma liquidação Aave pendente. Cancele ou conclua antes de alterar as movimentações.');
   }
@@ -7496,11 +7995,14 @@ function saveContribution_(payload, rowNumber) {
   exigirSemPendenteAave_();
   payload = normalizeLegacyPayload_(payload);
   validateContributionPayload_(payload);
+  var _ps0 = Date.now(); var _perfSave = {}; var _psm = _ps0;
+  var _pmark = function (nome) { var a = Date.now(); _perfSave[nome] = a - _psm; _psm = a; };
   var lock = LockService.getScriptLock();
   // Retry após timeout do cliente: espera a execução anterior terminar
   // (ela pode continuar no servidor) em vez de falhar na hora — ao entrar,
   // o cache de idempotência devolve o resultado já gravado, sem duplicar.
   if (!lock.tryLock(120000)) throw new Error('O ledger está ocupado no momento. Nada foi gravado; tente novamente em instantes.');
+  _pmark('lock');
   var requestId = String(payload.requestId || '').slice(0, 100);
   var requestHash = JSON.stringify({row:payload.row||'',date:payload.date||'',type:payload.type||'',currency:payload.currency||'',price:payload.price||'',amount:payload.amount||'',investor:payload.investor||'',origin:payload.origin||'',special:!!payload.special,irpf:!!payload.irpf,fx:payload.fx||'',fxSource:String(payload.fxSource||''),fxManual:payload.fxManual===true,preserveQuantity:payload.preserveQuantity||'',semAlteracao:payload.semAlteracao===true,fxBulletin:String(payload.fxBulletin||'')});
   var reqCache = CacheService.getScriptCache();
@@ -7564,7 +8066,7 @@ function saveContribution_(payload, rowNumber) {
       // o spot que a prévia antiga semeava na abertura nunca vira o
       // câmbio gravado. Antes do boletim de fechamento, o último
       // boletim entra como PROVISÓRIO (selo + troca posterior coerente).
-      var fxInfoSave = cotacaoDolarDoDiaInfo_(hojeIsoFx, ladoSave);
+      var fxInfoSave = null;
       if (fxManualSave) {
         dolarDia = fxSalvamento_(dolarInformado, 0);
         fxProvisionalSave = false;
@@ -7574,6 +8076,9 @@ function saveContribution_(payload, rowNumber) {
         dolarDia = fxSalvamento_(dolarInformado, 0);
         fxProvisionalSave = payload.fxProvisional === true;
       } else {
+        // Perf (182): a PTAX de hoje só é buscada quando ela realmente
+        // decide o câmbio gravado (manual/salvo não pagam a busca).
+        fxInfoSave = cotacaoDolarDoDiaInfo_(hojeIsoFx, ladoSave);
         dolarDia = fxSalvamento_(cleanNumber_(fxInfoSave.fx), cleanNumber_(fxInfoSave.fx));
         fxProvisionalSave = cleanNumber_(fxInfoSave.fx) > 0 && String(fxInfoSave.fxDate || '') !== hojeIsoFx;
         if (!(dolarDia > 0) && dolarInformado > 0 && (fxFonteSave === 'date' || fxFonteSave === 'history')) {
@@ -7607,6 +8112,7 @@ function saveContribution_(payload, rowNumber) {
 
     var date = fromIsoDate_(payload.date);
     var ledger = readContributions_(ss);
+    _pmark('leitura');
     var investor = canonicalInvestor_(sanitizeText_(payload.investor || '', 50), ledger.map(function (c) { return c.investor; }));
     if (!investor) throw new Error('Informe o investidor da movimentação.');
     // Vender o saldo exato (134): valor/preço arredondados em centavos
@@ -7799,13 +8305,15 @@ function saveContribution_(payload, rowNumber) {
       var specialBeforePend = (retryNovo && pendente && pendente.specialBefore !== undefined) ? pendente.specialBefore : (useSpecial ? getSpecialCashUsd_() : undefined);
       try { reqCache.put('contrib_pending_' + requestId, JSON.stringify({row:rowNumber||targetRow,date:payload.date,amountUsd:amountUsd,quantity:quantity,investor:investor,origin:origin,hash:requestHash,specialDone:retrySpecialDone,specialBefore:specialBeforePend}), 21600); } catch (ePendPut) {}
     }
-    sheet.getRange(targetRow, 1, 1, FX_COLUMN).setValues([[
-      date, 'BTC', amountUsd, priceUsd, priceBrl, quantity, investor, origin, dolarDia
+    _pmark('validacao');
+    // Perf (182): uma escrita por bloco contíguo (1–10 e 12–13) em vez
+    // de quatro setValue; a Observação (coluna 11) fica intacta.
+    sheet.getRange(targetRow, 1, 1, CREATED_COLUMN).setValues([[
+      date, 'BTC', amountUsd, priceUsd, priceBrl, quantity, investor, origin, dolarDia, new Date()
     ]]);
-    try { sheet.getRange(targetRow, CREATED_COLUMN).setValue(new Date()); } catch (eCreated2) {}
-    try { sheet.getRange(targetRow, CURRENCY_COLUMN).setValue(currency); } catch (eCur2) {}
-    try { sheet.getRange(targetRow, FX_PROVISIONAL_COLUMN).setValue((fxProvisionalSave || String(payload.fxSource || '') === 'today' || String(payload.fxSource || '') === 'spot') ? 1 : ''); } catch (eFxProv) {}
-    formatContributionRow_(sheet, targetRow);
+    try { sheet.getRange(targetRow, CURRENCY_COLUMN, 1, 2).setValues([[currency, (fxProvisionalSave || String(payload.fxSource || '') === 'today' || String(payload.fxSource || '') === 'spot') ? 1 : '']]); } catch (eCurFx) {}
+    // Formato só na linha nova: edição mantém o formato já aplicado.
+    if (!rowNumber || retryNovo) formatContributionRow_(sheet, targetRow);
 
     // A reserva especial é uma propriedade, não uma linha do extrato. Ao editar
     // ou excluir um aporte Especial, devolve o valor antigo antes de descontar o
@@ -7835,10 +8343,13 @@ function saveContribution_(payload, rowNumber) {
     }
 
     // Marcação "Reportar para a Receita" (vive em IRPF_FLAG, não na planilha).
-    var irpfAntes = irpfTemDados_();
+    var marcadasAntesSave = lerIrpfFlag_();
+    var eraMarcadaSave = marcadasAntesSave.indexOf(targetRow) >= 0;
+    var querIrpfSave = eraMarcadaSave;
     if (payload.irpf !== undefined) {
       var querIrpf = payload.irpf === true || String(payload.irpf) === 'true';
-      var marcadas = lerIrpfFlag_();
+      querIrpfSave = querIrpf;
+      var marcadas = marcadasAntesSave.slice();
       var pos = marcadas.indexOf(targetRow);
       if (querIrpf && pos < 0) marcadas.push(targetRow);
       if (!querIrpf && pos >= 0) marcadas.splice(pos, 1);
@@ -7847,16 +8358,33 @@ function saveContribution_(payload, rowNumber) {
 
     var fromIso = String(payload.date || '').slice(0, 10);
     if (oldItem && oldItem.date && oldItem.date < fromIso) fromIso = oldItem.date;
-    rebuildHistoriesFrom_(ss, fromIso);
-    if (irpfAntes || irpfTemDados_()) rebuildIrpfSheet_(ss);
+    // Perf (183): rebuild do diario e da aba IRPF sao adiados para a
+    // confirmacao em segundo plano (processarPendenciasPerf_ na leitura
+    // completa). A tela recalcula saldos das movimentacoes, entao nada
+    // fica defasado como final; o ack volta em segundos.
+    marcarDiarioDirty_(fromIso);
+    if (eraMarcadaSave || querIrpfSave) { try { props_().setProperty('IRPF_SHEET_DIRTY', '1'); } catch (eDirtySave) {} }
+    _pmark('escrita');
 
     // Aviso opcional no Telegram (só em movimentação nova, não em edição).
     // Retry após timeout não reenvia: o marcador pendente guarda notified.
     var jaNotificado = !!(retryNovo && pendente && pendente.notified);
     if ((!rowNumber || retryNovo) && !jaNotificado) {
-      var novas = readContributions_(ss);
-      var criada = novas.filter(function (c) { return c.row === targetRow; })[0];
-      if (criada && criada.amountUsd) notificarAporte_(novas, criada);
+      // Perf (182): sem canal ligado não relê o ledger; com canal, a
+      // lista pós-salvamento é montada em memória (ledger já lido +
+      // linha gravada), sem nova leitura da planilha.
+      var canaisSave = null;
+      try { canaisSave = avisoCanais_('aportes'); } catch (eCanaisSave) {}
+      if (canaisSave && canaisSave.algum) {
+        // Perf (183): a notificacao (rede) sai do caminho do ack; entra
+        // na fila e a confirmacao em segundo plano envia uma vez.
+        try {
+          var filaN = [];
+          try { filaN = JSON.parse(props_().getProperty('NOTIF_QUEUE') || '[]') || []; } catch (eFila) { filaN = []; }
+          filaN.push({ row: targetRow, requestId: requestId || '' });
+          props_().setProperty('NOTIF_QUEUE', JSON.stringify(filaN.slice(-10)));
+        } catch (eEnq) { console.warn('Enfileirar notificacao: ' + eEnq.message); }
+      }
       if (requestId) {
         try {
           var pNotif = JSON.parse(reqCache.get('contrib_pending_' + requestId) || 'null');
@@ -7865,7 +8393,7 @@ function saveContribution_(payload, rowNumber) {
       }
     }
     var avisosSanidade = [];
-    var spotRef = cleanNumber_(market.btcUsd); var refLabel = 'spot atual'; try { var histBest = null; (readDailyHistory_(ss) || []).forEach(function(d){var dt=String(d.date).slice(0,10); if(dt && dt<=String(date).slice(0,10) && cleanNumber_(d.btcPrice)>0 && (!histBest || dt>histBest.date)) histBest={price:cleanNumber_(d.btcPrice),date:dt};}); if(histBest){spotRef=histBest.price; refLabel='preço histórico de '+dataBr_(histBest.date);} else if(String(date).slice(0,10)<toIsoDate_(new Date())){spotRef=0;} } catch(eHist) { if(String(date).slice(0,10)<toIsoDate_(new Date())) spotRef=0; }
+    var spotRef = cleanNumber_(market.btcUsd); var refLabel = 'spot atual'; try { var histBest = null; (lerDiarioLite_(ss).daily || []).forEach(function(d){var dt=String(d.date||toIsoDate_(d[0])||'').slice(0,10); var prHist = d.btcPrice !== undefined ? cleanNumber_(d.btcPrice) : cleanNumber_(d[5]); if(dt && dt<=String(date).slice(0,10) && prHist>0 && (!histBest || dt>histBest.date)) histBest={price:prHist,date:dt};}); if(histBest){spotRef=histBest.price; refLabel='preço histórico de '+dataBr_(histBest.date);} else if(String(date).slice(0,10)<toIsoDate_(new Date())){spotRef=0;} } catch(eHist) { if(String(date).slice(0,10)<toIsoDate_(new Date())) spotRef=0; }
     // Avisos na moeda da movimentação (B40): BRL cita R$ (com o US$
     // entre parênteses na cotação); o limiar continua US$ 100 mil.
     var precoAviso_ = function (usd) { return currency === 'BRL' && dolarDia > 0 ? formatMoney_(usd * dolarDia, 'BRL') + ' (' + formatMoney_(usd, 'USD') + ')' : formatMoney_(usd, 'USD'); };
@@ -7880,6 +8408,36 @@ function saveContribution_(payload, rowNumber) {
       try { reqCache.put('contrib_req_' + requestId, JSON.stringify(resultado), 21600); } catch (eReqPut) {}
       try { reqCache.remove('contrib_pending_' + requestId); } catch (ePendDel) {}
     }
+    // Perf (183): ack rapido — devolve o ledger pos-salvamento montado
+    // em memoria (sem reler a planilha nem recomputar o dashboard
+    // inteiro, que era o grosso dos 10-18s reais). O cliente aplica,
+    // recalcula local e confirma com a leitura completa em segundo
+    // plano; o selo "Atualizando..." fica ate a confirmacao.
+    try {
+      var criadaAck = {
+        row: targetRow, date: payload.date, token: 'BTC', amountUsd: amountUsd,
+        priceUsd: priceUsd, priceBrl: priceBrl, quantity: quantity, investor: investor,
+        origin: origin, originRaw: origin, usdBrl: dolarDia,
+        createdAt: (oldItem && oldItem.createdAt) || new Date().toISOString(),
+        note: (oldItem && oldItem.note) || '', currency: currency,
+        fxProvisional: !!fxProvisionalSave, fxSource: fxProvisionalSave ? 'today' : '',
+        isSupplyOut: false, isSupplyIn: false, isAdjustment: false, isCoinAdjustment: false,
+        irpf: querIrpfSave
+      };
+      var ackContribs = ledger.filter(function (c) { return Number(c.row) !== Number(targetRow); });
+      ackContribs.push(criadaAck);
+      ackContribs.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || (Number(a.row) || 0) - (Number(b.row) || 0); });
+      resultado.contributions = ackContribs;
+      resultado.cash = cashCompleto_(ss, ackContribs, market);
+      resultado.savedRow = targetRow;
+      resultado.savedQuantity = quantity;
+    } catch (eAck) { console.warn('Ack leve: ' + eAck.message); }
+    resultado.generatedAt = new Date().toISOString();
+    resultado.dataVersion = dadosVersao_();
+    resultado.pendenteConfirmacao = true;
+    _pmark('ack');
+    _perfSave.total = Date.now() - _ps0;
+    resultado._perfSave = _perfSave;
     return resultado;
   } finally {
     lock.releaseLock();
@@ -7989,13 +8547,31 @@ function deleteContribution(row, expected) {
     });
     salvarIrpfHiddenMap_(hmapDel);
 
-    var marcadas = lerIrpfFlag_().filter(function (n) { return n !== row; })
+    var marcadasAntesDel = lerIrpfFlag_();
+    var eraMarcadaDel = marcadasAntesDel.indexOf(row) >= 0;
+    var marcadas = marcadasAntesDel.filter(function (n) { return n !== row; })
       .map(function (n) { return n > row ? n - 1 : n; });
     salvarIrpfFlag_(marcadas);
 
-    if (oldOrigin !== CONTRIBUTION_ORIGIN.ADJUSTMENT) rebuildHistoriesFrom_(ss, rowDate);
-    rebuildIrpfSheet_(ss);
-    return { success: true, message: 'Movimentação excluída.' };
+    // Perf (183): rebuilds adiados (confirmacao em segundo plano).
+    if (oldOrigin !== CONTRIBUTION_ORIGIN.ADJUSTMENT) marcarDiarioDirty_(rowDate);
+    if (eraMarcadaDel) { try { props_().setProperty('IRPF_SHEET_DIRTY', '1'); } catch (eDirtyDel) {} }
+    var resultadoDel = { success: true, message: 'Movimentação excluída.' };
+    try {
+      var marcadasAck = lerIrpfFlag_();
+      resultadoDel.contributions = ledger.filter(function (c) { return Number(c.row) !== row; }).map(function (c) {
+        var copia = {};
+        Object.keys(c).forEach(function (k) { copia[k] = c[k]; });
+        if (Number(copia.row) > row) copia.row = Number(copia.row) - 1;
+        copia.irpf = marcadasAck.indexOf(Number(copia.row)) >= 0;
+        return copia;
+      });
+      resultadoDel.cash = cashCompleto_(ss, resultadoDel.contributions, market);
+    } catch (eAckDel) { console.warn('Ack leve delete: ' + eAckDel.message); }
+    resultadoDel.generatedAt = new Date().toISOString();
+    resultadoDel.dataVersion = bumpDadosVersao_();
+    resultadoDel.pendenteConfirmacao = true;
+    return resultadoDel;
   } finally {
     lock.releaseLock();
   }
@@ -8021,6 +8597,7 @@ function rebuildHistoriesUnlocked_(ss) {
   output.sort(function (a, b) { return a[0] - b[0]; });
   dailySheet.getRange(2, 1, dailySheet.getLastRow() - 1, 7).clearContent();
   if (output.length) dailySheet.getRange(2, 1, output.length, 7).setValues(output);
+  bumpDiarioVersao_();
   rebuildMonthlyHistory_(ss);
   SpreadsheetApp.flush();
 }
@@ -8029,13 +8606,13 @@ function rebuildHistoriesUnlocked_(ss) {
  * Rebuild incremental: recalcula e reescreve só os dias >= fromIso.
  * Uma compra de hoje afeta ~1 dia; uma retroativa afeta do dia dela em diante.
  */
-function rebuildHistoriesFrom_(ss, fromIso) {
+function rebuildHistoriesFrom_(ss, fromIso, contribsOpt) {
   fromIso = String(fromIso || '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fromIso)) return rebuildHistoriesUnlocked_(ss);
   // Aporte retroativo anterior à primeira linha do Diário: insere os dias
   // que faltam (preços/câmbio históricos) antes de recalcular; sem isso os
   // meses retroativos ficavam sem rentabilidade.
-  try { inserirDiasHistoricosFaltantes_(ss, null); } catch (eInsF) { console.warn('Inserir dias históricos: ' + eInsF.message); }
+  try { inserirDiasHistoricosFaltantes_(ss, null, contribsOpt); } catch (eInsF) { console.warn('Inserir dias históricos: ' + eInsF.message); }
   var dailySheet = ss.getSheetByName(APP.SHEETS.DAILY);
   if (!dailySheet || dailySheet.getLastRow() < 2) return;
   var lastRow = dailySheet.getLastRow();
@@ -8043,13 +8620,30 @@ function rebuildHistoriesFrom_(ss, fromIso) {
   // Varre TODAS as linhas: dias inseridos retroativamente podem estar fora
   // de ordem na planilha; parar no primeiro >= fromIso deixava dias antigos
   // com valores velhos (capital da compra excluída "ressurgia" no gráfico).
-  try { preencherFxFaltantes_(ss); } catch (eFxFill) { console.warn('Preencher FX faltante: ' + eFxFill.message); }
-  var contributions = readContributions_(ss);
+  var fxTrocadosRb = 0;
+  try { fxTrocadosRb = preencherFxFaltantes_(ss) || 0; } catch (eFxFill) { console.warn('Preencher FX faltante: ' + eFxFill.message); }
+  // Perf (182): reaproveita as movimentações já lidas por quem chamou;
+  // se o preenchimento de FX trocou alguma linha, relê para não
+  // recalcular posição/mensal com câmbio velho.
+  var contributions = (contribsOpt && !fxTrocadosRb) ? contribsOpt : readContributions_(ss);
   var output = [];
   var algum = false;
   var fxSerieRb = {}, fechRb = {};
-  try { fxSerieRb = completarSerieDolar_(buscarCotacoesDolar_(fromIso, toIsoDate_(new Date())), fromIso, toIsoDate_(new Date())) || {}; } catch (eFxRb) { fxSerieRb = {}; }
-  try { fechRb = buscarFechamentosCache_(fromIso, toIsoDate_(new Date())).precos || {}; } catch (eFechRb) { fechRb = {}; }
+  // Perf (182): PTAX só é buscada se alguma linha do trecho está sem
+  // câmbio (a série só entra como fallback dessas linhas); fechamentos
+  // só quando falta preço no trecho ou o trecho é retroativo longo
+  // (reparo de divergência; em trecho curto o preço gravado já é o
+  // fechamento do snapshot e a busca era só latência).
+  var precisaFxRb = false, precisaPrecoRb = false;
+  all.forEach(function (r) {
+    if (!r[0]) return;
+    if (toIsoDate_(r[0]) < fromIso) return;
+    if (!(cleanNumber_(r[6]) > 0)) precisaFxRb = true;
+    if (!(cleanNumber_(r[5]) > 0)) precisaPrecoRb = true;
+  });
+  var spanRbDias = Math.round((fromIsoDate_(toIsoDate_(new Date())).getTime() - fromIsoDate_(fromIso).getTime()) / 86400000);
+  try { fxSerieRb = precisaFxRb ? (completarSerieDolar_(buscarCotacoesDolar_(fromIso, toIsoDate_(new Date())), fromIso, toIsoDate_(new Date())) || {}) : {}; } catch (eFxRb) { fxSerieRb = {}; }
+  try { fechRb = (precisaPrecoRb || spanRbDias > 31) ? (buscarFechamentosCache_(fromIso, toIsoDate_(new Date())).precos || {}) : {}; } catch (eFechRb) { fechRb = {}; }
   // Reparo de preços: o fechamento externo é a verdade. Preço gravado
   // ausente ou divergente (>2%) é corrigido; dia sem fechamento usa o
   // último preço positivo conhecido (carry-forward), nunca zero com
@@ -8105,7 +8699,7 @@ function rebuildHistoriesFrom_(ss, fromIso) {
     var valorRb = posRb.quantityBtc * price;
     output.push([fromIsoDate_(date), valorRb, fx > 0 ? valorRb * fx : oldBrl, posRb.quantityBtc, posRb.averagePrice, price, fx || row[6] || '']);
   }
-  if (!algum) { rebuildMonthlyHistory_(ss); SpreadsheetApp.flush(); return; }
+  if (!algum) { rebuildMonthlyHistory_(ss, contributions); SpreadsheetApp.flush(); return all; }
   // Trava de fechamento da repreçificação: mesmo nº de linhas; cada linha
   // reescrita fecha (valor = quantidade × preço; R$ = US$ × câmbio gravado)
   // e quantidade/custo vêm só das movimentações. Linha que não fecha fica
@@ -8124,10 +8718,43 @@ function rebuildHistoriesFrom_(ss, fromIso) {
     }
   }
   output.sort(function (a, b) { return (a[0] ? a[0].getTime() : 0) - (b[0] ? b[0].getTime() : 0); });
-  dailySheet.getRange(2, 1, output.length, 7).setValues(output);
-  try { PropertiesService.getScriptProperties().deleteProperty('DAILY_BACKFILL_AT'); } catch (eGate) {}
-  rebuildMonthlyHistory_(ss);
+  // Perf (182): com a planilha já ordenada por data (caso normal),
+  // escreve só o trecho contíguo que mudou — reescrever as ~1.800
+  // linhas a cada salvamento custava segundos. Fora de ordem, mantém
+  // a escrita completa (que também reordena).
+  var ordenadaRb = true, ultimaDataRb = '';
+  for (var oiRb = 0; oiRb < all.length; oiRb++) {
+    if (!all[oiRb][0]) continue;
+    var dOiRb = toIsoDate_(all[oiRb][0]);
+    if (dOiRb < ultimaDataRb) { ordenadaRb = false; break; }
+    ultimaDataRb = dOiRb;
+  }
+  var iniWRb = -1, fimWRb = -1;
+  if (ordenadaRb) {
+    for (var wiRb = 0; wiRb < output.length; wiRb++) {
+      var oWRb = output[wiRb], aWRb = all[wiRb];
+      var igualWRb = (!oWRb[0] && !aWRb[0]) || (oWRb[0] && aWRb[0] &&
+        toIsoDate_(oWRb[0]) === toIsoDate_(aWRb[0]) &&
+        cleanNumber_(oWRb[1]) === cleanNumber_(aWRb[1]) &&
+        cleanNumber_(oWRb[2]) === cleanNumber_(aWRb[2]) &&
+        cleanNumber_(oWRb[3]) === cleanNumber_(aWRb[3]) &&
+        cleanNumber_(oWRb[4]) === cleanNumber_(aWRb[4]) &&
+        cleanNumber_(oWRb[5]) === cleanNumber_(aWRb[5]) &&
+        cleanNumber_(oWRb[6]) === cleanNumber_(aWRb[6]));
+      if (!igualWRb) { if (iniWRb < 0) iniWRb = wiRb; fimWRb = wiRb; }
+    }
+  }
+  if (ordenadaRb && iniWRb >= 0) {
+    dailySheet.getRange(2 + iniWRb, 1, fimWRb - iniWRb + 1, 7).setValues(output.slice(iniWRb, fimWRb + 1));
+    bumpDiarioVersao_();
+  } else if (!ordenadaRb) {
+    dailySheet.getRange(2, 1, output.length, 7).setValues(output);
+    bumpDiarioVersao_();
+  }
+  try { props_().deleteProperty('DAILY_BACKFILL_AT'); } catch (eGate) {}
+  rebuildMonthlyHistory_(ss, contributions);
   SpreadsheetApp.flush();
+  return output;
 }
 
 /**
@@ -8158,6 +8785,7 @@ function rebuildRecentDailyUnlocked_(ss, days) {
     output.push([fromIsoDate_(date), state.marketValueUsd, fx > 0 ? state.marketValueUsd * fx : oldBrl, state.quantityBtc, state.averagePrice, price, fx || row[6] || '']);
   });
   dailySheet.getRange(startRow, 1, count, 7).setValues(output);
+  bumpDiarioVersao_();
   rebuildMonthlyHistory_(ss);
   SpreadsheetApp.flush();
 }
@@ -8579,7 +9207,7 @@ function irpfMissingDates_() {
 }
 
 function lerIrpfFlag_() {
-  var raw = PropertiesService.getScriptProperties().getProperty('IRPF_FLAG');
+  var raw = props_().getProperty('IRPF_FLAG');
   if (!raw) return [];
   try { var arr = JSON.parse(raw); return Array.isArray(arr) ? arr.map(Number) : []; } catch (e) { return []; }
 }
@@ -8595,38 +9223,38 @@ function irpfTemDados_() {
   return false;
 }
 function salvarIrpfFlag_(arr) {
-  PropertiesService.getScriptProperties().setProperty('IRPF_FLAG', JSON.stringify((arr || []).map(Number)));
+  props_().setProperty('IRPF_FLAG', JSON.stringify((arr || []).map(Number)));
 }
 
 function lerIrpfOverrides_() {
-  var raw = PropertiesService.getScriptProperties().getProperty('IRPF_ITEMS');
+  var raw = props_().getProperty('IRPF_ITEMS');
   if (!raw) return {};
   try { return JSON.parse(raw) || {}; } catch (e) { return {}; }
 }
 function salvarIrpfOverrides_(mapa) {
-  PropertiesService.getScriptProperties().setProperty('IRPF_ITEMS', JSON.stringify(mapa || {}));
+  props_().setProperty('IRPF_ITEMS', JSON.stringify(mapa || {}));
 }
 function lerIrpfHidden_() {
-  var raw = PropertiesService.getScriptProperties().getProperty('IRPF_HIDDEN');
+  var raw = props_().getProperty('IRPF_HIDDEN');
   if (!raw) return [];
   try { var arr = JSON.parse(raw); return Array.isArray(arr) ? arr : []; } catch (e) { return []; }
 }
 
 function lerIrpfPmMap_() {
-  var raw = PropertiesService.getScriptProperties().getProperty('IRPF_PM_MAP');
+  var raw = props_().getProperty('IRPF_PM_MAP');
   if (!raw) return {};
   try { var obj = JSON.parse(raw); return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {}; } catch (e) { return {}; }
 }
 function salvarIrpfPmMap_(mapa) {
-  PropertiesService.getScriptProperties().setProperty('IRPF_PM_MAP', JSON.stringify(mapa || {}));
+  props_().setProperty('IRPF_PM_MAP', JSON.stringify(mapa || {}));
 }
 function lerIrpfHiddenMap_() {
-  var raw = PropertiesService.getScriptProperties().getProperty('IRPF_HIDDEN_MAP');
+  var raw = props_().getProperty('IRPF_HIDDEN_MAP');
   if (!raw) return {};
   try { var obj = JSON.parse(raw); return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {}; } catch (e) { return {}; }
 }
 function salvarIrpfHiddenMap_(mapa) {
-  PropertiesService.getScriptProperties().setProperty('IRPF_HIDDEN_MAP', JSON.stringify(mapa || {}));
+  props_().setProperty('IRPF_HIDDEN_MAP', JSON.stringify(mapa || {}));
 }
 /**
  * Reconstrói a aba IRPF no MESMO formato da aba Aportes.
@@ -8641,14 +9269,18 @@ function salvarIrpfHiddenMap_(mapa) {
  * estivesse gravado nas propriedades (a tela lê das propriedades).
  */
 function marcarIrpfSheetDirty_() {
-  try { PropertiesService.getScriptProperties().setProperty('IRPF_SHEET_DIRTY', '1'); } catch (eDirty) {}
+  try { props_().setProperty('IRPF_SHEET_DIRTY', '1'); } catch (eDirty) {}
 }
 
 function rebuildIrpfSheet_(ss) {
   ss = ss || getSpreadsheet_();
+  var irpfExistia = !!ss.getSheetByName('IRPF');
   var sheet = ss.getSheetByName('IRPF') || ss.insertSheet('IRPF');
+  // Perf (182): com cabeçalho já aplicado, não limpa formatos nem
+  // refaz cabeçalho/larguras — clearContents preserva a formatação.
+  var irpfCabecalhoOk = irpfExistia && String(sheet.getRange(1, 1).getValue() || '').trim() !== '';
   // Nunca chama rede aqui: o fx atual vem do último mercado salvo.
-  var fxAtual = cleanNumber_(PropertiesService.getScriptProperties().getProperty(APP.PROPERTIES.LAST_FX)) || 1;
+  var fxAtual = cleanNumber_(props_().getProperty(APP.PROPERTIES.LAST_FX)) || 1;
   var marcadas = lerIrpfFlag_();
   var overrides = lerIrpfOverrides_();
   var ocultas = lerIrpfHidden_().map(Number);
@@ -8688,41 +9320,47 @@ function rebuildIrpfSheet_(ss) {
   });
   linhas.sort(function (a, b) { return String(a[0]).localeCompare(String(b[0])); });
 
+  var irpfLinhasAntes = Math.max(0, sheet.getLastRow() - 1);
   sheet.clearContents();
-  sheet.clearFormats();
+  if (!irpfCabecalhoOk) sheet.clearFormats();
   var total = linhas.length;
   var cabecalho = APP.HEADERS.CONTRIBUTIONS.slice(0, FX_COLUMN - 1).concat([FX_HEADER]);
   sheet.getRange(1, 1, 1, FX_COLUMN).setValues([cabecalho]);
   if (total > 0) {
     sheet.getRange(2, 1, total, FX_COLUMN).setValues(linhas);
   }
-  applySheetStandard_(sheet, {
-    columns: FX_COLUMN,
-    formats: [
-      { col: 1, fmt: 'dd/MM/yyyy' },
-      { col: 3, fmt: '$#,##0.00;-$#,##0.00' },
-      { col: 4, fmt: '$#,##0.00' },
-      { col: 5, fmt: '"R$" #,##0.00' },
-      { col: 6, fmt: '0.00000000' },
-      { col: FX_COLUMN, fmt: '"R$" #,##0.0000' }
-    ],
-    widths: [96, 62, 118, 112, 122, 122, 112, 96, 104]
-  });
-  try { PropertiesService.getScriptProperties().deleteProperty('IRPF_SHEET_DIRTY'); } catch (eDirtyOk) {}
+  // Perf (182): mesmo nº de linhas com cabeçalho ok = formatos e
+  // zebra já estão nas células (clearContents não os apaga).
+  if (!(irpfCabecalhoOk && total === irpfLinhasAntes)) {
+    applySheetStandard_(sheet, {
+      columns: FX_COLUMN,
+      formats: [
+        { col: 1, fmt: 'dd/MM/yyyy' },
+        { col: 3, fmt: '$#,##0.00;-$#,##0.00' },
+        { col: 4, fmt: '$#,##0.00' },
+        { col: 5, fmt: '"R$" #,##0.00' },
+        { col: 6, fmt: '0.00000000' },
+        { col: FX_COLUMN, fmt: '"R$" #,##0.0000' }
+      ],
+      widths: [96, 62, 118, 112, 122, 122, 112, 96, 104],
+      somenteCorpo: irpfCabecalhoOk
+    });
+  }
+  try { props_().deleteProperty('IRPF_SHEET_DIRTY'); } catch (eDirtyOk) {}
   return { linhas: total };
 }
 
 function lerIrpfExtra_() {
-  var raw = PropertiesService.getScriptProperties().getProperty('IRPF_EXTRA');
+  var raw = props_().getProperty('IRPF_EXTRA');
   if (!raw) return [];
   try { var arr = JSON.parse(raw); return Array.isArray(arr) ? arr : []; } catch (e) { return []; }
 }
 function salvarIrpfExtra_(arr) {
-  PropertiesService.getScriptProperties().setProperty('IRPF_EXTRA', JSON.stringify(arr || []));
+  props_().setProperty('IRPF_EXTRA', JSON.stringify(arr || []));
 }
 
 function salvarIrpfHidden_(arr) {
-  PropertiesService.getScriptProperties().setProperty('IRPF_HIDDEN', JSON.stringify(arr || []));
+  props_().setProperty('IRPF_HIDDEN', JSON.stringify(arr || []));
 }
 
 /**
@@ -8830,7 +9468,7 @@ function saveIrpfExtra_(payload) {
     fxDia = fxSalvamento_(fxInf, fxInf > 0 ? 0 : cotacaoDolarDoDiaExata_(data, qtd < 0 ? 'venda' : 'compra'));
     if (!(fxDia > 0)) throw new Error('Câmbio da data ' + data + ' indisponível. O salvamento fiscal foi bloqueado; não usamos o câmbio de hoje.');
   } else {
-    fxDia = fxSalvamento_(fxInf, 0) || (cleanNumber_(PropertiesService.getScriptProperties().getProperty(APP.PROPERTIES.LAST_FX)) || 1);
+    fxDia = fxSalvamento_(fxInf, 0) || (cleanNumber_(props_().getProperty(APP.PROPERTIES.LAST_FX)) || 1);
     if (!(fxDia > 0)) throw new Error('Câmbio do dia indisponível.');
   }
 
@@ -8892,7 +9530,7 @@ function removeIrpfExtra(id) {
     var alvo = String(id || '');
     var lista = lerIrpfExtra_().filter(function (x) { return String(x.id) !== alvo; });
     salvarIrpfExtra_(lista);
-    try { PropertiesService.getScriptProperties().setProperty('IRPF_SHEET_DIRTY', '1'); } catch (eDirty) {}
+    try { props_().setProperty('IRPF_SHEET_DIRTY', '1'); } catch (eDirty) {}
     return { success: true, message: 'Compra fiscal removida.', irpfExtra: lista };
   } finally { try { lock.releaseLock(); } catch (e) {} }
 }
@@ -9010,7 +9648,7 @@ function setIrpfPm(value, investor) {
 }
 function setIrpfPm_(value, investor) {
   var inv = String(investor || 'all').trim() || 'all';
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   var limpo = String(value === undefined || value === null ? '' : value).trim();
   var numero = 0;
   if (limpo !== '') {
@@ -9024,7 +9662,8 @@ function setIrpfPm_(value, investor) {
     if (limpo === '') delete mapa[inv]; else mapa[inv] = numero;
     salvarIrpfPmMap_(mapa);
   }
-  rebuildIrpfSheet_();
+  // Perf (182): o PM declarado vive só nas propriedades e não entra
+  // nas linhas da aba IRPF — reconstruir a aba aqui era custo puro.
   return { success: true, message: limpo === '' ? 'Preço médio declarado voltou ao calculado.' : 'Preço médio declarado salvo.', irpfPm: limpo === '' ? 0 : numero, irpfPmMap: lerIrpfPmMap_() };
 }
 
@@ -9548,7 +10187,7 @@ function sendMonthlyReportIfNeeded() {
 }
 
 function sendMonthlyReportIfNeeded_() {
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   if (!notifLigada_('monthly')) {
     props.deleteProperty('MONTHLY_REPORT_PENDING');
     props.deleteProperty('MONTHLY_REPORT_SENT_CHANNELS');
@@ -9668,7 +10307,7 @@ function telegramRequest_(method, payload, asJson) {
 }
 
 function getTelegramConfig_() {
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   return {
     token: props.getProperty(APP.PROPERTIES.TELEGRAM_TOKEN),
     chatId: props.getProperty(APP.PROPERTIES.TELEGRAM_CHAT_ID)
@@ -9929,7 +10568,7 @@ var PROPS_BACKUP_PERMITIDAS = Object.freeze([
 
 /** Propriedades do script, sem credenciais. */
 function propriedadesBackup_() {
-  var todas = PropertiesService.getScriptProperties().getProperties();
+  var todas = props_().getProperties();
   var limpo = {};
   Object.keys(todas).forEach(function (k) {
     if (PROPS_BACKUP_PERMITIDAS.indexOf(k) < 0) return;
@@ -10339,7 +10978,7 @@ function pastasBackupDisponiveis_(auto) {
     if (pais.hasNext()) add(pais.next(), 'projeto');
   } catch (e) {}
   try {
-    var salva = PropertiesService.getScriptProperties().getProperty('BACKUP_MANUAL_FOLDER');
+    var salva = props_().getProperty('BACKUP_MANUAL_FOLDER');
     if (salva) add(DriveApp.getFolderById(salva), 'manual');
   } catch (e2) {}
   return arr;
@@ -10376,7 +11015,7 @@ function makeBackupPontual(folderId, label) {
     var existente = pasta.getFilesByName(nome);
     if (existente.hasNext()) nome = 'Backup pontual · ' + carimbo + ' · ' + Utilities.getUuid().slice(0, 6) + '.zip';
     var file = pasta.createFile(zip.setName(nome));
-    try { PropertiesService.getScriptProperties().setProperty('BACKUP_MANUAL_FOLDER', pasta.getId()); } catch (eProp) {}
+    try { props_().setProperty('BACKUP_MANUAL_FOLDER', pasta.getId()); } catch (eProp) {}
     return { ok: true, message: 'Backup pontual criado em "' + pasta.getName() + '".', id: file.getId(), nome: nome, folderId: pasta.getId(), folderUrl: pasta.getUrl() };
   } finally { lock.releaseLock(); }
 }
@@ -10809,7 +11448,7 @@ function aplicarRestoreAbas_(ss, dados) {
 
 /** Substitui as propriedades do app pelas do backup (ou restaura o rollback). */
 function substituirPropsRestore_(novas, manterCredenciais) {
-  var props = PropertiesService.getScriptProperties();
+  var props = props_();
   var atuais = props.getProperties();
   var protegidas = /^(EMAIL_DESTINO|TELEGRAM_TOKEN|TELEGRAM_CHAT_ID|SPREADSHEET_ID|BACKUP_)/;
   Object.keys(atuais).forEach(function (k) {
@@ -10842,7 +11481,7 @@ function gravarStatusRestore_(opId, status) {
       opId: id,
       atualizadoEm: new Date().toISOString()
     });
-    PropertiesService.getScriptProperties().setProperty(chaveStatusRestore_(id), JSON.stringify(registro));
+    props_().setProperty(chaveStatusRestore_(id), JSON.stringify(registro));
   } catch (eStatus) {}
 }
 
@@ -10850,7 +11489,7 @@ function lerStatusRestore_(opId) {
   var id = sanitizarRestoreOpId_(opId);
   if (!id) return null;
   try {
-    var raw = PropertiesService.getScriptProperties().getProperty(chaveStatusRestore_(id));
+    var raw = props_().getProperty(chaveStatusRestore_(id));
     return raw ? JSON.parse(raw) : null;
   } catch (eStatus) {
     return null;
@@ -11010,7 +11649,7 @@ function restaurarBackup_(dia, fileId) {
 
   // 4) snapshot do estado atual para rollback + aplica os dados
   var antes = dadosDaPlanilha_(ss);
-  var antesProps = PropertiesService.getScriptProperties().getProperties();
+  var antesProps = props_().getProperties();
   var rollbackRestore = function () {
     var rbAbas = '', rbProps = '', rbFmt = '', rbRebuild = '';
     try { aplicarRestoreAbas_(ss, antes); } catch (eRbAbas) { rbAbas = eRbAbas.message; }
@@ -11030,6 +11669,7 @@ function restaurarBackup_(dia, fileId) {
   var restauradas = [], ignoradas = [], propsAplicadas = 0;
   try {
     var aplicado = aplicarRestoreAbas_(ss, dados);
+    bumpDiarioVersao_();
     restauradas = aplicado.restauradas;
     ignoradas = aplicado.ignoradas;
     // 5) propriedades: substitui o estado do app, preservando credenciais/identidade
