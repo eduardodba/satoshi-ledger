@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.61',
+  VERSION: '4.5.62',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -5838,6 +5838,33 @@ function readContributions_(ss) {
     });
   });
   rows.sort(function (a, b) { return a.date.localeCompare(b.date) || a.row - b.row; });
+  // Ajuste de moedas LEGADO (196): o adjustCoin antigo gravava a
+  // OBSERVAÇÃO (padrão "Ajuste de moedas") na coluna Investidor. Sem
+  // esta canonização, a linha vira um "investidor" separado com saldo
+  // zero: qualquer delta negativo (taxa) deixa esse balde negativo e
+  // bloqueia TODA gravação que valida o ledger ("deixaria Ajuste de
+  // moedas com saldo negativo"), além de fragmentar a posição. A
+  // observação é preservada na nota e o ajuste passa a pertencer ao
+  // investidor real (único conhecido; senão Principal).
+  var invConhecidos196 = {};
+  rows.forEach(function (r) {
+    if (r.origin === CONTRIBUTION_ORIGIN.COIN_ADJUSTMENT || r.origin === CONTRIBUTION_ORIGIN.ADJUSTMENT) return;
+    if (!r.investor) return;
+    var k = investorKey_(r.investor);
+    if (!invConhecidos196[k]) invConhecidos196[k] = r.investor;
+  });
+  var chavesConhecidas196 = Object.keys(invConhecidos196);
+  rows.forEach(function (r) {
+    if (r.origin !== CONTRIBUTION_ORIGIN.COIN_ADJUSTMENT) return;
+    var invTexto = String(r.investor || '').trim();
+    var legado = normalizeOrigin_(invTexto) === CONTRIBUTION_ORIGIN.COIN_ADJUSTMENT ||
+      !invConhecidos196[investorKey_(invTexto)];
+    if (!legado) return;
+    if (!r.note && invTexto) r.note = invTexto;
+    r.coinAdjLegacyInvestor = invTexto;
+    r.investor = chavesConhecidas196.length === 1 ? invConhecidos196[chavesConhecidas196[0]]
+      : (invConhecidos196['principal'] || (chavesConhecidas196.length ? invConhecidos196[chavesConhecidas196[0]] : 'Principal'));
+  });
   // Canoniza investidores: grafias que só diferem por maiúsculas/acentos
   // viram o mesmo investidor (a primeira grafia gravada vence), senão o
   // saldo e o limite fiscal mensal fragmentavam por grafia.
@@ -7281,12 +7308,16 @@ function aaveHistoryForPosition_() {
 }
 
 function calculatePosition_(contributions, currentPrice) {
+  // 196: ajuste de moedas legado não fragmenta a posição num
+  // "investidor" próprio (o delta era clampado a zero na parte dele).
+  var _conhecidos196 = investidoresConhecidos196_(contributions || []);
+  var _invDe = function (t) { return investidorEfetivo196_(t, _conhecidos196); };
   var _invs = {};
-  (contributions || []).forEach(function (t) { _invs[String(t.investor || 'Principal')] = true; });
+  (contributions || []).forEach(function (t) { _invs[_invDe(t)] = true; });
   var _invKeys = Object.keys(_invs);
   if (_invKeys.length > 1) {
     var _parts = _invKeys.map(function (inv) {
-      return calculatePosition_((contributions || []).filter(function (t) { return String(t.investor || 'Principal') === inv; }), currentPrice);
+      return calculatePosition_((contributions || []).filter(function (t) { return _invDe(t) === inv; }), currentPrice);
     });
     var _sum = function (k) { return _parts.reduce(function (a, x) { return a + (Number(x[k]) || 0); }, 0); };
     var _qty = _sum('quantityBtc'), _cost = round2_(_sum('costBasisUsd')), _value = round2_(_qty * (Number(currentPrice) || 0));
@@ -7742,14 +7773,28 @@ function buscarCotacoesDolarPar_(inicioIso, fimIso) {
   var ini = String(inicioIso).slice(0, 10), fim = String(fimIso).slice(0, 10);
   var p = ini.split('-'), f = fim.split('-');
   var br = function (a) { return a[1] + '-' + a[2] + '-' + a[0]; };
+  // 198: PTAX e BCE em paralelo (fetchAll) — sequencial, uma fonte
+  // lenta segurava o formulário por dezenas de segundos. A PTAX
+  // continua preferida; o BCE só entra se a PTAX voltar vazia.
+  var urlPtax = 'https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo'
+    + '(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)'
+    + '?@dataInicial=%27' + br(p) + '%27&@dataFinalCotacao=%27' + br(f) + '%27'
+    + '&$format=json&$top=10000';
+  var urlBce = 'https://api.frankfurter.app/' + ini + '..' + fim + '?from=USD&to=BRL';
+  var respPtax = null, respBce = null;
   try {
-    var url = 'https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo'
-      + '(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)'
-      + '?@dataInicial=%27' + br(p) + '%27&@dataFinalCotacao=%27' + br(f) + '%27'
-      + '&$format=json&$top=10000';
-    var resp = fetchJson_(url);
+    var respsPar = UrlFetchApp.fetchAll([
+      { url: urlPtax, muteHttpExceptions: true },
+      { url: urlBce, muteHttpExceptions: true }
+    ]);
+    try { respPtax = JSON.parse(respsPar[0].getContentText()); } catch (eJsonP) { respPtax = null; }
+    try { respBce = JSON.parse(respsPar[1].getContentText()); } catch (eJsonB) { respBce = null; }
+  } catch (ePar) {
+    try { respPtax = fetchJson_(urlPtax); } catch (ePtaxSeq) { console.warn('PTAX (par) indisponível: ' + ePtaxSeq.message); }
+  }
+  try {
     var porDia = {};
-    (resp && resp.value ? resp.value : []).forEach(function (r) {
+    (respPtax && respPtax.value ? respPtax.value : []).forEach(function (r) {
       var compra = Number(r.cotacaoCompra) || 0;
       var venda = Number(r.cotacaoVenda) || 0;
       var ts = String(r.dataHoraCotacao || '');
@@ -7767,8 +7812,7 @@ function buscarCotacoesDolarPar_(inicioIso, fimIso) {
   }
   if (Object.keys(out).length) return out;
   try {
-    var r2 = fetchJson_('https://api.frankfurter.app/' + ini + '..' + fim + '?from=USD&to=BRL');
-    var taxas = (r2 && r2.rates) ? r2.rates : {};
+    var taxas = (respBce && respBce.rates) ? respBce.rates : {};
     Object.keys(taxas).forEach(function (d) {
       var v = Number(taxas[d].BRL) || 0;
       if (v > 0) out[d] = { compra: v, venda: v };
@@ -8618,6 +8662,7 @@ function normalizeLegacyPayload_(payload) {
     special: payload.special,
     irpf: payload.irpf !== undefined ? payload.irpf : payload.reportar,
     requestId: payload.requestId,
+    expected: payload.expected,
     fx: payload.fx !== undefined ? payload.fx : (payload.dolar !== undefined ? payload.dolar : payload.cambio),
     // Preserva a decisão do formulário: manual vence a busca automática da data.
     fxSource: payload.fxSource,
@@ -8649,6 +8694,15 @@ function saveContribution_(payload, rowNumber) {
   var requestHash = JSON.stringify({row:payload.row||'',date:payload.date||'',type:payload.type||'',currency:payload.currency||'',price:payload.price||'',amount:payload.amount||'',investor:payload.investor||'',origin:payload.origin||'',special:!!payload.special,irpf:!!payload.irpf,fx:payload.fx||'',fxSource:String(payload.fxSource||''),fxManual:payload.fxManual===true,preserveQuantity:payload.preserveQuantity||'',semAlteracao:payload.semAlteracao===true,fxBulletin:String(payload.fxBulletin||'')});
   var reqCache = CacheService.getScriptCache();
   try {
+    // 198: operação já concluída com este opId devolve o resumo sem
+    // reexecutar — retry após NetworkError nunca duplica.
+    if (requestId) {
+      var opAnterior = lerStatusLedgerOp_(requestId);
+      if (opAnterior && opAnterior.estado === 'ok') {
+        if (opAnterior.hash && opAnterior.hash !== requestHash) throw new Error('Esta solicitação já foi concluída com outros valores. Recarregue a página e tente novamente.');
+        return { success: true, jaConcluida: true, message: opAnterior.message || 'Movimentação registrada.', savedRow: opAnterior.savedRow, savedQuantity: opAnterior.savedQuantity, generatedAt: new Date().toISOString(), dataVersion: dadosVersao_() };
+      }
+    }
     if (requestId) {
       try {
         var jaFeita = reqCache.get('contrib_req_' + requestId);
@@ -8874,6 +8928,16 @@ function saveContribution_(payload, rowNumber) {
     }
     var targetRow = rowNumber || sheet.getLastRow() + 1;
     var oldItem = rowNumber ? ledger.filter(function (item) { return item.row === rowNumber; })[0] : null;
+    // 198: identidade da linha + investidor conhecido na edição. Linha
+    // deslocada por deleteRow de outra operação não recebe a escrita;
+    // investidor desconhecido bloqueia antes de tocar na planilha.
+    if (rowNumber) {
+      conferirIdentidadeLinha_(oldItem, payload.expected);
+      if (investorKey_(investor) === investorKey_('Ajuste de moedas')) throw new Error('Investidor "Ajuste de moedas" não é um investidor. Selecione o investidor real; nada foi gravado.');
+      exigirInvestidorConhecido_(investor, ledger, 'edição de movimentação');
+    } else if (investorKey_(investor) === investorKey_('Ajuste de moedas')) {
+      throw new Error('Investidor "Ajuste de moedas" não é um investidor. Selecione o investidor real; nada foi gravado.');
+    }
     if (oldItem && (oldItem.isSupplyOut || oldItem.isSupplyIn)) throw new Error('Movimentação de colateral Aave é gerenciada pelo empréstimo; remova o lote no Aave para desfazer o par.');
     if (oldItem && (oldItem.origin === CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT || normalizeOrigin_(oldItem.origin) === CONTRIBUTION_ORIGIN.AAVE_PARTIAL)) throw new Error('Movimentação de liquidação Aave é gerenciada pelo empréstimo e não pode ser editada aqui.');
     if (retryNovo && origin === CONTRIBUTION_ORIGIN.CASH_SPECIAL && !retrySpecialDone && pendente && pendente.specialBefore !== undefined) {
@@ -8975,6 +9039,9 @@ function saveContribution_(payload, rowNumber) {
       try { reqCache.put('contrib_pending_' + requestId, JSON.stringify({row:rowNumber||targetRow,date:payload.date,amountUsd:amountUsd,quantity:quantity,investor:investor,origin:origin,hash:requestHash,specialDone:retrySpecialDone,specialBefore:specialBeforePend}), 21600); } catch (ePendPut) {}
     }
     _pmark('validacao');
+    // 198: a partir daqui a operação pode gravar; o status permite ao
+    // cliente confirmar o desfecho se a resposta se perder.
+    if (requestId) gravarStatusLedgerOp_(requestId, { estado: 'executando', hash: requestHash, tipo: rowNumber ? 'editar' : 'criar', row: targetRow });
     // Perf (182): uma escrita por bloco contíguo (1–10 e 12–13) em vez
     // de quatro setValue; a Observação (coluna 11) fica intacta.
     sheet.getRange(targetRow, 1, 1, CREATED_COLUMN).setValues([[
@@ -9062,7 +9129,12 @@ function saveContribution_(payload, rowNumber) {
       }
     }
     var avisosSanidade = [];
-    var spotRef = cleanNumber_(market.btcUsd); var refLabel = 'spot atual'; try { var histBest = null; (lerDiarioLite_(ss).daily || []).forEach(function(d){var dt=String(d.date||toIsoDate_(d[0])||'').slice(0,10); var prHist = d.btcPrice !== undefined ? cleanNumber_(d.btcPrice) : cleanNumber_(d[5]); if(dt && dt<=String(date).slice(0,10) && prHist>0 && (!histBest || dt>histBest.date)) histBest={price:prHist,date:dt};}); if(histBest){spotRef=histBest.price; refLabel='preço histórico de '+dataBr_(histBest.date);} else if(String(date).slice(0,10)<toIsoDate_(new Date())){spotRef=0;} } catch(eHist) { if(String(date).slice(0,10)<toIsoDate_(new Date())) spotRef=0; }
+    // 198: a referência histórica é o último fechamento ATÉ a data do
+    // lançamento (payload.date), e o aviso nomeia as duas datas — a
+    // comparação antiga usava String(Date).slice(0,10), que nunca
+    // casava, e o rótulo podia citar a data errada.
+    var dataLancamentoIso = String(payload.date || '').slice(0, 10);
+    var spotRef = cleanNumber_(market.btcUsd); var refLabel = 'spot atual'; try { var histBest = null; (lerDiarioLite_(ss).daily || []).forEach(function(d){var dt=String(d.date||toIsoDate_(d[0])||'').slice(0,10); var prHist = d.btcPrice !== undefined ? cleanNumber_(d.btcPrice) : cleanNumber_(d[5]); if(dt && dt<=dataLancamentoIso && prHist>0 && (!histBest || dt>histBest.date)) histBest={price:prHist,date:dt};}); if(histBest){spotRef=histBest.price; refLabel='último fechamento até '+dataBr_(dataLancamentoIso)+' ('+dataBr_(histBest.date)+')';} else if(dataLancamentoIso<toIsoDate_(new Date())){spotRef=0;} } catch(eHist) { if(dataLancamentoIso<toIsoDate_(new Date())) spotRef=0; }
     // Avisos na moeda da movimentação (B40): BRL cita R$ (com o US$
     // entre parênteses na cotação); o limiar continua US$ 100 mil.
     var precoAviso_ = function (usd) { return currency === 'BRL' && dolarDia > 0 ? formatMoney_(usd * dolarDia, 'BRL') + ' (' + formatMoney_(usd, 'USD') + ')' : formatMoney_(usd, 'USD'); };
@@ -9107,20 +9179,32 @@ function saveContribution_(payload, rowNumber) {
     _pmark('ack');
     _perfSave.total = Date.now() - _ps0;
     resultado._perfSave = _perfSave;
+    if (requestId) gravarStatusLedgerOp_(requestId, { estado: 'ok', hash: requestHash, tipo: rowNumber ? 'editar' : 'criar', savedRow: targetRow, savedQuantity: quantity, message: resultado.message });
     return resultado;
+  } catch (eSave) {
+    if (requestId) gravarStatusLedgerOp_(requestId, { estado: 'falha', hash: requestHash, mensagem: eSave && eSave.message ? eSave.message : String(eSave || '') });
+    throw eSave;
   } finally {
     lock.releaseLock();
   }
 }
 
-function deleteContribution(row, expected) {
+function deleteContribution(row, expected, opId) {
   exigirSemPendenteAave_();
   exigirDonoWeb_();
   row = Number(row);
   if (!row || row < 2) throw new Error('Linha inválida.');
+  var opDel = sanitizarRestoreOpId_(opId);
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
+    // 198: exclusão já concluída com este opId não apaga outra linha.
+    if (opDel) {
+      var opDelAnterior = lerStatusLedgerOp_(opDel);
+      if (opDelAnterior && opDelAnterior.estado === 'ok') {
+        return { success: true, jaConcluida: true, message: opDelAnterior.message || 'Movimentação excluída.', generatedAt: new Date().toISOString(), dataVersion: dadosVersao_() };
+      }
+    }
     var ss = getSpreadsheet_();
     var sheet = ss.getSheetByName(APP.SHEETS.CONTRIBUTIONS);
     if (!sheet || row > sheet.getLastRow()) throw new Error('Registro não encontrado.');
@@ -9188,6 +9272,7 @@ function deleteContribution(row, expected) {
     var oldOrigin = normalizeOrigin_(rowValues[7]);
     var rowDate = toIsoDate_(rowValues[0]);
     var oldSpecial = oldOrigin === CONTRIBUTION_ORIGIN.CASH_SPECIAL ? Math.max(0, cleanNumber_(rowValues[2])) : 0;
+    if (opDel) gravarStatusLedgerOp_(opDel, { estado: 'executando', tipo: 'excluir', row: row });
     sheet.deleteRow(row);
     // Devolve ao caixa especial o que aquele aporte consumiu (se era Especial).
     var specialAtual = getSpecialCashUsd_();
@@ -9240,7 +9325,11 @@ function deleteContribution(row, expected) {
     resultadoDel.generatedAt = new Date().toISOString();
     resultadoDel.dataVersion = bumpDadosVersao_();
     resultadoDel.pendenteConfirmacao = true;
+    if (opDel) gravarStatusLedgerOp_(opDel, { estado: 'ok', tipo: 'excluir', row: row, message: resultadoDel.message });
     return resultadoDel;
+  } catch (eDel) {
+    if (opDel) gravarStatusLedgerOp_(opDel, { estado: 'falha', tipo: 'excluir', mensagem: eDel && eDel.message ? eDel.message : String(eDel || '') });
+    throw eDel;
   } finally {
     lock.releaseLock();
   }
@@ -9469,7 +9558,8 @@ function validateContributionPayload_(payload) {
   }
   var price = cleanNumber_(payload.price);
   var amount = cleanNumber_(payload.amount);
-  if (!(price > 0) || !(amount > 0)) throw new Error('Cotação e valor devem ser positivos.');
+  if (!(price > 0)) throw new Error('A cotação deve ser maior que zero.');
+  if (!(amount > 0)) throw new Error('O valor deve ser maior que zero.');
   var currency = String(payload.currency || 'USD').toUpperCase();
   if (['USD', 'BRL'].indexOf(currency) === -1) throw new Error('Moeda inválida.');
   var type = String(payload.type || 'buy').toLowerCase();
@@ -9511,9 +9601,63 @@ function validarCaixaCronologico_(items, market) {
   });
 }
 
+function ehAjusteMoeda196_(item) {
+  if (!item) return false;
+  if (normalizeOrigin_(item.origin) === CONTRIBUTION_ORIGIN.COIN_ADJUSTMENT) return true;
+  return item.isCoinAdjustment === true && !item.isSupplyOut &&
+    normalizeOrigin_(item.origin) !== CONTRIBUTION_ORIGIN.SUPPLY_OUT;
+}
+
+// Investidor efetivo de uma linha para saldos/posição (196): ajuste de
+// moedas legado (observação na coluna Investidor, ex. "Ajuste de
+// moedas") não é um investidor — o delta pertence ao investidor real.
+// Sem isto, o balde "Ajuste de moedas" nasce em zero e qualquer taxa
+// negativa bloqueia compras/vendas válidas.
+function investidorEfetivo196_(item, conhecidos) {
+  var inv = String((item && item.investor) || 'Principal').trim() || 'Principal';
+  if (!ehAjusteMoeda196_(item)) return inv;
+  var chaves = Object.keys(conhecidos || {});
+  if (normalizeOrigin_(inv) !== CONTRIBUTION_ORIGIN.COIN_ADJUSTMENT && conhecidos[investorKey_(inv)]) return inv;
+  if (chaves.length === 1) return conhecidos[chaves[0]];
+  return conhecidos['principal'] || (chaves.length ? conhecidos[chaves[0]] : 'Principal');
+}
+
+function investidoresConhecidos196_(items) {
+  var conhecidos = {};
+  (items || []).forEach(function (item) {
+    if (!item || ehAjusteMoeda196_(item)) return;
+    if ((item.isAdjustment && !item.isCoinAdjustment) || item.origin === CONTRIBUTION_ORIGIN.ADJUSTMENT) return;
+    var inv = String(item.investor || 'Principal').trim() || 'Principal';
+    var k = investorKey_(inv);
+    if (!conhecidos[k]) conhecidos[k] = inv;
+  });
+  return conhecidos;
+}
+
 function validateLedgerBalances_(items) {
+  var conhecidos = investidoresConhecidos196_(items);
   var balances = {};
-  items.slice().sort(cmpCronologico_(items)).forEach(function (item) {
+  // Ordem cronológica por DIA (196): dentro do mesmo dia, aquisições
+  // entram antes das vendas e o ajuste de moedas fecha o dia (ele é a
+  // reconciliação com a carteira real, não uma operação com hora). O
+  // createdAt é o instante do REGISTRO (uma compra retroativa é
+  // registrada hoje) e não pode fazer uma compra do dia deixar de
+  // cobrir o ajuste/venda do mesmo dia.
+  function categoriaDia_(item) {
+    if (ehAjusteMoeda196_(item) || item.isSupplyOut ||
+        normalizeOrigin_(item.origin) === CONTRIBUTION_ORIGIN.SUPPLY_OUT) return 2;
+    return (Number(item.quantity) || 0) > 0 ? 0 : 1;
+  }
+  var ordenados = (items || []).slice().sort(function (a, b) {
+    var da = dataEfetiva_(a, items), db = dataEfetiva_(b, items);
+    if (da !== db) return da.localeCompare(db);
+    var ca = categoriaDia_(a), cb = categoriaDia_(b);
+    if (ca !== cb) return ca - cb;
+    var ma = criadoMs_(a.createdAt), mb = criadoMs_(b.createdAt);
+    if (ma !== null && mb !== null && ma !== mb) return ma - mb;
+    return (Number(a.row) || 0) - (Number(b.row) || 0);
+  });
+  ordenados.forEach(function (item) {
     // Correções (caixa/moeda) não são operações: não entram nesta validação.
     // Elas guardam a observação na coluna Investidor, então não podem ser
     // tratadas como se fossem um investidor com cotas negativas.
@@ -9523,10 +9667,15 @@ function validateLedgerBalances_(items) {
         item.origin === CONTRIBUTION_ORIGIN.ADJUSTMENT ||
         item.origin === CONTRIBUTION_ORIGIN.AAVE_PARTIAL ||
         (item.origin === CONTRIBUTION_ORIGIN.SUPPLY_IN)) return;
-    var investor = item.investor || 'Principal';
-    balances[investor] = (balances[investor] || 0) + (Number(item.quantity) || 0);
-    if (balances[investor] < -1e-10) {
-      throw new Error('A movimentação deixaria ' + investor + ' com saldo negativo em ' + item.date + '.');
+    var investor = investidorEfetivo196_(item, conhecidos);
+    var antes = balances[investor] || 0;
+    var delta = Number(item.quantity) || 0;
+    balances[investor] = antes + delta;
+    if (balances[investor] < -0.5e-8) {
+      var rotulo = ehAjusteMoeda196_(item) ? 'o ajuste de moedas' : (delta < 0 ? 'a venda' : 'a movimentação');
+      throw new Error('A movimentação deixaria a posição de ' + investor + ' com saldo negativo em ' + dataBr_(item.date) +
+        ': saldo antes ' + Math.max(0, antes).toFixed(8) + ' BTC, ' + rotulo + ' de ' + Math.abs(delta).toFixed(8) +
+        ' BTC (faltam ' + Math.abs(balances[investor]).toFixed(8) + ' BTC).');
     }
   });
 }
@@ -9753,9 +9902,22 @@ function adjustCoin(payload) {
   exigirDonoWeb_();
   exigirSemPendenteAave_();
   payload = payload || {};
+  var opAjuste = sanitizarRestoreOpId_(payload.opId);
+  var hashAjuste = JSON.stringify({ targetQty: payload.targetQty, deltaQty: payload.deltaQty, investor: String(payload.investor || ''), replaceRow: Number(payload.replaceRow) || 0, note: String(payload.note || '') });
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
+    // 198: retry com o mesmo opId devolve o resultado já gravado.
+    if (opAjuste) {
+      var opAjusteAnterior = lerStatusLedgerOp_(opAjuste);
+      if (opAjusteAnterior && opAjusteAnterior.estado === 'ok') {
+        if (opAjusteAnterior.hash && opAjusteAnterior.hash !== hashAjuste) throw new Error('Esta solicitação já foi concluída com outros valores. Recarregue a página e tente novamente.');
+        var ssOk = getSpreadsheet_();
+        var invOk = String(opAjusteAnterior.investor || payload.investor || 'Principal');
+        var posOk = calculatePosition_(readContributions_(ssOk).filter(function (t) { return t.investor === invOk; }), getMarketSnapshot_().btcUsd);
+        return comLedgerAtual_(ssOk, { success: true, jaConcluida: true, message: opAjusteAnterior.message || 'Quantidade ajustada.', position: { quantityBtc: posOk.quantityBtc, averagePrice: posOk.averagePrice, costBasisUsd: posOk.costBasisUsd }, deltaBtc: cleanNumber_(opAjusteAnterior.deltaBtc) });
+      }
+    }
     var ss = getSpreadsheet_();
     var sheet = ss.getSheetByName(APP.SHEETS.CONTRIBUTIONS);
     if (!sheet) throw new Error('Aba "Aportes" não encontrada. Execute setupProject().');
@@ -9763,74 +9925,125 @@ function adjustCoin(payload) {
     var market = getMarketSnapshot_();
     var fx = market.usdBrl || getExchangeRate_();
     var investorReq = String(payload.investor || 'all').trim() || 'all';
-    // Edição de um ajuste existente (168): remove a linha antiga antes de
-    // recalcular, para o alvo valer sobre a posição sem ela.
-    var replaceRow = Number(payload.replaceRow) || 0;
-    if (replaceRow > 1) {
-      var linhaAntiga = readContributions_(ss).filter(function (t) { return Number(t.row) === replaceRow; })[0];
-      if (!linhaAntiga || linhaAntiga.origin !== CONTRIBUTION_ORIGIN.COIN_ADJUSTMENT) throw new Error('A linha informada não é um ajuste de BTC editável.');
-      if (investorReq !== 'all' && linhaAntiga.investor !== investorReq) throw new Error('O ajuste pertence a outro investidor.');
-      sheet.deleteRow(replaceRow);
-    }
     var todasAportes = readContributions_(ss);
-    var baseAportes = investorReq === 'all' ? todasAportes : todasAportes.filter(function (t) { return t.investor === investorReq; });
-    var atual = calculatePosition_(baseAportes, market.btcUsd);
-    var qtdAtual = atual.quantityBtc;
-    var investorAjuste = investorReq === 'all' ? 'Principal' : investorReq;
-    if (investorReq === 'all') {
-      var invsAjuste = {};
-      todasAportes.forEach(function (t) {
-        if (t.isAdjustment || t.isCoinAdjustment) return;
-        invsAjuste[String(t.investor || 'Principal')] = true;
-      });
-      var chavesInvAjuste = Object.keys(invsAjuste);
-      var alvoAllParse = (payload.targetQty !== undefined && payload.targetQty !== null && String(payload.targetQty) !== '') ? parseNumberInput_(payload.targetQty) : null;
-      var deltaAllParse = (payload.deltaQty !== undefined && payload.deltaQty !== null && String(payload.deltaQty) !== '') ? parseNumberInput_(payload.deltaQty) : null;
-      if (alvoAllParse && !alvoAllParse.ok) throw new Error('Quantidade: ' + alvoAllParse.error);
-      if (deltaAllParse && !deltaAllParse.ok) throw new Error('Ajuste: ' + deltaAllParse.error);
-      var alvoAll = alvoAllParse ? alvoAllParse.value : null;
-      var deltaAll = deltaAllParse ? deltaAllParse.value : null;
-      var deltaEfetivoAll = alvoAll !== null ? (alvoAll - qtdAtual) : deltaAll;
-      if (alvoAll !== null && deltaAll !== null && Math.abs((alvoAll - qtdAtual) - deltaAll) > 1e-8) {
-        throw new Error('Informe apenas a quantidade final ou o ajuste, não os dois com valores diferentes.');
-      }
-      var semMudancaAll = deltaEfetivoAll !== null && Math.abs(deltaEfetivoAll) < 0.5e-8;
-      if (chavesInvAjuste.length > 1 && !semMudancaAll) throw new Error('Há mais de um investidor. Selecione o investidor para ajustar o BTC.');
-      investorAjuste = chavesInvAjuste[0] || 'Principal';
+
+    // 197: edição de ajuste pode TROCAR o investidor. A linha antiga só
+    // sai da planilha depois que o ledger candidato (sem ela, com a nova)
+    // passar na validação cronológica de origem e destino.
+    var replaceRow = Number(payload.replaceRow) || 0;
+    var linhaAntiga = null;
+    var investorOrigem = '';
+    if (replaceRow > 1) {
+      linhaAntiga = todasAportes.filter(function (t) { return Number(t.row) === replaceRow; })[0];
+      if (!linhaAntiga || linhaAntiga.origin !== CONTRIBUTION_ORIGIN.COIN_ADJUSTMENT) throw new Error('A linha informada não é um ajuste de BTC editável.');
+      // 198: identidade da linha aberta na tela — linha deslocada não
+      // recebe a edição nem é apagada.
+      conferirIdentidadeLinha_(linhaAntiga, payload.expected);
+      investorOrigem = String(linhaAntiga.investor || 'Principal');
     }
+    var semAntiga = todasAportes.filter(function (t) { return Number(t.row) !== replaceRow; });
+
+    // Investidor destino: o pedido; 'all' cai no investidor da linha
+    // antiga (edição) ou no único investidor com operações (novo).
+    var investorAjuste = investorReq;
+    if (investorReq === 'all') {
+      if (linhaAntiga) {
+        investorAjuste = investorOrigem;
+      } else {
+        var invsAjuste = {};
+        todasAportes.forEach(function (t) {
+          if (t.isAdjustment || t.isCoinAdjustment) return;
+          invsAjuste[String(t.investor || 'Principal')] = true;
+        });
+        var chavesInvAjuste = Object.keys(invsAjuste);
+        if (chavesInvAjuste.length > 1) throw new Error('Há mais de um investidor. Selecione o investidor para ajustar o BTC.');
+        investorAjuste = chavesInvAjuste[0] || 'Principal';
+      }
+    }
+    // 198: destino desconhecido bloqueia sem apagar/mover nada (o
+    // ajuste não some para um investidor fantasma).
+    if (investorKey_(investorAjuste) === investorKey_('Ajuste de moedas')) throw new Error('Investidor "Ajuste de moedas" não é um investidor. Selecione o investidor real; nada foi gravado.');
+    exigirInvestidorConhecido_(investorAjuste, todasAportes, 'ajuste de quantidade BTC');
+
+    // Posição do destino SEM a linha antiga: o alvo vale sobre ela e o
+    // PM mantido é o do destino.
+    var baseDestino = semAntiga.filter(function (t) { return t.investor === investorAjuste; });
+    var atual = calculatePosition_(baseDestino, market.btcUsd);
+    var qtdAtual = atual.quantityBtc;
 
     var deltaBtc;
+    // 198: aritmética em satoshis inteiros. Somar quantidades de 8
+    // casas em float derivava 1 sat entre a prévia (cliente) e o
+    // servidor na edição do ajuste.
+    var qtdAtualSats = Math.round(qtdAtual * 1e8);
     if (payload.targetQty !== undefined && payload.targetQty !== null && String(payload.targetQty) !== '') {
       var alvoParse = parseNumberInput_(payload.targetQty);
       if (!alvoParse.ok) throw new Error('Quantidade: ' + alvoParse.error);
       var alvo = alvoParse.value;
       if (alvo < 0) throw new Error('A quantidade não pode ser negativa.');
       if (Math.abs(alvo * 1e8 - Math.round(alvo * 1e8)) > 1e-4) throw new Error('A quantidade deve ser múltiplo de 1 satoshi (no máximo 8 casas decimais).');
-      deltaBtc = alvo - qtdAtual;
+      deltaBtc = (Math.round(alvo * 1e8) - qtdAtualSats) / 1e8;
     } else if (payload.deltaQty !== undefined && payload.deltaQty !== null && String(payload.deltaQty) !== '') {
       var deltaParse = parseNumberInput_(payload.deltaQty);
       if (!deltaParse.ok) throw new Error('Ajuste: ' + deltaParse.error);
       if (Math.abs(deltaParse.value * 1e8 - Math.round(deltaParse.value * 1e8)) > 1e-4) throw new Error('O ajuste deve ser múltiplo de 1 satoshi (no máximo 8 casas decimais).');
-      deltaBtc = deltaParse.value;
+      deltaBtc = Math.round(deltaParse.value * 1e8) / 1e8;
     } else {
       throw new Error('Informe a quantidade real de BTC ou o ajuste.');
     }
+    if (!isFinite(deltaBtc)) throw new Error('Quantidade inválida.');
+    var deltaSats = Math.round(deltaBtc * 1e8);
+    deltaBtc = deltaSats / 1e8;
 
-    // Limiar de meio satoshi: ajuste de exatamente 1 sat é válido (171).
-    if (!isFinite(deltaBtc) || Math.abs(deltaBtc) < 0.5e-8) {
+    var dataAjuste = toIsoDate_(new Date());
+    // Delta zero em satoshis: ajuste de exatamente 1 sat é válido (171).
+    if (deltaSats === 0) {
+      if (!linhaAntiga) {
+        return comLedgerAtual_(ss, {
+          success: true,
+          message: 'A quantidade já estava com esse valor.',
+          position: { quantityBtc: qtdAtual, averagePrice: atual.averagePrice, costBasisUsd: atual.costBasisUsd },
+          deltaBtc: 0
+        });
+      }
+      // Edição com alvo igual à posição sem a linha antiga = remover o
+      // ajuste. Valida a origem sem ele antes de excluir.
+      validateLedgerBalances_(semAntiga);
+      if (opAjuste) gravarStatusLedgerOp_(opAjuste, { estado: 'executando', hash: hashAjuste, tipo: 'ajuste-remover', row: replaceRow });
+      sheet.deleteRow(replaceRow);
+      deslocarReferenciasLinhaExcluida_(replaceRow);
+      rebuildHistoriesFrom_(ss, linhaAntiga.date || dataAjuste);
+      var posRemovido = calculatePosition_(readContributions_(ss).filter(function (t) { return t.investor === investorAjuste; }), market.btcUsd);
+      var msgRemovido = 'Ajuste removido: a posição de ' + investorAjuste + ' voltou a ' + posRemovido.quantityBtc.toFixed(8) + ' BTC.';
+      if (opAjuste) gravarStatusLedgerOp_(opAjuste, { estado: 'ok', hash: hashAjuste, tipo: 'ajuste-remover', investor: investorAjuste, deltaBtc: 0, message: msgRemovido });
       return comLedgerAtual_(ss, {
         success: true,
-        message: 'A quantidade já estava com esse valor.',
-        position: { quantityBtc: qtdAtual, averagePrice: atual.averagePrice, costBasisUsd: atual.costBasisUsd },
+        message: msgRemovido,
+        position: { quantityBtc: posRemovido.quantityBtc, averagePrice: posRemovido.averagePrice, costBasisUsd: posRemovido.costBasisUsd },
         deltaBtc: 0
       });
     }
-    if (qtdAtual + deltaBtc < 0) throw new Error('O ajuste deixaria a posição negativa.');
+    if (qtdAtualSats + deltaSats < 0) throw new Error('O ajuste deixaria a posição de ' + investorAjuste + ' negativa.');
+
+    // Ledger candidato: origem sem a linha antiga + destino com a nova.
+    // Se a remoção quebra a cronologia da origem (ex.: o ajuste positivo
+    // cobria uma venda posterior) ou o destino fica negativo em alguma
+    // data, nada é gravado.
+    var candidato = semAntiga.concat([{
+      row: 999999999,
+      date: dataAjuste,
+      quantity: deltaBtc,
+      amountUsd: 0,
+      investor: investorAjuste,
+      origin: CONTRIBUTION_ORIGIN.COIN_ADJUSTMENT,
+      isCoinAdjustment: true,
+      isAdjustment: false,
+      createdAt: new Date().toISOString()
+    }]);
+    validateLedgerBalances_(candidato);
 
     var priceUsd = market.btcUsd || 0;
     var priceBrl = priceUsd ? priceUsd * fx : 0;
-    var targetRow = sheet.getLastRow() + 1;
-    var dataAjuste = toIsoDate_(new Date());
     if (String(sheet.getRange(1, NOTE_COLUMN).getValue() || '').trim() !== 'Observação') {
       sheet.getRange(1, NOTE_COLUMN).setValue('Observação').setFontWeight('bold');
     }
@@ -9843,9 +10056,17 @@ function adjustCoin(payload) {
     var deltaCusto = custoDepois - custoAntes;
     var efeito = 'PM mantido em ' + formatMoney_(pmAntes, 'USD') + '; custo ' + (deltaCusto >= 0 ? '+' : '-') + formatMoney_(Math.abs(deltaCusto), 'USD');
     var motivo = sanitizeText_(payload.note || '', 180);
+    if (!motivo && linhaAntiga) motivo = sanitizeText_(String(linhaAntiga.note || '').split(' · PM mantido')[0], 180);
     var nota = motivo ? (motivo + ' · ' + efeito) : efeito;
+    var trocouInvestidor = !!(linhaAntiga && investorOrigem !== investorAjuste);
+    if (trocouInvestidor) nota += ' · ajuste movido de ' + investorOrigem + ' para ' + investorAjuste;
 
-    sheet.getRange(targetRow, 1, 1, FX_COLUMN).setValues([[
+    // 198: edição escreve NA MESMA linha (sem deleteRow+append): o
+    // número da linha não muda, nenhuma outra linha se desloca e uma
+    // falha no meio não apaga o ajuste antigo.
+    if (opAjuste) gravarStatusLedgerOp_(opAjuste, { estado: 'executando', hash: hashAjuste, tipo: linhaAntiga ? 'ajuste-editar' : 'ajuste-criar', row: linhaAntiga ? replaceRow : 0 });
+    var targetRow = linhaAntiga ? replaceRow : sheet.getLastRow() + 1;
+    sheet.getRange(targetRow, 1, 1, CREATED_COLUMN).setValues([[
       fromIsoDate_(dataAjuste),
       'BTC',
       0,
@@ -9854,27 +10075,37 @@ function adjustCoin(payload) {
       deltaBtc,
       investorAjuste,
       CONTRIBUTION_ORIGIN.COIN_ADJUSTMENT,
-      fx
+      fx,
+      new Date()
     ]]);
     try { sheet.getRange(targetRow, NOTE_COLUMN).setValue(nota); } catch (eNote) {}
     try { sheet.getRange(targetRow, CURRENCY_COLUMN).setValue('BTC'); } catch (eCur) {}
     formatContributionRow_(sheet, targetRow);
 
-    rebuildHistoriesFrom_(ss, dataAjuste);
-    // Posição devolvida no MESMO escopo do pedido (investidor ou Todos):
-    // a tela confere a quantidade exibida contra este valor.
-    var novo = calculatePosition_(readContributions_(ss).filter(function (t) { return investorReq === 'all' || t.investor === investorAjuste; }), market.btcUsd);
-    return comLedgerAtual_(ss, {
+    rebuildHistoriesFrom_(ss, linhaAntiga && linhaAntiga.date < dataAjuste ? linhaAntiga.date : dataAjuste);
+    var relidas = readContributions_(ss);
+    var novo = calculatePosition_(relidas.filter(function (t) { return t.investor === investorAjuste; }), market.btcUsd);
+    var resposta = {
       success: true,
       message: 'Quantidade ajustada em ' + (deltaBtc >= 0 ? '+' : '') + deltaBtc.toFixed(8) + ' BTC (' +
-        Math.round(Math.abs(deltaBtc) * 1e8).toLocaleString('pt-BR') + ' sats) · ' + efeito + '.',
+        Math.round(Math.abs(deltaBtc) * 1e8).toLocaleString('pt-BR') + ' sats) · ' + efeito + '.' +
+        (trocouInvestidor ? ' Ajuste movido de ' + investorOrigem + ' para ' + investorAjuste + '.' : ''),
       position: {
         quantityBtc: novo.quantityBtc,
         averagePrice: novo.averagePrice,
         costBasisUsd: novo.costBasisUsd
       },
       deltaBtc: deltaBtc
-    });
+    };
+    if (trocouInvestidor) {
+      var posOrigem = calculatePosition_(relidas.filter(function (t) { return t.investor === investorOrigem; }), market.btcUsd);
+      resposta.originPosition = { investor: investorOrigem, quantityBtc: posOrigem.quantityBtc, averagePrice: posOrigem.averagePrice, costBasisUsd: posOrigem.costBasisUsd };
+    }
+    if (opAjuste) gravarStatusLedgerOp_(opAjuste, { estado: 'ok', hash: hashAjuste, tipo: linhaAntiga ? 'ajuste-editar' : 'ajuste-criar', investor: investorAjuste, deltaBtc: deltaBtc, message: resposta.message });
+    return comLedgerAtual_(ss, resposta);
+  } catch (eAjuste) {
+    if (opAjuste) gravarStatusLedgerOp_(opAjuste, { estado: 'falha', hash: hashAjuste, mensagem: eAjuste && eAjuste.message ? eAjuste.message : String(eAjuste || '') });
+    throw eAjuste;
   } finally {
     lock.releaseLock();
   }
@@ -12259,6 +12490,139 @@ function lerStatusRestore_(opId) {
   } catch (eStatus) {
     return null;
   }
+}
+
+// 198: status de operação do ledger (salvar/editar/excluir/ajuste), no
+// mesmo padrão do restore (179). Quando a resposta se perde no
+// transporte (NetworkError/HTTP 0/timeout), o cliente consulta este
+// status em vez de repetir a gravação às cegas — repetir com opId novo
+// duplicava a compra e, com a linha deslocada por um deleteRow, a
+// edição escrevia sobre a linha errada (apagando o ajuste).
+function chaveStatusLedgerOp_(opId) {
+  return 'LEDGER_OP_STATUS_' + sanitizarRestoreOpId_(opId);
+}
+
+function gravarStatusLedgerOp_(opId, status) {
+  var id = sanitizarRestoreOpId_(opId);
+  if (!id) return;
+  try {
+    var registro = Object.assign({}, status || {}, {
+      opId: id,
+      atualizadoEm: new Date().toISOString()
+    });
+    props_().setProperty(chaveStatusLedgerOp_(id), JSON.stringify(registro));
+  } catch (eStatus) {}
+  // Poda: status concluídos antigos não acumulam nas propriedades.
+  try {
+    var props = props_();
+    var todas = props.getProperties();
+    var limite = Date.now() - 86400000;
+    Object.keys(todas).forEach(function (k) {
+      if (k.indexOf('LEDGER_OP_STATUS_') !== 0 || k === chaveStatusLedgerOp_(id)) return;
+      try {
+        var reg = JSON.parse(todas[k]);
+        if (reg && reg.estado !== 'executando' && Date.parse(reg.atualizadoEm || '') < limite) props.deleteProperty(k);
+      } catch (eReg) { props.deleteProperty(k); }
+    });
+  } catch (ePoda) {}
+}
+
+function lerStatusLedgerOp_(opId) {
+  var id = sanitizarRestoreOpId_(opId);
+  if (!id) return null;
+  try {
+    var raw = props_().getProperty(chaveStatusLedgerOp_(id));
+    return raw ? JSON.parse(raw) : null;
+  } catch (eStatus) {
+    return null;
+  }
+}
+
+/**
+ * Confirma uma operação do ledger pelo opId registrado no servidor.
+ * 'ok' devolve o resumo gravado (linha/quantidade/mensagem); o cliente
+ * recarrega os dados em vez de repetir a operação.
+ */
+function statusOperacaoLedger(opId) {
+  exigirDonoWeb_();
+  var id = sanitizarRestoreOpId_(opId);
+  var status = lerStatusLedgerOp_(id);
+  if (!status) {
+    return {
+      ok: false,
+      estado: 'desconhecido',
+      opId: id,
+      mensagem: 'Ainda não há confirmação desta operação no servidor.'
+    };
+  }
+  return status;
+}
+
+// Investidores conhecidos do ledger (linhas que não são ajustes): um
+// destino fora desta lista numa EDIÇÃO é erro de digitação/seleção e
+// bloqueia antes de qualquer escrita — nunca apaga nem move a linha
+// para um investidor fantasma (198).
+function investidoresConhecidos_(ledger) {
+  var mapa = {};
+  (ledger || []).forEach(function (c) {
+    if (c.isAdjustment || c.isCoinAdjustment) return;
+    var nome = String(c.investor || 'Principal').trim();
+    if (nome) mapa[investorKey_(nome)] = nome;
+  });
+  return mapa;
+}
+
+function exigirInvestidorConhecido_(investor, ledger, contexto) {
+  var mapa = investidoresConhecidos_(ledger);
+  if (!Object.keys(mapa).length) return;
+  if (!mapa[investorKey_(investor)]) {
+    throw new Error('Investidor "' + investor + '" não reconhecido' + (contexto ? ' (' + contexto + ')' : '') + '. Selecione um investidor existente; nada foi gravado.');
+  }
+}
+
+// Identidade da linha editada (198): a tela manda o retrato da linha
+// que abriu; se a linha na planilha não é mais essa (deleteRow de
+// outra operação deslocou as linhas), bloqueia sem escrever — escrever
+// pelo número velho sobrescrevia a linha errada.
+function conferirIdentidadeLinha_(item, expected) {
+  if (!expected) return;
+  if (!item) throw new Error('A movimentação mudou desde que a tela foi carregada. Recarregue e tente de novo; nada foi gravado.');
+  var mismatch = false;
+  if (expected.date && String(expected.date).slice(0, 10) !== String(item.date || '')) mismatch = true;
+  if (expected.amountUsd !== undefined && expected.amountUsd !== null &&
+      Math.abs(cleanNumber_(item.amountUsd) - cleanNumber_(expected.amountUsd)) > 0.01) mismatch = true;
+  if (expected.quantity !== undefined && expected.quantity !== null &&
+      Math.abs(cleanNumber_(item.quantity) - cleanNumber_(expected.quantity)) > 1e-9) mismatch = true;
+  if (expected.investor !== undefined && expected.investor !== null &&
+      investorKey_(item.investor || 'Principal') !== investorKey_(expected.investor)) mismatch = true;
+  if (expected.origin !== undefined && expected.origin !== null &&
+      normalizeOrigin_(item.origin) !== normalizeOrigin_(expected.origin)) mismatch = true;
+  if (mismatch) throw new Error('A movimentação mudou desde que a tela foi carregada. Recarregue e tente de novo; nada foi gravado.');
+}
+
+// Referências fiscais guardadas por número de linha acompanham o
+// deslocamento de um deleteRow (mesma regra da exclusão comum).
+function deslocarReferenciasLinhaExcluida_(row) {
+  var mapa = lerIrpfOverrides_();
+  var novoMapa = {};
+  Object.keys(mapa).forEach(function (chave) {
+    var n = Number(chave);
+    if (n === row) return;
+    novoMapa[String(n > row ? n - 1 : n)] = mapa[chave];
+  });
+  salvarIrpfOverrides_(novoMapa);
+  var ocultas = lerIrpfHidden_().filter(function (n) { return Number(n) !== row; })
+    .map(function (n) { return Number(n) > row ? Number(n) - 1 : Number(n); });
+  salvarIrpfHidden_(ocultas);
+  var hmap = lerIrpfHiddenMap_();
+  Object.keys(hmap).forEach(function (inv) {
+    hmap[inv] = (hmap[inv] || []).filter(function (n) { return Number(n) !== row; })
+      .map(function (n) { return Number(n) > row ? Number(n) - 1 : Number(n); });
+  });
+  salvarIrpfHiddenMap_(hmap);
+  var marcadas = lerIrpfFlag_().filter(function (n) { return n !== row; })
+    .map(function (n) { return n > row ? n - 1 : n; });
+  salvarIrpfFlag_(marcadas);
 }
 
 /**

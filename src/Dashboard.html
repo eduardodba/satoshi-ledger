@@ -2028,6 +2028,39 @@
   function gasLong(name,...args){return new Promise((resolve,reject)=>{let settled=false;const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error('O servidor não respondeu em 3 minutos. A atualização pode ter continuado; recarregue e verifique a versão.'))}},180000);const success=value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value)};const failure=error=>{if(settled)return;settled=true;clearTimeout(timer);reject(new Error(limparErro_(error)))};gasChamar_(name,args,success,failure,1)})}
   function gas(name,...args){return new Promise((resolve,reject)=>{let settled=false;const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error('O servidor não respondeu em 45 segundos. Verifique a implantação e as autorizações.'))}},45000);const success=value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value)};const failure=error=>{if(settled)return;settled=true;clearTimeout(timer);reject(new Error(limparErro_(error)))};gasChamar_(name,args,success,failure,1)})}
   function novoRequestId_(){try{return crypto.randomUUID()}catch(e){return 'r'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)}}
+  // 198: chamada com timeout curto para cotações — a PTAX do dia não
+  // pode segurar o formulário por 45–80s; estourado o prazo, o
+  // fallback local (histórico diário) entra na hora.
+  function gasComTimeout_(name,ms,...args){return new Promise((resolve,reject)=>{let settled=false;const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error('timeout-cotacao'))}},ms);const success=value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value)};const failure=error=>{if(settled)return;settled=true;clearTimeout(timer);reject(new Error(limparErro_(error)))};gasChamar_(name,args,success,failure,1)})}
+  function erroTransporteLedger_(e){return /NetworkError|HTTP 0|não respondeu|Failed to fetch|timeout|timed out/i.test(String(e&&e.message||e||''))}
+  const LEDGER_OP_PENDENTE_KEY='satoshi-ledger-op-pendente';
+  function guardarOpLedgerPendente_(op){try{if(op)localStorage.setItem(LEDGER_OP_PENDENTE_KEY,JSON.stringify(op));else localStorage.removeItem(LEDGER_OP_PENDENTE_KEY)}catch(e){}}
+  function lerOpLedgerPendente_(){try{const raw=localStorage.getItem(LEDGER_OP_PENDENTE_KEY);return raw?JSON.parse(raw):null}catch(e){return null}}
+  // 198: confirma o desfecho de uma operação pelo status do servidor.
+  // 'ok' = gravou (recarrega, nunca repete); 'falha' = o servidor
+  // recusou (mostra o motivo); 'desconhecido' após as tentativas = a
+  // operação pode não ter chegado — só então o chamador reenvia UMA
+  // vez com o MESMO opId (o servidor é idempotente por opId).
+  async function consultarStatusLedgerOp_(opId,tentativas){
+    const total=tentativas||25;
+    for(let i=0;i<total;i++){
+      try{
+        const st=await gas('statusOperacaoLedger',opId);
+        if(st&&st.estado==='ok')return st;
+        if(st&&st.estado==='falha')return st;
+      }catch(eSt){}
+      if(i<total-1)await new Promise(function(r){setTimeout(r,2000)});
+    }
+    return {estado:'desconhecido',opId:opId};
+  }
+  async function verificarOpLedgerPendente_(){
+    const pend=lerOpLedgerPendente_();
+    if(!pend||!pend.opId)return;
+    const st=await consultarStatusLedgerOp_(pend.opId,10);
+    if(st.estado==='ok'){guardarOpLedgerPendente_(null);await refreshData(false,true,true,true);toast('A operação pendente foi confirmada no servidor: '+(st.message||'gravada.'))}
+    else if(st.estado==='falha'){guardarOpLedgerPendente_(null);toast('A operação pendente não foi gravada: '+(st.mensagem||'o servidor recusou.'),'error')}
+    else toast('Há uma operação ainda sem confirmação do servidor. Não repita o lançamento; ela será conferida de novo ao recarregar.','error');
+  }
   function todayIso(){const d=new Date(),off=d.getTimezoneOffset();return new Date(d-off*60000).toISOString().slice(0,10)}
   // 194: dia-calendário local. Datas só-dia ficam como estão; timestamps
   // com fuso viram o dia LOCAL (slice(0,10) lia o dia UTC e o período
@@ -2252,7 +2285,7 @@ cost=round2_(cost);costBrl=round2_(costBrl);gross=round2_(gross);grossBrl=round2
       return sell?Object.assign({},t,{date:sell.date}):t;
     });
   }
-  function buildInvestorHistory(daily,transactions){const txGraf=txHistoricoGrafico_(transactions);const ordenado=(daily||[]).slice().sort(function(a,b){return String(a.date).localeCompare(String(b.date))});let ultimoPreco=0;const precoPorData={};ordenado.forEach(function(d){const p=n(d.btcPrice);if(p>0)ultimoPreco=p;precoPorData[isoDia_(d.date)]=p>0?p:ultimoPreco});
+  function buildInvestorHistory(daily,transactions){const txGraf=txHistoricoGrafico_(transactions);const ordenado=(daily||[]).slice().sort(function(a,b){return isoDia_(a.date).localeCompare(isoDia_(b.date))});let ultimoPreco=0;const precoPorData={};ordenado.forEach(function(d){const p=n(d.btcPrice);if(p>0)ultimoPreco=p;precoPorData[isoDia_(d.date)]=p>0?p:ultimoPreco});
     // Perf (180): a posição até um dia só muda quando entra movimentação
     // nova. Memoiza por tamanho do prefixo (tx com data<=dia): dias sem
     // movimentação reusam qty/PM/custo e o valor do dia é qty×preço do
@@ -2260,7 +2293,7 @@ cost=round2_(cost);costBrl=round2_(costBrl);gross=round2_(gross);grossBrl=round2
     // calculatePosition milhares de vezes.
     const txDatas=txGraf.map(function(t){return String(t.date||'')}).sort();const posPorPrefixo={};
     function baseAte_(dataDia){let lo=0,hi=txDatas.length;const alvo=String(dataDia||'');while(lo<hi){const mid=(lo+hi)>>1;if(txDatas[mid]<=alvo)lo=mid+1;else hi=mid;}const k=lo;if(!posPorPrefixo[k]){const tx=txGraf.filter(function(t){return t.date<=dataDia});const txPreco=tx.filter(function(t){return n(t.priceUsd)>0});posPorPrefixo[k]={pos:calculatePosition(tx,0),precoFallback:txPreco.length?n(txPreco[txPreco.length-1].priceUsd):0};}return posPorPrefixo[k];}
-    return daily.map(function(d){const base=baseAte_(d.date);let precoDia=precoPorData[isoDia_(d.date)]||n(d.btcPrice);if(!(precoDia>0))precoDia=base.precoFallback;const pos=base.pos,fx=fxHistoricoAte_(d.date),valorDia=pos.qty*precoDia;return{...d,btcPrice:precoDia,balanceUsd:valorDia,balanceBrl:fx>0?valorDia*fx:n(d.balanceBrl),quantityBtc:pos.qty,averagePrice:pos.avg,costBasis:pos.capitalAlocado,costBasisBrl:pos.capitalAlocadoBrl,averagePriceBrl:pos.avgBrl,fxUsdBrl:fx}})}
+    return ordenado.map(function(d){const base=baseAte_(isoDia_(d.date));let precoDia=precoPorData[isoDia_(d.date)]||n(d.btcPrice);if(!(precoDia>0))precoDia=base.precoFallback;const pos=base.pos,fx=fxHistoricoAte_(isoDia_(d.date)),valorDia=pos.qty*precoDia;return{...d,date:isoDia_(d.date),btcPrice:precoDia,balanceUsd:valorDia,balanceBrl:fx>0?valorDia*fx:n(d.balanceBrl),quantityBtc:pos.qty,averagePrice:pos.avg,costBasis:pos.capitalAlocado,costBasisBrl:pos.capitalAlocadoBrl,averagePriceBrl:pos.avgBrl,fxUsdBrl:fx}})}
   function filterPeriod(rows){if(state.period==='custom'){if(!state.rangeStart||!state.rangeEnd)return rows;const from=isoDia_(state.rangeStart),to=isoDia_(state.rangeEnd);return rows.filter(r=>{const d=isoDia_(r.date);return d>=from&&d<=to})}if(state.period==='all')return rows;const cutoff=parseDate(todayIso());cutoff.setDate(cutoff.getDate()-(Number(state.period)-1));const cutIso=isoDia_(cutoff);return rows.filter(r=>isoDia_(r.date)>=cutIso)}
   // Recorta linhas com .date (ex.: série do DCA) pelo período global; alias de filterPeriod.
   function rangeRows(rows){return filterPeriod(rows)}
@@ -3796,12 +3829,13 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     if(_fxHistFonte!==h){
       _fxHistFonte=h;
       const porData={};
-      for(let i=0;i<h.length;i++){const r=h[i];if(!r||!r.date)continue;const f=n(r.fx)>0?n(r.fx):(n(r.balanceUsd)>0&&n(r.balanceBrl)>0?n(r.balanceBrl)/n(r.balanceUsd):0);if(f>0)porData[r.date]=f;}
+      for(let i=0;i<h.length;i++){const r=h[i];if(!r||!r.date)continue;const f=n(r.fx)>0?n(r.fx):(n(r.balanceUsd)>0&&n(r.balanceBrl)>0?n(r.balanceBrl)/n(r.balanceUsd):0);if(f>0)porData[isoDia_(r.date)]=f;}
       const dates=Object.keys(porData).sort();
       _fxHistMapa={dates:dates,vals:dates.map(function(x){return porData[x]})};
     }
+    const alvoFx=isoDia_(date);
     const dates=_fxHistMapa.dates;let lo=0,hi=dates.length;
-    while(lo<hi){const mid=(lo+hi)>>1;if(dates[mid]<=date)lo=mid+1;else hi=mid;}
+    while(lo<hi){const mid=(lo+hi)>>1;if(dates[mid]<=alvoFx)lo=mid+1;else hi=mid;}
     return lo>0?_fxHistMapa.vals[lo-1]:0;
   }
   function fxDaData_(date){
@@ -5416,11 +5450,19 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const baseSpark=filtrada.length>=2?filtrada:((state.view&&state.view.allHistory)||[]);
     const series=downsample_(baseSpark,240),curr=state.currency,vals=wealthSeries_(series,curr);
     if(series.length){const rotulosPeriodo={'7':'7 dias','30':'30 dias','180':'6 meses','365':'1 ano','all':'Tudo'};const rotulo=state.period==='custom'?(state.rangeStart&&state.rangeEnd?fmtDate(state.rangeStart)+' – '+fmtDate(state.rangeEnd):'Personalizado'):(rotulosPeriodo[state.period]||'Tudo');el.title='Patrimônio · '+rotulo+' · '+fmtDate(series[0].date)+' – '+fmtDate(series[series.length-1].date)}
-    if(vals.length<2){el.getContext('2d').clearRect(0,0,el.width,el.height);return}const up=vals[vals.length-1]>=vals[0],color=up?'#20c997':'#fb6476';
+    if(vals.length<2){el.getContext('2d').clearRect(0,0,el.width,el.height);return}
+    // 196: a cor segue o sinal do RESULTADO NÃO REALIZADO atual (o
+    // mesmo número do card), não a direção da série no período — com
+    // resultado negativo a sparkline ficava verde só porque o
+    // patrimônio subiu dentro da janela. Zero = neutro.
+    const _st196=state.view&&state.view.stats,_pos196=state.view&&state.view.position;
+    const _unreal196=curr==='BRL'?(_st196?n(_st196.unrealBrlIncl):n(_pos196&&_pos196.unrealBrl)):(_st196?n(_st196.unrealIncl):n(_pos196&&_pos196.unreal));
+    const _sinal196=_unreal196>0?1:(_unreal196<0?-1:0);
+    const up=_sinal196>0,color=_sinal196>0?'#20c997':(_sinal196<0?'#fb6476':'#9aa4b2');
     // Amplia a variação: base no mínimo, com folga de 8% da amplitude, para a linha
     // não colar no fundo quando o patrimônio varia pouco proporcionalmente.
     const mn=Math.min(...vals),mx=Math.max(...vals),span=(mx-mn)||Math.abs(mx)||1,yMin=mn-span*0.08,yMax=mx+span*0.12;
-    state.charts.spark=new Chart(el,{type:'line',data:{labels:series.map((_,i)=>i),datasets:[{data:vals,borderColor:color,borderWidth:2.2,pointRadius:0,fill:true,tension:0,backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,120);g.addColorStop(0,up?'rgba(32,201,151,.34)':'rgba(251,100,118,.34)');g.addColorStop(1,'rgba(0,0,0,0)');return g}}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:window.__primeiraRevelacaoPendente?0:500},plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false},y:{display:false,min:yMin,max:yMax}},elements:{line:{capBezierPoints:true}}}})}
+    state.charts.spark=new Chart(el,{type:'line',data:{labels:series.map((_,i)=>i),datasets:[{data:vals,borderColor:color,borderWidth:2.2,pointRadius:0,fill:true,tension:0,backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,120);g.addColorStop(0,_sinal196>0?'rgba(32,201,151,.34)':(_sinal196<0?'rgba(251,100,118,.34)':'rgba(154,164,178,.28)'));g.addColorStop(1,'rgba(0,0,0,0)');return g}}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:window.__primeiraRevelacaoPendente?0:500},plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false},y:{display:false,min:yMin,max:yMax}},elements:{line:{capBezierPoints:true}}}})}
   // Caixa TOTAL (USD, normal+especial) acumulado até uma data: é o limite
   // cronológico do aporte, não o sub-saldo normal/especial de hoje.
   function cashAtDate_(date,excludeRow){
@@ -5441,10 +5483,10 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   // Ponteiro único: o caixa acumula junto com os dias (O(D+N), não O(D·N)).
   function wealthSeries_(h,curr){
     const principalInv=(state.data&&state.data.cash&&state.data.cash.principalInvestor)||'Principal';
-    const tx=(state.data&&state.data.contributions||[]).filter(function(t){return state.investor==='all'||String(t.investor||'Principal')===state.investor||(isAdjustment(t)&&state.investor===principalInv)}).slice().sort(function(a,b){return a.date.localeCompare(b.date)||(a.row||0)-(b.row||0)});
+    const tx=(state.data&&state.data.contributions||[]).filter(function(t){return state.investor==='all'||String(t.investor||'Principal')===state.investor||(isAdjustment(t)&&state.investor===principalInv)}).slice().sort(function(a,b){return isoDia_(a.date).localeCompare(isoDia_(b.date))||(a.row||0)-(b.row||0)});
     let p=0,cash=0,cashAcum=0;
     const points=(h||[]).map(function(d,idx){
-      while(p<tx.length&&tx[p].date<=d.date){
+      while(p<tx.length&&isoDia_(tx[p].date)<=isoDia_(d.date)){
         const t=tx[p++];
         if(isCoinAdjustment(t)||isAaveOrigin(normOrigin(t.origin)))continue;
         const amount=n(t.amountUsd);
@@ -5553,18 +5595,19 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     opts.plugins.tooltip.callbacks={title:function(items){const d=h[Math.round(items[0].parsed.x)];return d?fmtDate(d.date):''},label:ctx=>ctx.dataset.label+': '+directMoney(ctx.parsed.y,curr)};state.charts[key]=new Chart($(target||'wealthChart'),{type:'line',data:{labels:h.map(d=>fmtDate(d.date)),datasets:[{label:'Patrimônio',data:wealthPlot.map(function(y,i){return {x:i,y:y}}),borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.1)',fill:true,borderWidth:2.5,pointRadius:h.length<=2?4:0,pointHoverRadius:5,tension:0},{label:'Custo',data:costPlot.map(function(y,i){return {x:i,y:y}}),borderColor:'#a78bfa',borderDash:[6,5],borderWidth:1.8,pointRadius:h.length<=2?4:0,pointHoverRadius:5,tension:0,stepped:'after'}]},plugins:target?[RULER_PLUGIN]:[],options:opts});
     if(target){const ch=state.charts[key];ch.$dates=h.map(d=>fmtDate(d.date));ch.$datesIso=h.map(d=>String(d.date).slice(0,10));ch.$tipo='valor';ch.$rulerDataset=0;ch.$rulerCurrency=curr;ligarRegua_(ch);if(state.ruler.on){opts.plugins.tooltip.enabled=false;ch.options.plugins.tooltip.enabled=false;ch.update('none');}}}
   // ---- Bolhas por volume: raio proporcional à raiz do volume (área ~ volume)
-  // Referência = mediana das movimentações: o aporte típico fica no tamanho
-  // "normal" (BOLHA_BASE) e os grandes crescem até BOLHA_MAX, sem poluir.
-  const BOLHA_BASE = 5, BOLHA_MIN = 4, BOLHA_MAX = 9;
-  function mediana_(valores){
+  // Referência = percentil 85 das movimentações (196): com a mediana,
+  // metade das bolhas nascia no tamanho base e as grandes estouravam
+  // todas no teto, formando um aglomerado de bolhas máximas. Com o
+  // p85, só as movimentações realmente grandes chegam perto do teto.
+  const BOLHA_BASE = 4.2, BOLHA_MIN = 2.6, BOLHA_MAX = 7.5;
+  function percentil85_(valores){
     const v = valores.filter(x => x > 0).sort((a, b) => a - b);
     if (!v.length) return 0;
-    const m = Math.floor(v.length / 2);
-    return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+    return v[Math.min(v.length - 1, Math.floor(v.length * 0.85))];
   }
   function raioBolha_(volume, referencia){
     const pequeno=window.innerWidth<=520;
-    const base=pequeno?3.6:BOLHA_BASE, min=pequeno?3:BOLHA_MIN, max=pequeno?6:BOLHA_MAX;
+    const base=pequeno?3.2:BOLHA_BASE, min=pequeno?2.2:BOLHA_MIN, max=pequeno?5:BOLHA_MAX;
     if (!(volume > 0) || !(referencia > 0)) return min;
     const r = base * Math.sqrt(volume / referencia);
     return Math.min(max, Math.max(min, r));
@@ -5574,7 +5617,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   function raioPonto_(ctx){
     return (ctx.raw && ctx.raw.raio) || (window.innerWidth<=520?3:BOLHA_MIN);
   }
-  function renderPriceChart(target){const key=target?'full':'price';destroyChart(key);const h=state.view.history,idx={},curr=state.currency==='BRL'?'BRL':'USD';const fxPonto=function(d){if(curr!=='BRL')return 1;const f=n(d&&d.fxUsdBrl)||n(d&&d.fx)||(n(d&&d.balanceUsd)>0?n(d.balanceBrl)/n(d.balanceUsd):0);return f>0?f:n(state.data.market.usdBrl)||1};const mult=1;h.forEach((d,i)=>idx[isoDia_(d.date)]=i);const buys=[],sells=[];(function(){const g={};state.view.transactions.forEach(function(t){if(idx[isoDia_(t.date)]===undefined)return;if(isAdjustment(t)||isCoinAdjustment(t)||normOrigin(t.origin)==='Aave parcial')return;const q=Math.abs(n(t.quantity)),preco=n(t.priceUsd),amt=Math.abs(n(t.amountUsd));if(!(q>0)&&!(preco>0))return;const k=(n(t.amountUsd)>=0?'b':'s')+'|'+isoDia_(t.date);const a=g[k]||(g[k]={date:isoDia_(t.date),buy:n(t.amountUsd)>=0,valor:0,valorBrl:0,qtd:0,count:0,precoSoma:0,precoN:0});a.valor+=amt;const fxL147=fxExecucaoLinha_(t);a.valorBrl+=amt*(fxL147>0?fxL147:fxPonto(h[idx[isoDia_(t.date)]]));a.qtd+=q;a.count++;if(preco>0){a.precoSoma+=preco;a.precoN++}});Object.keys(g).forEach(function(k){const a=g[k];const preco=a.qtd>0?a.valor/a.qtd:(a.precoN>0?a.precoSoma/a.precoN:0);if(!(preco>0))return;const precoBrl147=a.qtd>0&&a.valorBrl>0?a.valorBrl/a.qtd:preco*fxPonto(h[idx[a.date]]);const ponto={x:idx[a.date],y:curr==='BRL'?precoBrl147:preco,tx:{amountUsd:a.valor||preco*a.qtd,valorBrl:a.valorBrl,quantity:a.qtd,count:a.count,date:a.date},volume:a.valor||preco*a.qtd};(a.buy?buys:sells).push(ponto)})})();const colat=(function(){const loan=state.data&&state.data.aaveLoan;if(!loan||!loan.lots)return [];const g={};loan.lots.forEach(function(l){if(state.investor!=='all'&&(l.investor||loan.investor)!==state.investor)return;if(!l.date||idx[isoDia_(l.date)]===undefined||!(n(l.btc)>0&&(n(l.usd)>0||n(l.price)>0)))return;const a=g[isoDia_(l.date)]||(g[isoDia_(l.date)]={date:isoDia_(l.date),btc:0,valor:0,valorBrl:0,count:0});a.btc+=n(l.btc);const vCol=n(l.usd)>0?n(l.usd):n(l.btc)*n(l.price);a.valor+=vCol;const fxCol147=fxDaData_(l.date);a.valorBrl+=vCol*(fxCol147>0?fxCol147:fxPonto(h[idx[isoDia_(l.date)]]));a.count++});return Object.keys(g).map(function(d){const a=g[d];return {x:idx[a.date],y:curr==='BRL'?(a.valorBrl>0?a.valorBrl/a.btc:(a.valor/a.btc)*fxPonto(h[idx[a.date]])):(a.valor/a.btc),tx:null,colat:true,qty:a.btc,volume:a.valor,valorBrl:a.valorBrl,count:a.count}});})();const pmSerie=(function(){if(!state.view.transactions||!state.view.transactions.length)return h.map(function(d){return n(d.averagePrice)?n(d.averagePrice):null});const txs=txHistoricoGrafico_(state.view.transactions).filter(function(t){return !isAdjustment(t)&&normOrigin(t.origin)!=='Aave parcial'}).slice().sort(function(a,b){return a.date.localeCompare(b.date)||(a.row||0)-(b.row||0)});let qtd=0,custo=0,pi=0;return h.map(function(d){while(pi<txs.length&&isoDia_(txs[pi].date)<=isoDia_(d.date)){const t=txs[pi++];if(isCoinAdjustment(t)){const pm=qtd>0?custo/qtd:0;qtd=Math.max(0,qtd+n(t.quantity));custo=pm*qtd;continue}const q=n(t.quantity),amt=n(t.amountUsd);if(q>0&&amt>0){qtd+=q;custo+=amt}else if(q<0||amt<0){const sq=Math.min(Math.abs(q),Math.max(0,qtd));const ac=qtd>0?custo/qtd:0;qtd=Math.max(0,qtd-sq);custo=Math.max(0,custo-ac*sq)}}return qtd>0?custo/qtd:null});})();const movimentos=buys.concat(sells).concat(colat),refVolume=mediana_(movimentos.map(p=>p.volume));movimentos.forEach(p=>{p.raio=raioBolha_(p.volume,refVolume)});
+  function renderPriceChart(target){const key=target?'full':'price';destroyChart(key);const h=state.view.history,idx={},curr=state.currency==='BRL'?'BRL':'USD';const fxPonto=function(d){if(curr!=='BRL')return 1;const f=n(d&&d.fxUsdBrl)||n(d&&d.fx)||(n(d&&d.balanceUsd)>0?n(d.balanceBrl)/n(d.balanceUsd):0);return f>0?f:n(state.data.market.usdBrl)||1};const mult=1;h.forEach((d,i)=>idx[isoDia_(d.date)]=i);const buys=[],sells=[];(function(){const g={};state.view.transactions.forEach(function(t){if(idx[isoDia_(t.date)]===undefined)return;if(isAdjustment(t)||isCoinAdjustment(t)||normOrigin(t.origin)==='Aave parcial')return;const q=Math.abs(n(t.quantity)),preco=n(t.priceUsd),amt=Math.abs(n(t.amountUsd));if(!(q>0)&&!(preco>0))return;const k=(n(t.amountUsd)>=0?'b':'s')+'|'+isoDia_(t.date);const a=g[k]||(g[k]={date:isoDia_(t.date),buy:n(t.amountUsd)>=0,valor:0,valorBrl:0,qtd:0,count:0,precoSoma:0,precoN:0});a.valor+=amt;const fxL147=fxExecucaoLinha_(t);a.valorBrl+=amt*(fxL147>0?fxL147:fxPonto(h[idx[isoDia_(t.date)]]));a.qtd+=q;a.count++;if(preco>0){a.precoSoma+=preco;a.precoN++}});Object.keys(g).forEach(function(k){const a=g[k];const preco=a.qtd>0?a.valor/a.qtd:(a.precoN>0?a.precoSoma/a.precoN:0);if(!(preco>0))return;const precoBrl147=a.qtd>0&&a.valorBrl>0?a.valorBrl/a.qtd:preco*fxPonto(h[idx[a.date]]);const ponto={x:idx[a.date],y:curr==='BRL'?precoBrl147:preco,tx:{amountUsd:a.valor||preco*a.qtd,valorBrl:a.valorBrl,quantity:a.qtd,count:a.count,date:a.date},volume:a.valor||preco*a.qtd};(a.buy?buys:sells).push(ponto)})})();const colat=(function(){const loan=state.data&&state.data.aaveLoan;if(!loan||!loan.lots)return [];const g={};loan.lots.forEach(function(l){if(state.investor!=='all'&&(l.investor||loan.investor)!==state.investor)return;if(!l.date||idx[isoDia_(l.date)]===undefined||!(n(l.btc)>0&&(n(l.usd)>0||n(l.price)>0)))return;const a=g[isoDia_(l.date)]||(g[isoDia_(l.date)]={date:isoDia_(l.date),btc:0,valor:0,valorBrl:0,count:0});a.btc+=n(l.btc);const vCol=n(l.usd)>0?n(l.usd):n(l.btc)*n(l.price);a.valor+=vCol;const fxCol147=fxDaData_(l.date);a.valorBrl+=vCol*(fxCol147>0?fxCol147:fxPonto(h[idx[isoDia_(l.date)]]));a.count++});return Object.keys(g).map(function(d){const a=g[d];return {x:idx[a.date],y:curr==='BRL'?(a.valorBrl>0?a.valorBrl/a.btc:(a.valor/a.btc)*fxPonto(h[idx[a.date]])):(a.valor/a.btc),tx:null,colat:true,qty:a.btc,volume:a.valor,valorBrl:a.valorBrl,count:a.count}});})();const pmSerie=(function(){if(!state.view.transactions||!state.view.transactions.length)return h.map(function(d){return n(d.averagePrice)?n(d.averagePrice):null});const txs=txHistoricoGrafico_(state.view.transactions).filter(function(t){return !isAdjustment(t)&&normOrigin(t.origin)!=='Aave parcial'}).slice().sort(function(a,b){return a.date.localeCompare(b.date)||(a.row||0)-(b.row||0)});let qtd=0,custo=0,pi=0;return h.map(function(d){while(pi<txs.length&&isoDia_(txs[pi].date)<=isoDia_(d.date)){const t=txs[pi++];if(isCoinAdjustment(t)){const pm=qtd>0?custo/qtd:0;qtd=Math.max(0,qtd+n(t.quantity));custo=pm*qtd;continue}const q=n(t.quantity),amt=n(t.amountUsd);if(q>0&&amt>0){qtd+=q;custo+=amt}else if(q<0||amt<0){const sq=Math.min(Math.abs(q),Math.max(0,qtd));const ac=qtd>0?custo/qtd:0;qtd=Math.max(0,qtd-sq);custo=Math.max(0,custo-ac*sq)}}return qtd>0?custo/qtd:null});})();const movimentos=buys.concat(sells).concat(colat),refVolume=percentil85_(movimentos.map(p=>p.volume));movimentos.forEach(p=>{p.raio=raioBolha_(p.volume,refVolume)});
     // B102: afastamento das bolhas em PIXELS (plugin abaixo). Deslocar em
     // unidades de dados (0,24 dia / 0,15%) era ~0px num grafico de anos e
     // as bolhas do canto direito se sobrepunham. O plugin recalcula das
@@ -5609,6 +5652,10 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
             a.x-=ux*falta;b.x+=ux*falta;
             a.y=Math.max(a.y0-a.capY,Math.min(a.y0+a.capY,a.y-uy*falta));
             b.y=Math.max(b.y0-b.capY,Math.min(b.y0+b.capY,b.y+uy*falta));
+            // 196: a bolha não vagueia longe da data real — deslocamento
+            // horizontal limitado a 20px do ponto verdadeiro.
+            a.x=Math.max(a.x0-20,Math.min(a.x0+20,a.x));
+            b.x=Math.max(b.x0-20,Math.min(b.x0+20,b.x));
             a.x=Math.max(area.left,Math.min(area.right,a.x));
             b.x=Math.max(area.left,Math.min(area.right,b.x));
             moveu=true;
@@ -7568,7 +7615,7 @@ function filterTradeRange(rows){
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.fullChart)closeChartFull()});
     const cf=$('chartFull');if(cf)cf.addEventListener('click',e=>{if(e.target===cf)closeChartFull()});
     ['tradePrice','tradeAmount','tradeCurrency'].forEach(id=>$(id).addEventListener('input',updateEstimate));
-    ['tradeType','tradeDate'].forEach(id=>{const el=$(id);if(el)el.addEventListener('change',updateEstimate)});{const ti=$('tradeInvestor');if(ti){ti.addEventListener('change',updateTradeCoinDelta);ti.addEventListener('input',updateTradeCoinDelta)}}
+    ['tradeType','tradeDate'].forEach(id=>{const el=$(id);if(el)el.addEventListener('change',updateEstimate)});{const ti=$('tradeInvestor');if(ti){ti.addEventListener('change',onTradeInvestorCoinChange_);ti.addEventListener('input',updateTradeCoinDelta)}}
     {const ti=$('tradeInvestor');if(ti)ti.addEventListener('input',updateEstimate)}
     {const td=$('tradeDate');if(td)td.addEventListener('change',function(){syncTradeDateQuote_()})}
     {const tt=$('tradeType');if(tt)tt.addEventListener('change',function(){syncTradeTypeFields();if(isCoinTrade_())return;syncOriginField();const fxEl=$('tradeFx');if(fxEl&&fxEl.dataset.manual!=='1'&&fxEl.dataset.source!=='manual')syncTradeFxFromDate();else updateEstimate()})}
@@ -7979,8 +8026,13 @@ function filterTradeRange(rows){
     if(!prManual&&date<todayIso()){prEl.value='';prEl.dataset.source='loading';prEl.dataset.priceDate=date;_priceSyncPendente=date;const sbQ=$('saveTradeBtn');if(sbQ){sbQ.disabled=true;sbQ.textContent='Buscando cotação…'}const estQ=$('tradeEstimate');if(estQ){estQ.textContent='Buscando a cotação…';estQ.className='form-help'}}
     updateEstimate();
     const tipoQuote=$('tradeType')?$('tradeType').value:'buy';
+    // 198: progresso com segundos e teto de 12s — a PTAX lenta não
+    // segura o formulário; o fallback local entra ao estourar o teto.
+    const inicioQuote=Date.now();
+    const tickQuote=setInterval(function(){const s=Math.round((Date.now()-inicioQuote)/1000);const sbT=$('saveTradeBtn');if(sbT&&sbT.disabled)sbT.textContent='Buscando cotação… '+s+'s';if(!fxManual)setTradeFxHint('Buscando o câmbio da data no servidor… '+s+'s','')},1000);
     try{
-      const res=await gas('getTradeDateQuote',date,tipoQuote);
+      const res=await gasComTimeout_('getTradeDateQuote',12000,date,tipoQuote);
+      clearInterval(tickQuote);
       if(($('tradeDate')&&$('tradeDate').value)!==date)return;
       // N14: trocou compra/venda durante a busca? Esta resposta e do
       // lado velho — nao aplica (a troca ja disparou a busca do lado
@@ -8002,8 +8054,23 @@ function filterTradeRange(rows){
         else{const brlQ=$('tradeCurrency').value==='BRL';state.tradePriceRef={price:n(state.data.market.btcUsd),date:date,source:'today'};aplicarPrecoHistorico_(n(state.data.market.btcUsd),date,'today');if(!brlQ){prEl.value=state.data.market.btcUsd.toFixed(2);prEl.dataset.source='today';prEl.dataset.priceDate=date}}
       }
     }catch(eQ){
+      clearInterval(tickQuote);
       if(($('tradeDate')&&$('tradeDate').value)!==date)return;
-      await syncTradeFxFromDate();await syncTradePriceFromDate();return;
+      // 198: fallback local imediato (sem novos roundtrips): câmbio e
+      // preço do histórico diário, nomeando a data de cada um.
+      if(!fxManual&&fxEl.dataset.fxDate===date&&fxEl.dataset.manual!=='1'&&fxEl.dataset.source!=='manual'){
+        const localFxT=fxDiarioProximo_(date);
+        if(localFxT){fxEl.value=localFxT.fx.toFixed(4);fxEl.dataset.source='history';fxEl.dataset.fxFull=String(localFxT.fx);fxEl.dataset.fxBulletin=localFxT.date;setTradeFxHint('PTAX demorou/indisponível; câmbio do histórico diário de '+fmtDate(localFxT.date)+' (será o câmbio salvo).','tax-warn')}
+        else{fxEl.dataset.source='missing';setTradeFxHint('Informe o câmbio para salvar.','tax-warn')}
+      }
+      if(!prManual&&prEl.dataset.manual!=='1'){
+        if(date<todayIso()){const localPT=precoBtcHistorico_(date);if(localPT)aplicarPrecoHistorico_(localPT.price,localPT.date,'daily');else prEl.dataset.source='missing'}
+        else{state.tradePriceRef={price:n(state.data.market.btcUsd),date:date,source:'today'};aplicarPrecoHistorico_(n(state.data.market.btcUsd),date,'today')}
+      }
+      if(prEl.dataset.source!=='loading')_priceSyncPendente='';
+      const sbCatchQ=$('saveTradeBtn');if(sbCatchQ&&!_priceSyncPendente){sbCatchQ.disabled=false;sbCatchQ.textContent=isCoinTrade_()?'Salvar ajuste':'Salvar'}
+      updateEstimate();
+      return;
     }
     if(prEl.dataset.source!=='loading')_priceSyncPendente='';
     const sbDoneQ=$('saveTradeBtn');if(sbDoneQ&&!_priceSyncPendente){sbDoneQ.disabled=false;sbDoneQ.textContent=isCoinTrade_()?'Salvar ajuste':'Salvar'}
@@ -8026,20 +8093,24 @@ function filterTradeRange(rows){
       updateEstimate();
       const tipoHoje=$('tradeType')?$('tradeType').value:'buy';
       try{
-        const resHoje=await gas('getFxForDate',date,tipoHoje);
+        const resHoje=await gasComTimeout_('getFxForDate',12000,date,tipoHoje);
         if(el.dataset.fxDate!==date||el.dataset.manual==='1'||el.dataset.source==='manual')return;
         if((($('tradeType')&&$('tradeType').value)||'buy')!==tipoHoje)return; // N14: lado velho
         if(resHoje&&resHoje.ok&&n(resHoje.fx)>0){
           el.value=n(resHoje.fx).toFixed(4);el.dataset.source='date';el.dataset.fxFull=String(fx4_(n(resHoje.fx)));el.dataset.fxBulletin=resHoje.fxDate||date;el.dataset.fxLado=resHoje.lado||'';el.dataset.fxCompra=resHoje.fxCompra||'';el.dataset.fxVenda=resHoje.fxVenda||'';
           setTradeFxHint('Câmbio PTAX '+(resHoje.lado==='venda'?'de venda':'de compra')+' de '+fmtDate(resHoje.fxDate||date)+(resHoje.approx?' (último boletim publicado — provisório até sair o fechamento de hoje)':'')+': R$ '+n(resHoje.fx).toFixed(4).replace('.',','),'tax-ok');
         }else{
-          el.dataset.source='missing';
-          setTradeFxHint('Informe o câmbio para salvar.','tax-warn');
+          // 198: hoje sem PTAX a tempo usa o último câmbio do histórico
+          // diário como provisório nomeado, em vez de travar o formulário.
+          const localHoje=fxDiarioProximo_(date);
+          if(localHoje){el.value=localHoje.fx.toFixed(4);el.dataset.source='history';el.dataset.fxFull=String(localHoje.fx);el.dataset.fxBulletin=localHoje.date;setTradeFxHint('PTAX de hoje ainda não saiu/demorou; câmbio provisório do histórico diário de '+fmtDate(localHoje.date)+' (será trocado pela PTAX quando sair).','tax-warn')}
+          else{el.dataset.source='missing';setTradeFxHint('Informe o câmbio para salvar.','tax-warn')}
         }
       }catch(eHoje){
         if(el.dataset.fxDate!==date||el.dataset.manual==='1'||el.dataset.source==='manual')return;
-        el.dataset.source='missing';
-        setTradeFxHint('Informe o câmbio para salvar.','tax-warn');
+        const localHoje2=fxDiarioProximo_(date);
+        if(localHoje2){el.value=localHoje2.fx.toFixed(4);el.dataset.source='history';el.dataset.fxFull=String(localHoje2.fx);el.dataset.fxBulletin=localHoje2.date;setTradeFxHint('PTAX de hoje demorou; câmbio provisório do histórico diário de '+fmtDate(localHoje2.date)+' (será trocado pela PTAX quando sair).','tax-warn')}
+        else{el.dataset.source='missing';setTradeFxHint('Informe o câmbio para salvar.','tax-warn')}
       }
       if(state.tradePriceRef&&n(state.tradePriceRef.price)>0&&$('tradePrice').dataset.manual!=='1')aplicarPrecoHistorico_(state.tradePriceRef.price,state.tradePriceRef.date,state.tradePriceRef.source);
       updateEstimate();return;
@@ -8049,7 +8120,7 @@ function filterTradeRange(rows){
     updateEstimate();
     const tipoFx=$('tradeType')?$('tradeType').value:'buy';
     try{
-      const res=await gas('getFxForDate',date,tipoFx);
+      const res=await gasComTimeout_('getFxForDate',12000,date,tipoFx);
       // Digitou manualmente depois da busca começar? O valor do usuário vence.
       if(el.dataset.fxDate!==date||el.dataset.manual==='1'||el.dataset.source==='manual')return;
       if((($('tradeType')&&$('tradeType').value)||'buy')!==tipoFx)return; // N14: lado velho
@@ -8082,7 +8153,7 @@ function filterTradeRange(rows){
     if(state.tradePriceRef&&n(state.tradePriceRef.price)>0&&$('tradePrice').dataset.manual!=='1')aplicarPrecoHistorico_(state.tradePriceRef.price,state.tradePriceRef.date,state.tradePriceRef.source);
     updateEstimate();
   }
-  function openTradeModal(){if(!state.data)return;const sb=$('saveTradeBtn');if(sb){sb.disabled=false}$('tradeModalTitle').textContent='Nova movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=false;$('tradeRow').value='';$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();$('tradeType').value='buy';$('tradeCurrency').value=state.currency==='BRL'?'BRL':'USD';const invs=[...new Set((state.data.contributions||[]).filter(t=>!isAdjustment(t)&&!isCoinAdjustment(t)).map(t=>String(t.investor||'').trim()).filter(Boolean))];$('tradeInvestor').value=state.investor==='all'?(invs.length===1?invs[0]:''):state.investor;if(!privInputVal_($('tradeInvestor')).trim()&&invs.length===0)$('tradeInvestor').value='Principal';const brl=$('tradeCurrency').value==='BRL';$('tradeFx').value='';$('tradeFx').dataset.source='loading';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=todayIso();setTradeFxHint('Buscando a PTAX de hoje no servidor…','');$('tradePrice').dataset.manual='0';state.tradePriceRef={price:n(state.data.market.btcUsd),date:todayIso(),source:'today'};$('tradePrice').value=brl?'':state.data.market.btcUsd.toFixed(2);$('tradePrice').dataset.source='today';$('tradePrice').dataset.priceDate=todayIso();state.tradeEditQty=0;state.tradeEditSnapAmount='';state.tradeEditSnapPrice='';state.tradeEditSnapPriceUsd=0;$('tradeAmount').value='';setTradeOrigin('Novo');rotuloPrecoHistorico_(todayIso(),'today');syncTradeAmountLabel_();$('tradePrice').placeholder=brl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=brl?'Ex.: 2500':'Ex.: 500';state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;if($('tradeCoinTarget'))$('tradeCoinTarget').value='';if($('tradeCoinNote'))$('tradeCoinNote').value='';syncTradeTypeFields();rotuloSaveTrade_(true);updateEstimate();openModal('tradeModal');applyPrivacyTitles();syncTradeFxFromDate()}
+  function openTradeModal(){if(!state.data)return;const sb=$('saveTradeBtn');if(sb){sb.disabled=false}$('tradeModalTitle').textContent='Nova movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=false;$('tradeRow').value='';$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();$('tradeType').value='buy';$('tradeCurrency').value=state.currency==='BRL'?'BRL':'USD';const invs=[...new Set((state.data.contributions||[]).filter(t=>!isAdjustment(t)&&!isCoinAdjustment(t)).map(t=>String(t.investor||'').trim()).filter(Boolean))];$('tradeInvestor').value=state.investor==='all'?(invs.length===1?invs[0]:''):state.investor;if(!privInputVal_($('tradeInvestor')).trim()&&invs.length===0)$('tradeInvestor').value='Principal';const brl=$('tradeCurrency').value==='BRL';$('tradeFx').value='';$('tradeFx').dataset.source='loading';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=todayIso();setTradeFxHint('Buscando a PTAX de hoje no servidor…','');$('tradePrice').dataset.manual='0';state.tradePriceRef={price:n(state.data.market.btcUsd),date:todayIso(),source:'today'};$('tradePrice').value=brl?'':state.data.market.btcUsd.toFixed(2);$('tradePrice').dataset.source='today';$('tradePrice').dataset.priceDate=todayIso();state.tradeEditQty=0;state.tradeEditSnapAmount='';state.tradeEditSnapPrice='';state.tradeEditSnapPriceUsd=0;$('tradeAmount').value='';setTradeOrigin('Novo');rotuloPrecoHistorico_(todayIso(),'today');syncTradeAmountLabel_();$('tradePrice').placeholder=brl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=brl?'Ex.: 2500':'Ex.: 500';state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;if($('tradeCoinTarget'))$('tradeCoinTarget').value='';if($('tradeCoinNote'))$('tradeCoinNote').value='';state.tradeCoinEditDelta=0;state.tradeCoinEditOrigin='';syncTradeTypeFields();rotuloSaveTrade_(true);updateEstimate();openModal('tradeModal');applyPrivacyTitles();syncTradeFxFromDate()}
   function tradeRowClick(ev,row){
     if(!row||!ev||!ev.target||!ev.target.closest)return;
     if(ev.target.closest('button,a,input,select,textarea,label'))return;
@@ -8100,6 +8171,7 @@ function filterTradeRange(rows){
       $('tradeModalTitle').textContent='Editar ajuste de quantidade BTC';
       $('tradeRow').value=t.row;$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();
       $('tradeType').value='coin';$('tradeInvestor').value=t.investor;
+      state.tradeCoinEditDelta=n(t.quantity);state.tradeCoinEditOrigin=String(t.investor||'Principal');
       const posEd=tradePosition_(t.investor,0);
       $('tradeCoinTarget').value=posEd.qty.toFixed(8);
       $('tradeCoinNote').value=String(t.note||'').split(' · PM mantido')[0];
@@ -8474,6 +8546,24 @@ function filterTradeRange(rows){
     if(!inv||inv==='all')return null;
     return tradePosition_(inv,n($('tradeRow').value)||0);
   }
+  // 197: na edição de um ajuste, trocar o investidor preserva o DELTA
+  // do ajuste: o alvo vira posição do destino (sem a linha antiga) +
+  // delta original. Sem isso, o alvo do investidor antigo tentaria
+  // igualar a posição do novo à do antigo.
+  function onTradeInvestorCoinChange_(){
+    const row=n($('tradeRow')&&$('tradeRow').value);
+    if(isCoinTrade_()&&row>0){
+      const inv=canonInvestorClient_(privInputVal_($('tradeInvestor')));
+      if(inv){
+        // 198: alvo em satoshis inteiros (posição do destino sem a
+        // linha antiga + delta original), sem deriva de float.
+        const posDest=tradePosition_(inv,row);
+        const alvoSats=Math.round(n(posDest.qty)*1e8)+Math.round(n(state.tradeCoinEditDelta)*1e8);
+        if($('tradeCoinTarget'))$('tradeCoinTarget').value=(alvoSats/1e8).toFixed(8);
+      }
+    }
+    updateTradeCoinDelta();
+  }
   function updateTradeCoinDelta(){
     const el=$('tradeCoinDelta');if(!el)return;
     const sbCoin=$('saveTradeBtn');
@@ -8491,13 +8581,24 @@ function filterTradeRange(rows){
     // válido (taxas/poeira) desde que o saldo final não fique negativo.
     if(parsed.value<0){erroCoin('A quantidade não pode ser negativa.');return}
     if(Math.abs(parsed.value*1e8-Math.round(parsed.value*1e8))>1e-4){erroCoin('A quantidade deve ser múltiplo de 1 satoshi (no máximo 8 casas decimais).');return}
-    const alvo=parsed.value,delta=alvo-pos.qty;
-    if(Math.abs(delta)<0.5e-8){erroCoin('A quantidade já é essa.');return}
+    // 198: delta em satoshis inteiros, igual ao servidor.
+    const alvo=parsed.value,deltaSats=Math.round(alvo*1e8)-Math.round(pos.qty*1e8),delta=deltaSats/1e8;
+    const editRowCoin=n($('tradeRow')&&$('tradeRow').value);
+    const invAtual=canonInvestorClient_(privInputVal_($('tradeInvestor')));
+    const invOrigem=String(state.tradeCoinEditOrigin||'');
+    const movendo=!!(editRowCoin>0&&invOrigem&&invAtual&&invAtual!==invOrigem);
+    if(movendo){
+      const posOrigemSem=tradePosition_(invOrigem,editRowCoin);
+      if(posOrigemSem.qty<-0.5e-8){erroCoin('Remover o ajuste deixaria '+invOrigem+' com saldo negativo. Mantenha o investidor ou ajuste as operações dele antes.');return}
+    }
+    if(deltaSats===0){
+      if(editRowCoin>0){if(sbCoin)sbCoin.disabled=false;el.className='form-help tax-warn';el.textContent='Salvar remove este ajuste: a posição volta a '+btc8_(pos.qty)+' BTC.';return}
+      erroCoin('A quantidade já é essa.');return}
     if(sbCoin)sbCoin.disabled=false;
     el.className='form-help';
     const sats=Math.round(Math.abs(delta)*1e8).toLocaleString('pt-BR');
     const deltaCusto=pos.avg*delta;
-    el.textContent=(delta>0?'Vai adicionar ':'Vai remover ')+btc8_(Math.abs(delta))+' BTC ('+sats+' sats) · PM mantido '+money(pos.avg,'USD')+' · custo '+(deltaCusto>=0?'+':'-')+money(Math.abs(deltaCusto),'USD')+'.';
+    el.textContent=(delta>0?'Vai adicionar ':'Vai remover ')+btc8_(Math.abs(delta))+' BTC ('+sats+' sats) · PM mantido '+money(pos.avg,'USD')+' · custo '+(deltaCusto>=0?'+':'-')+money(Math.abs(deltaCusto),'USD')+'.'+(movendo?' Ajuste movido de '+invOrigem+' para '+invAtual+': '+invOrigem+' fica com '+btc8_(tradePosition_(invOrigem,editRowCoin).qty)+' BTC.':'');
   }
   async function saveTradeCoin(){
     if(!validarCorpoTrade_())return;
@@ -8510,10 +8611,53 @@ function filterTradeRange(rows){
     if(parsed.value<0){toast('A quantidade não pode ser negativa.','error');return}
     if(Math.abs(parsed.value*1e8-Math.round(parsed.value*1e8))>1e-4){toast('A quantidade deve ser múltiplo de 1 satoshi (no máximo 8 casas decimais).','error');return}
     const pos=tradeCoinPosition_();
-    if(pos&&Math.abs(parsed.value-pos.qty)<0.5e-8&&!n($('tradeRow').value)){toast('A quantidade já é essa.','error');return}
+    if(pos&&Math.round(parsed.value*1e8)===Math.round(pos.qty*1e8)&&!n($('tradeRow').value)){toast('A quantidade já é essa.','error');return}
     btn.disabled=true;btn.textContent='Salvando…';
+    // 198: opId estável da abertura + retrato da linha editada. Se o
+    // conteúdo mudar após uma tentativa sem confirmação, é outra
+    // operação (opId novo); mesmo conteúdo reusa o opId.
+    const opKeyCoin=JSON.stringify({t:parsed.value,i:inv,r:n($('tradeRow').value)||0,n:privInputVal_($('tradeCoinNote')).trim()});
+    if(!state.tradeCoinOpId||state.tradeCoinOpKey!==opKeyCoin){state.tradeCoinOpId=novoRequestId_();state.tradeCoinOpKey=opKeyCoin}
+    const opIdCoin=state.tradeCoinOpId;
+    const rowCoin=n($('tradeRow').value)||undefined;
+    let expectedCoin=undefined;
+    if(rowCoin){
+      const linhaCoin=(state.data&&state.data.contributions||[]).find(function(t){return n(t.row)===rowCoin});
+      if(linhaCoin)expectedCoin={date:linhaCoin.date,quantity:linhaCoin.quantity,investor:linhaCoin.investor,origin:linhaCoin.origin};
+    }
+    guardarOpLedgerPendente_({opId:opIdCoin,tipo:'ajuste',iniciadoEm:Date.now()});
     try{
-      const res=await gasLong('adjustCoin',{targetQty:parsed.value,investor:inv,note:privInputVal_($('tradeCoinNote')).trim(),replaceRow:n($('tradeRow').value)||undefined});
+      let res;
+      try{
+        res=await gasLong('adjustCoin',{targetQty:parsed.value,investor:inv,note:privInputVal_($('tradeCoinNote')).trim(),replaceRow:rowCoin,opId:opIdCoin,expected:expectedCoin});
+      }catch(eEnvioCoin){
+        if(!erroTransporteLedger_(eEnvioCoin))throw eEnvioCoin;
+        btn.textContent='Conferindo no servidor…';
+        let stCoin=await consultarStatusLedgerOp_(opIdCoin,15);
+        if(stCoin.estado==='desconhecido'){
+          btn.textContent='Salvando…';
+          try{res=await gasLong('adjustCoin',{targetQty:parsed.value,investor:inv,note:privInputVal_($('tradeCoinNote')).trim(),replaceRow:rowCoin,opId:opIdCoin,expected:expectedCoin})}
+          catch(eReenvioCoin){
+            if(!erroTransporteLedger_(eReenvioCoin))throw eReenvioCoin;
+            stCoin=await consultarStatusLedgerOp_(opIdCoin,25);
+            if(stCoin.estado==='ok'){guardarOpLedgerPendente_(null);state.tradeCoinOpId=null;await refreshData(false,true,true,true);closeModal('tradeModal');toast('A resposta se perdeu, mas o servidor confirmou: '+(stCoin.message||'ajuste gravado.'));return}
+            if(stCoin.estado==='falha'){guardarOpLedgerPendente_(null);state.tradeCoinOpId=null;throw new Error(stCoin.mensagem||'O servidor recusou o ajuste.')}
+            btn.textContent='Sem confirmação…';
+            toast('Não consegui confirmar este ajuste no servidor. Não salve de novo: ele será conferido ao recarregar a página.','error');
+            return;
+          }
+        }else if(stCoin.estado==='ok'){
+          guardarOpLedgerPendente_(null);state.tradeCoinOpId=null;
+          await refreshData(false,true,true,true);
+          closeModal('tradeModal');
+          toast('A resposta se perdeu, mas o servidor confirmou: '+(stCoin.message||'ajuste gravado.'));
+          return;
+        }else{
+          guardarOpLedgerPendente_(null);state.tradeCoinOpId=null;
+          throw new Error(stCoin.mensagem||'O servidor recusou o ajuste.');
+        }
+      }
+      guardarOpLedgerPendente_(null);state.tradeCoinOpId=null;
       aplicarLedgerResposta_(res);
       closeModal('tradeModal');
       const esperadoQ=res&&res.position?n(res.position.quantityBtc):null;
@@ -8525,6 +8669,7 @@ function filterTradeRange(rows){
       state.tradeOp='coin';const opSel=$('tradeOpFilter');if(opSel){syncTradeOpOptions_();opSel.value='coin'}renderTrades();
       toast(confirmado?res.message:'Ajuste gravado, mas a tela não confirmou a nova quantidade. Recarregue a página.',confirmado?'ok':'error');
     }catch(e){
+      guardarOpLedgerPendente_(null);state.tradeCoinOpId=null;
       let confirmadoCatch=false;
       for(let i=0;i<4&&!confirmadoCatch;i++){
         if(i>0)await new Promise(function(r){setTimeout(r,800*i)});
@@ -8550,7 +8695,16 @@ function filterTradeRange(rows){
     if(!priceP.ok){toast('Cotação: '+priceP.error,'error');return}
     if(!amountP.ok){toast('Valor: '+amountP.error,'error');return}
     if(!fxP.ok&&!fxP.empty){toast('Câmbio: '+fxP.error,'error');return}
-    if(!payload.date||!(priceP.value>0)||!(amountP.value>0)){toast('Preencha data, cotação e valor.','error');return}
+    // 198: mensagem específica por campo (zero/negativo não é "preencha").
+    if(!payload.date){toast('Informe a data da movimentação.','error');return}
+    if(!(priceP.value>0)){toast('A cotação deve ser maior que zero.','error');return}
+    if(!(amountP.value>0)){toast('O valor deve ser maior que zero.','error');return}
+    // 198: retrato da linha aberta — o servidor bloqueia se a linha
+    // mudou/deslocou desde o carregamento, sem escrever na errada.
+    if(payload.row){
+      const linhaAberta=(state.data&&state.data.contributions||[]).find(function(t){return n(t.row)===n(payload.row)});
+      if(linhaAberta)payload.expected={date:linhaAberta.date,amountUsd:linhaAberta.amountUsd,quantity:linhaAberta.quantity,investor:linhaAberta.investor,origin:linhaAberta.origin};
+    }
     payload.price=priceP.value;payload.amount=amountP.value;
     if(payload.date>todayIso()){toast('Data futura não é permitida. Use hoje ou uma data anterior.','error');const estF=$('tradeEstimate');if(estF){estF.textContent='Data futura não é permitida. Use hoje ou uma data anterior. Nada foi salvo.';estF.className='form-help tax-warn'}const dF=$('tradeDate');if(dF)dF.focus();return}
     const mkt=n(state.data.market.usdBrl)||1;
@@ -8612,7 +8766,7 @@ function filterTradeRange(rows){
       }
     }
     const avisosSanidade=[];
-    const spotAtual=n(state.data.market&&state.data.market.btcUsd)||0;const histPreco=precoBtcHistorico_(payload.date);const retro=payload.date<todayIso();const spotRef=histPreco?histPreco.price:(retro?0:spotAtual);const refLabel=histPreco?'preço histórico de '+fmtDate(histPreco.date):'spot atual';
+    const spotAtual=n(state.data.market&&state.data.market.btcUsd)||0;const histPreco=precoBtcHistorico_(payload.date);const retro=payload.date<todayIso();const spotRef=histPreco?histPreco.price:(retro?0:spotAtual);const refLabel=histPreco?'último fechamento até '+fmtDate(payload.date)+' ('+fmtDate(histPreco.date)+')':'spot atual';
     // Avisos na moeda do formulário (B40): em R$ cita R$ (US$ entre
     // parênteses na cotação); o limiar continua US$ 100 mil.
     const fmtPrecoAviso=v=>payload.currency==='BRL'?directMoney(v*fx,'BRL')+' ('+directMoney(v,'USD')+')':directMoney(v,'USD');
@@ -8669,8 +8823,47 @@ function filterTradeRange(rows){
   }
   async function executarSaveTrade(payload,btn){
     btn.disabled=true;btn.textContent='Salvando…';
+    // 198: mesmo conteúdo reusa o opId (retry idempotente); conteúdo
+    // alterado após tentativa sem confirmação é outra operação.
+    const opKeyTrade=JSON.stringify({r:payload.row||0,d:payload.date,t:payload.type,c:payload.currency,p:payload.price,a:payload.amount,i:payload.investor,o:payload.origin,s:!!payload.special,ir:!!payload.irpf,f:payload.fx});
+    if(state.tradeOpKey&&state.tradeOpKey!==opKeyTrade)payload.requestId=novoRequestId_();
+    state.tradeOpKey=opKeyTrade;state.tradeRequestId=payload.requestId;
+    // 198: registra a operação pendente antes de enviar; se a resposta
+    // se perder, o status do servidor decide — nunca um reenvio cego.
+    guardarOpLedgerPendente_({opId:payload.requestId,tipo:payload.row?'editar':'criar',iniciadoEm:Date.now()});
     try{
-      const res=await gasLong(payload.row?'updateContribution':'addContribution',payload);
+      let res;
+      try{
+        res=await gasLong(payload.row?'updateContribution':'addContribution',payload);
+      }catch(eEnvio){
+        if(!erroTransporteLedger_(eEnvio)||!payload.requestId)throw eEnvio;
+        btn.textContent='Conferindo no servidor…';
+        let st=await consultarStatusLedgerOp_(payload.requestId,15);
+        if(st.estado==='desconhecido'){
+          // Não chegou ao servidor: reenvia UMA vez com o mesmo opId.
+          btn.textContent='Salvando…';
+          try{res=await gasLong(payload.row?'updateContribution':'addContribution',payload)}
+          catch(eReenvio){
+            if(!erroTransporteLedger_(eReenvio))throw eReenvio;
+            st=await consultarStatusLedgerOp_(payload.requestId,25);
+            if(st.estado==='ok'){guardarOpLedgerPendente_(null);await refreshData(false,true,true,true);closeModal('tradeModal');toast('A resposta se perdeu, mas o servidor confirmou: '+(st.message||'movimentação gravada.'));return}
+            if(st.estado==='falha'){guardarOpLedgerPendente_(null);throw new Error(st.mensagem||'O servidor recusou a operação.')}
+            btn.textContent='Sem confirmação…';
+            toast('Não consegui confirmar esta gravação no servidor. Não salve de novo: ela será conferida ao recarregar a página.','error');
+            return;
+          }
+        }else if(st.estado==='ok'){
+          guardarOpLedgerPendente_(null);
+          await refreshData(false,true,true,true);
+          closeModal('tradeModal');
+          toast('A resposta se perdeu, mas o servidor confirmou: '+(st.message||'movimentação gravada.'));
+          return;
+        }else{
+          guardarOpLedgerPendente_(null);
+          throw new Error(st.mensagem||'O servidor recusou a operação.');
+        }
+      }
+      guardarOpLedgerPendente_(null);
       await aplicarRespostaDados_(res);
       if(res&&res.warning)toast(res.warning,'error');
       toast(res.message);closeModal('tradeModal');
@@ -8701,7 +8894,7 @@ function filterTradeRange(rows){
         if(mudouPeriodo){partes.push('período');acoes.push('período para Tudo');}
         toast('A movimentação salva ficaria fora do filtro de '+partes.join(' / ')+'; ajustei '+acoes.join(' e ')+' para você vê-la.');
       }
-    }catch(e){toast(e.message,'error')}
+    }catch(e){guardarOpLedgerPendente_(null);toast(e.message,'error')}
     finally{btn.disabled=false;rotuloSaveTrade_(true)}
   }
   // 190: a confirmação de exclusão nomeia o registro exato — data,
@@ -8768,13 +8961,31 @@ function filterTradeRange(rows){
       const btn=$('confirmDeleteBtn');
       if(btn.disabled)return;
       btn.disabled=true;btn.textContent='Excluindo…';
+      // 198: opId da exclusão — resposta perdida confirma pelo status,
+      // nunca apaga outra linha num retry.
+      const opIdDel=novoRequestId_();
+      guardarOpLedgerPendente_({opId:opIdDel,tipo:'excluir',iniciadoEm:Date.now()});
       try{
-        const resDel=await gasLong('deleteContribution',row,expected);
+        let resDel;
+        try{
+          resDel=await gasLong('deleteContribution',row,expected,opIdDel);
+        }catch(eEnvioDel){
+          if(!erroTransporteLedger_(eEnvioDel))throw eEnvioDel;
+          btn.textContent='Conferindo no servidor…';
+          const stDel=await consultarStatusLedgerOp_(opIdDel,25);
+          if(stDel.estado==='ok'){guardarOpLedgerPendente_(null);await refreshData(false,true,true,true);closeModal('confirmModal');toast('A resposta se perdeu, mas o servidor confirmou a exclusão.');return}
+          if(stDel.estado==='falha'){guardarOpLedgerPendente_(null);throw new Error(stDel.mensagem||'O servidor recusou a exclusão.')}
+          btn.textContent='Sem confirmação…';
+          toast('Não consegui confirmar esta exclusão no servidor. Não exclua de novo: ela será conferida ao recarregar a página.','error');
+          return;
+        }
+        guardarOpLedgerPendente_(null);
         await aplicarRespostaDados_(resDel);
         closeModal('confirmModal');
         toast('Movimentação excluída.');
       }
       catch(e){
+        guardarOpLedgerPendente_(null);
         toast(e.message,'error');
         const info=$('confirmText');
         if(info)info.textContent=e.message;
@@ -11086,7 +11297,7 @@ let _settingsPrefetched = false;
     try{localStorage.setItem('satoshi-sinal',unreal>0?'pos':unreal<0?'neg':'')}catch(e){}
   }
 
-  async function init(){restaurarContexto_();state.theme=localStorage.getItem('satoshi-theme')||'dark';state.privacy=localStorage.getItem('satoshi-privacy')==='true';document.body.classList.toggle('privacy',state.privacy);state.wealthScale='linear';document.body.dataset.theme=state.theme;bindControls();setActive('currencyFilter',state.currency);setActive('periodFilter',state.period);setActive('tradeRangeFilter',state.tradeRange);{const op=$('tradeOpFilter');if(op)op.value=state.tradeOp}syncPeriodLabel();bindExplainers();bindSpecialModal();initPrivacyTitlesObserver();pintarResumoCache_();await refreshData()}
+  async function init(){restaurarContexto_();state.theme=localStorage.getItem('satoshi-theme')||'dark';state.privacy=localStorage.getItem('satoshi-privacy')==='true';document.body.classList.toggle('privacy',state.privacy);state.wealthScale='linear';document.body.dataset.theme=state.theme;bindControls();setActive('currencyFilter',state.currency);setActive('periodFilter',state.period);setActive('tradeRangeFilter',state.tradeRange);{const op=$('tradeOpFilter');if(op)op.value=state.tradeOp}syncPeriodLabel();bindExplainers();bindSpecialModal();initPrivacyTitlesObserver();pintarResumoCache_();await refreshData();verificarOpLedgerPendente_()}
 
   // Expõe no escopo global os handlers usados por onclick inline (necessário no iframe do Apps Script).
   Object.assign(window,{buscarHistoricoAave_,tentarHalvingDeNovo_,aavePayDateChanged_,aaveRecarregarAviso_,goToSection,openTradeModal,editTrade,askDelete,saveTrade,updateTradeCoinDelta,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,syncIrpfDateQuote_,irpfPriceEdited,irpfFxEdited,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,alternarAquecimento,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,confirmarRestorePendente_,irParaBackup,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearIrpfPm});

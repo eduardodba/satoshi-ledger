@@ -19,6 +19,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.62 · 16/12/2026 — Lote 196–198
+
+- 196: ajuste legado com observação na coluna Investidor não bloqueia mais compras; bolhas BTC×PM proporcionais; sparkline pelo sinal do resultado.
+- 197: editar ajuste de moedas permite trocar o investidor com validação de origem/destino.
+- 198: saves/edições/exclusões/ajustes atômicos e idempotentes por opId.
+
 ## 4.5.61 · 15/12/2026 — Fechamento dos baixos e resíduos 188–195
 
 - 26 patches aplicados na ordem do README.
