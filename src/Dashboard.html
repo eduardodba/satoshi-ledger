@@ -9076,30 +9076,16 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
-    {v:'4.5.57',d:'15/12',t:'Meta de 1 satoshi, PM fiscal e Novidades em dia',b:[
-      'Meta de 1 satoshi salva, reabre e persiste com 8 casas decimais.',
-      'Editar PM fiscal legível no PC e no celular, com botões dentro do cartão.',
-      'Novidades nunca ficam atrás da versão instalada.']},
-    {v:'4.5.56',d:'14/12',t:'Novidades automáticas, ajuste de BTC e meta com total',b:[
-      'Sobre → Novidades acompanha o CHANGELOG público automaticamente.',
-      'Ajuste de quantidade BTC virou opção em Nova movimentação; o topo não mostra mais a quantidade com lápis.',
-      'Meta mostra Movimentações, Equity Aave e o Total com 8 casas decimais.',
-      'Editar compra ou venda depois de usar o ajuste abre o formulário certo.']},
-    {v:'4.5.55',d:'14/12',t:'Movimentações e bases de custo mais limpas',b:[
-      'Movimentações abre em compras e vendas comuns, sem pares Aave.',
-      'Filtros só mostram categorias com registros na visão atual.',
-      'Linha do patrimônio não passa sobre os valores; no celular, bases de custo só em cards.',
-      'Selo Empréstimo Aave sem o valor da dívida.']},
-    {v:'4.5.54',d:'14/12',t:'Câmbio, fiscal, privacidade e formulários revisados',b:[
-      'Variação vs hoje e preços em reais usam a moeda e o câmbio da linha.',
-      'Card de vendas do mês só aparece quando há venda no mês.',
-      'Privacidade mascara também ajudas, campos de edição e análise detalhada.',
-      'Formulários carregam cotação e câmbio automaticamente, sem botões de prévia.']},
-    {v:'4.5.53',d:'14/12',t:'Aave por ciclo fechado e mensal de 12 meses',b:[
-      'Histórico Aave usa retrato fechado por ciclo; parciais não mudam depois do total.',
-      'Prévias fiscais e de edição usam o mesmo cálculo do salvamento.',
-      'Mensal mostra os últimos 12 meses, com “Ver histórico completo” para expandir.',
-      'Restore preserva sua privacidade; gráfico de 1 dia desenha o ponto.']},
+    {v:'4.5.62',d:'16/12',t:"Compras sem bloqueio e salvamentos mais seguros",b:["Corrigido o bloqueio que impedia salvar uma compra quando existia um ajuste antigo de quantidade de BTC. Suas compras voltam a salvar normalmente.","Ao editar um ajuste de quantidade de BTC, agora você pode trocar o investidor. O sistema confere os dois lados antes de gravar e não salva nada se a troca deixar alguém com saldo negativo.","Salvar, editar e excluir ficaram mais seguros: se a internet falhar no meio, o sistema confirma o que foi gravado em vez de duplicar ou apagar o lançamento.","O gráfico de compras e vendas por preço médio ficou legível: as bolhas têm tamanho proporcional ao valor de cada operação.","A linha do patrimônio muda de cor conforme o seu resultado: verde quando você está no lucro, vermelha quando está no prejuízo."]},
+    {v:'4.5.61',d:'15/12',t:"Dezenas de detalhes corrigidos em todo o dashboard",b:["Revisão completa de detalhes no DCA, nos gráficos, nos formulários, no empréstimo Aave, no relatório para a Receita Federal, nas automações, no backup e no visual.","O período personalizado agora respeita exatamente as datas que você escolhe, e as contagens de movimentações batem com os totais.","Ao reabrir uma janela depois de salvar algo, ela já mostra os valores novos, sem precisar recarregar a página.","Valores em reais e em dólar fecham ao centavo nas telas principais."]},
+    {v:'4.5.60',d:'15/12',t:"Abertura completa, sem tela pela metade",b:["Ao abrir, o dashboard só aparece quando patrimônio, meta e contagem do halving já estão prontos. Nada de tela incompleta por alguns segundos.","O preço do Bitcoin exibido na abertura é o preço atual confirmado, nunca um valor antigo.","Backups ganharam nomes únicos: fica fácil saber qual cópia você está restaurando.","A preparação automática de abertura pode ser executada na hora pelo botão \"Executar agora\" em Automações."]},
+    {v:'4.5.59',d:'15/12',t:"Dashboard mais rápido e privacidade reforçada",b:["Abertura e salvamentos bem mais rápidos, principalmente na primeira abertura do dia.","Depois de salvar uma movimentação, a tela já mostra os valores atualizados, sem esperar uma nova carga.","Com o modo privacidade ligado, o preço médio do relatório fiscal também fica escondido.","Uma preparação automática de hora em hora deixa a abertura mais leve. Você pode desligá-la em Automações."]},
+    {v:'4.5.58',d:'15/12',t:"Valores certos desde a abertura",b:["Na abertura, nenhum valor provisório aparece piscando antes do valor final.","O período personalizado confere as datas digitadas e avisa se algo estiver errado.","Ao registrar um pagamento parcial do empréstimo Aave, a tela de confirmação mostra os valores em reais e os câmbios que serão gravados.","Restaurar um backup confirma o resultado sem mostrar erro falso de rede."]},
+    {v:'4.5.57',d:'15/12',t:"Meta de 1 satoshi e preço médio fiscal mais claro",b:["A meta de Bitcoin aceita valores bem pequenos, a partir de 1 satoshi, com 8 casas decimais. Ela salva, reabre e continua lá.","Editar o preço médio do relatório fiscal ficou legível no computador e no celular, com os botões dentro do próprio cartão.","A tela de Novidades nunca fica atrás da versão instalada: você sempre vê o que entrou na sua versão."]},
+    {v:'4.5.56',d:'14/12',t:"Novidades automáticas e ajuste de BTC em Movimentações",b:["A tela Sobre → Novidades passou a acompanhar automaticamente cada nova versão publicada. Você não precisa fazer nada para ver o que mudou.","O ajuste de quantidade de BTC virou uma opção dentro de Movimentações, junto das outras operações. O topo do dashboard não mostra mais a quantidade com lápis.","A meta mostra separadamente o BTC das movimentações, o BTC do empréstimo Aave e o total, com 8 casas decimais.","Editar uma compra ou venda depois de usar o ajuste abre o formulário certo, com os valores certos."]},
+    {v:'4.5.55',d:'14/12',t:"Movimentações e gráficos mais limpos",b:["Movimentações abre mostrando só suas compras e vendas comuns, sem misturar as linhas do empréstimo Aave.","Os filtros de Movimentações só mostram categorias que têm registros na visão atual.","A linha do patrimônio não passa mais por cima dos valores. No celular, as bases de custo aparecem só em cartões, sem a régua que apertava a tela.","O selo \"Empréstimo Aave\" não exibe mais o valor da dívida."]},
+    {v:'4.5.54',d:'14/12',t:"Reais, privacidade e formulários revisados",b:["Preços e variações em reais usam o câmbio correto de cada lançamento, inclusive nos meses já fechados.","Lançamento com data antiga usa o câmbio daquela data, nunca o câmbio de hoje.","O cartão de vendas do mês só aparece quando existe venda naquele mês.","O modo privacidade esconde também as ajudas, os campos de edição e a análise detalhada.","Os formulários buscam cotação e câmbio automaticamente, sem botões de prévia. Os cartões ganharam um \"?\" com explicação completa, e no celular os ícones do topo ficam visíveis direto, sem botão \"Mais\"."]},
+    {v:'4.5.53',d:'14/12',t:"Aave e fiscal mais fiéis, mensal de 12 meses",b:["O histórico do empréstimo Aave fecha por ciclo: pagamentos parciais não mudam de valor depois que o empréstimo é encerrado.","As prévias do relatório fiscal mostram o mesmo resultado que será gravado ao salvar, sem surpresa depois.","Editar uma venda preserva a quantidade e o câmbio originais, e vender exatamente todo o saldo funciona.","O resumo mensal mostra os últimos 12 meses, com o botão \"Ver histórico completo\" para ver tudo.","Restaurar um backup mantém o seu modo privacidade como estava, e o gráfico de um único dia desenha o ponto corretamente."]},
     {v:'4.5.52',d:'14/12',t:'Contagem do halving preparada ao abrir',b:[
       'O cache do halving é aquecido no carregamento do dashboard.']},
     {v:'4.5.51',d:'14/12',t:'Etiqueta de versão do lote seguro corrigida',b:[
