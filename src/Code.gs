@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.56',
+  VERSION: '4.5.57',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -2848,9 +2848,16 @@ function saveIntegrationSettings(settings) {
   if (settings.goalBtc !== undefined && settings.goalBtc !== null && String(settings.goalBtc) !== '') {
     var goal = cleanNumber_(settings.goalBtc);
     if (!(goal >= 0) || goal > 21000000) throw new Error('Meta de BTC inválida.');
+    if (goal > 0) {
+      var satsGoal = Math.round(goal * 100000000);
+      if (satsGoal < 1 || Math.abs(goal - satsGoal / 100000000) > 1e-12) {
+        throw new Error('A meta mínima é 0,00000001 BTC (1 satoshi), com no máximo 8 casas decimais.');
+      }
+      goal = satsGoal / 100000000;
+    }
     var investorGoal = String(settings.investor || 'all').trim() || 'all';
     if (investorGoal === 'all') {
-      props.setProperty(APP.PROPERTIES.GOAL_BTC, String(goal));
+      props.setProperty(APP.PROPERTIES.GOAL_BTC, goal.toFixed(8));
     } else {
       var mapaGoals = getGoalsBtc_();
       if (goal > 0) mapaGoals[investorGoal] = goal; else delete mapaGoals[investorGoal];
@@ -8397,7 +8404,7 @@ function adjustCoin(payload) {
       if (alvoAll !== null && deltaAll !== null && Math.abs((alvoAll - qtdAtual) - deltaAll) > 1e-8) {
         throw new Error('Informe apenas a quantidade final ou o ajuste, não os dois com valores diferentes.');
       }
-      var semMudancaAll = deltaEfetivoAll !== null && Math.abs(deltaEfetivoAll) < 1e-8;
+      var semMudancaAll = deltaEfetivoAll !== null && Math.abs(deltaEfetivoAll) < 0.5e-8;
       if (chavesInvAjuste.length > 1 && !semMudancaAll) throw new Error('Há mais de um investidor. Selecione o investidor para ajustar o BTC.');
       investorAjuste = chavesInvAjuste[0] || 'Principal';
     }
@@ -8417,7 +8424,8 @@ function adjustCoin(payload) {
       throw new Error('Informe a quantidade real de BTC ou o ajuste.');
     }
 
-    if (!isFinite(deltaBtc) || Math.abs(deltaBtc) < 1e-8) {
+    // Limiar de meio satoshi: ajuste de exatamente 1 sat é válido (171).
+    if (!isFinite(deltaBtc) || Math.abs(deltaBtc) < 0.5e-8) {
       return comLedgerAtual_(ss, {
         success: true,
         message: 'A quantidade já estava com esse valor.',
@@ -9689,6 +9697,10 @@ function cleanNumber_(value) {
   if (typeof value === 'number') return isFinite(value) ? value : 0;
   if (value === null || value === undefined || value === '') return 0;
   var str = String(value).trim().replace(/\s/g, '').replace(/R\$|US\$|\$/gi, '');
+  if (/^[+-]?\d+(\.\d+)?[eE][+-]?\d+$/.test(str)) {
+    var expNumber = Number(str);
+    return isFinite(expNumber) ? expNumber : 0;
+  }
   var lastComma = str.lastIndexOf(',');
   var lastDot = str.lastIndexOf('.');
   if (lastComma > lastDot) {
@@ -10396,20 +10408,26 @@ function parseChangelogNovidades_(md, limite) {
  * Novidades automáticas da tela "Sobre": lê o CHANGELOG.md do GitHub
  * público (a mesma fonte do Upgrade) e devolve as entradas recentes.
  * Assim, cada nova versão publicada aparece sem editar a lista estática
- * do Dashboard. Resultado em cache por 6h; em falha, o cliente mantém
- * a lista estática embutida como fallback.
+ * do Dashboard. Resultado em cache por 30min e nunca atrás da versão
+ * instalada; em falha, o cliente mantém a lista estática embutida
+ * como fallback.
  */
-function novidadesRecentes() {
+function novidadesRecentes(force) {
   exigirDonoWeb_();
   var cache = CacheService.getScriptCache();
-  var chave = 'novidades_changelog_v1';
-  try {
-    var emCache = cache.get(chave);
-    if (emCache) {
-      var guardado = JSON.parse(emCache);
-      if (guardado && guardado.entries && guardado.entries.length) return guardado;
-    }
-  } catch (eCache) {}
+  var chave = 'novidades_changelog_v2';
+  if (!force) {
+    try {
+      var emCache = cache.get(chave);
+      if (emCache) {
+        var guardado = JSON.parse(emCache);
+        // Cache nunca pode esconder a versão instalada: se o topo
+        // guardado é mais antigo que o código rodando, busca de novo.
+        if (guardado && guardado.entries && guardado.entries.length &&
+            compararVersoes_(guardado.latest || guardado.entries[0].v, APP.VERSION) >= 0) return guardado;
+      }
+    } catch (eCache) {}
+  }
   var md = publicRaw_(UPGRADE.REPO + 'CHANGELOG.md');
   var entries = parseChangelogNovidades_(md, 10);
   if (!entries.length) throw new Error('CHANGELOG público sem entradas legíveis.');
@@ -10422,7 +10440,7 @@ function novidadesRecentes() {
     source: 'github',
     checkedAt: new Date().toISOString()
   };
-  try { cache.put(chave, JSON.stringify(resultado), 21600); } catch (ePut) {}
+  try { cache.put(chave, JSON.stringify(resultado), 1800); } catch (ePut) {}
   return resultado;
 }
 

@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.57 · 15/12/2026 — Lote 171–173 e 175
+
+- 171: meta com 8 casas, Automática × Salvar meta e ajuste de 1 sat.
+- 172: Editar PM fiscal com campo legível e botões no cartão.
+- 173: Novidades nunca atrás da versão instalada.
+- 175: meta manual reabre com 8 casas; rejeita abaixo de 1 sat ou fração.
+
 ## 4.5.56 · 14/12/2026 — Lote 167–170
 
 - 167: Novidades lidas do CHANGELOG público, com fallback estático.

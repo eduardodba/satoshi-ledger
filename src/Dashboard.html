@@ -907,8 +907,9 @@
     .bp-cell .ibtn{position:absolute;top:9px;right:9px}
     .bp-cell .bp-edit{display:none}
     .bp-cell.editing .bp-v,.bp-cell.editing .bp-s{display:none}
-    .bp-cell.editing .bp-edit{display:flex;margin-top:8px;gap:6px;align-items:center}
-    .bp-cell .bp-edit input{width:92px;padding:6px 8px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:11px}
+    .bp-cell.editing .bp-edit{display:flex;flex-wrap:wrap;margin-top:8px;gap:6px;align-items:stretch}
+    .bp-cell .bp-edit input{flex:1 1 100%;width:auto;min-width:0;padding:8px 10px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+    .bp-cell .bp-edit button{flex:1 1 auto;white-space:nowrap}
     .bp-var{display:flex;align-items:center;gap:9px;padding:10px 2px 2px;flex-wrap:wrap}
     .bp-var-txt{font-size:9.5px;color:var(--soft)}
     .bp-var-txt b{color:var(--text)}
@@ -1444,7 +1445,8 @@
   .privacy .modal .modal-box .av-list select,
   .privacy .modal .modal-box .av-pay-layout input,
   .privacy .modal .modal-box .av-pay-layout strong,
-  .privacy .modal .modal-box .av-pay-layout b{filter:blur(8px);-webkit-filter:blur(8px)}
+  .privacy .modal .modal-box .av-pay-layout b,
+  .privacy .modal .modal-box .bp-cell .bp-edit input{filter:blur(8px);-webkit-filter:blur(8px)}
 
     .section-head .section-note{max-width:48%;text-align:right;line-height:1.4;padding-right:6px}
     @media(max-width:820px){.section-head{flex-wrap:wrap}.section-head .section-note{max-width:100%;text-align:left}}
@@ -1699,11 +1701,11 @@
     <p class="form-help" style="margin:0 0 8px">A meta é o alvo do medidor: ele mostra quanto você já acumulou e quanto falta. Vazio = automática (a cada 0,5 BTC).</p>
     <p class="form-help" style="margin:0 0 12px" id="goalScopeHint"></p>
     <div class="form-grid"><div class="field full"><label>Meta (BTC)</label>
-      <input type="number" step="0.0001" min="0" id="goalInput" placeholder="Ex.: 0,25" oninput="updateGoalPreview()">
+      <input type="text" inputmode="decimal" autocomplete="off" id="goalInput" placeholder="Ex.: 0,25" oninput="updateGoalPreview()">
       <div class="form-help" id="goalPreview"></div>
     </div></div>
     <div class="modal-actions">
-      <button class="soft-btn" style="margin-right:auto" onclick="resetGoal()">Automática</button>
+      <button class="soft-btn" id="goalResetBtn" style="margin-right:auto" onclick="resetGoal()">Automática</button>
       <button class="soft-btn" onclick="closeModal('goalModal')">Cancelar</button>
       <button class="primary-btn" id="goalSaveBtn" onclick="saveGoal()">Salvar meta</button>
     </div></div></div>
@@ -2772,6 +2774,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const pctAtualTxt=(pctAtual>=0?'+':'−')+Math.abs(pctAtual).toFixed(1).replace('.',',')+'%';
     const difAtualTxt=(difAtual>=0?'+':'−')+money(Math.abs(difAtual),'USD');
     const declared=state.investor==='all'?n(state.data.irpfPm):n(((state.data.irpfPmMap||{})[state.investor])),shown=declared>0?declared:pm,diff=declared>0&&pm>0?declared-pm:0;
+    _bpPmShown=shown;
     const escopoFiscal=state.investor!=='all'?('Visão fiscal de '+state.investor+' · '):'';
     $('banditSub').textContent=escopoFiscal+(it.length
       ? it.length+(it.length===1?' movimentação':' movimentações')+' · '+fmtDate(it[0].date)+' → '+fmtDate(it[it.length-1].date)+' · não entra em nenhum outro cálculo'
@@ -2819,7 +2822,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
           '<button type="button" class="ibtn" onclick="editIrpfPm()" title="Editar preço médio" style="margin-left:auto">'+PEN_ICON+'</button></div>'+
           '<div class="bp-v private">'+money(shown,'USD')+'</div>'+
           '<div class="bp-s private">'+directMoney(declared>0?shown*(fxMedio||fx):pmBrl,'BRL')+'</div>'+
-          '<div class="bp-edit"><input id="bpPmInput" inputmode="decimal" placeholder="'+(pm?pm.toFixed(2):'0,00')+'">'+
+          '<div class="bp-edit"><input id="bpPmInput" inputmode="decimal" placeholder="'+(pm?pm.toFixed(2).replace('.',','):'0,00')+'" aria-label="Preço médio fiscal em dólar">'+
           '<button type="button" class="primary-btn" style="padding:7px 10px;font-size:10.5px" onclick="saveIrpfPm()">Salvar</button>'+
           '<button type="button" class="soft-btn" style="padding:7px 10px;font-size:10.5px" onclick="cancelIrpfPm()">Cancelar</button><button type="button" class="soft-btn" style="padding:7px 10px;font-size:10.5px" onclick="clearIrpfPm()">Limpar</button></div></div>'+
       '</div>'+
@@ -3094,7 +3097,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     }catch(e){toast(e.message,'error')}
   }
 
-  function editIrpfPm(){const box=$('bpPm');if(!box)return;box.classList.add('editing');const i=$('bpPmInput');if(i){i.focus();i.select&&i.select()}}
+  let _bpPmShown=0;
+  function editIrpfPm(){const box=$('bpPm');if(!box)return;box.classList.add('editing');const i=$('bpPmInput');if(i){i.value=_bpPmShown>0?_bpPmShown.toFixed(2).replace('.',','):'';i.focus();i.select&&i.select()}}
   function cancelIrpfPm(){const box=$('bpPm');if(box)box.classList.remove('editing')}
   async function clearIrpfPm(){
     try{
@@ -7597,7 +7601,7 @@ function filterTradeRange(rows){
     if(String(raw).trim()===''){el.textContent='';return}
     const parsed=parseNum_(raw);if(!parsed.ok){el.textContent=parsed.error;return}
     const alvo=Math.max(0,parsed.value),delta=alvo-pos.qty;
-    if(Math.abs(delta)<1e-8){el.textContent='A quantidade já é essa.';return}
+    if(Math.abs(delta)<0.5e-8){el.textContent='A quantidade já é essa.';return}
     const sats=Math.round(Math.abs(delta)*1e8).toLocaleString('pt-BR');
     const deltaCusto=pos.avg*delta;
     el.textContent=(delta>0?'Vai adicionar ':'Vai remover ')+Math.abs(delta).toFixed(8)+' BTC ('+sats+' sats) · PM mantido '+money(pos.avg,'USD')+' · custo '+(deltaCusto>=0?'+':'-')+money(Math.abs(deltaCusto),'USD')+'.';
@@ -7612,7 +7616,7 @@ function filterTradeRange(rows){
     const parsed=parseNum_(alvo);if(!parsed.ok){toast(parsed.error,'error');return}
     if(parsed.value<0){toast('A quantidade não pode ser negativa.','error');return}
     const pos=tradeCoinPosition_();
-    if(pos&&Math.abs(parsed.value-pos.qty)<1e-8&&!n($('tradeRow').value)){toast('A quantidade já é essa.','error');return}
+    if(pos&&Math.abs(parsed.value-pos.qty)<0.5e-8&&!n($('tradeRow').value)){toast('A quantidade já é essa.','error');return}
     btn.disabled=true;btn.textContent='Salvando…';
     try{
       const res=await gasLong('adjustCoin',{targetQty:parsed.value,investor:inv,note:privInputVal_($('tradeCoinNote')).trim(),replaceRow:n($('tradeRow').value)||undefined});
@@ -7861,6 +7865,11 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.5.56',d:'14/12',t:'Novidades automáticas, ajuste de BTC e meta com total',b:[
+      'Sobre → Novidades acompanha o CHANGELOG público automaticamente.',
+      'Ajuste de quantidade BTC virou opção em Nova movimentação; o topo não mostra mais a quantidade com lápis.',
+      'Meta mostra Movimentações, Equity Aave e o Total com 8 casas decimais.',
+      'Editar compra ou venda depois de usar o ajuste abre o formulário certo.']},
     {v:'4.5.55',d:'14/12',t:'Movimentações e bases de custo mais limpas',b:[
       'Movimentações abre em compras e vendas comuns, sem pares Aave.',
       'Filtros só mostram categorias com registros na visão atual.',
@@ -8856,13 +8865,28 @@ function filterTradeRange(rows){
   }
   let _novidadesGithubPromise=null;
   let _novidadesCache=null; // lista sincronizada do GitHub, em memória
+  function cmpVersao_(a,b){
+    const pa=String(a||'').split('.').map(x=>parseInt(x,10)||0),pb=String(b||'').split('.').map(x=>parseInt(x,10)||0);
+    for(let i=0;i<Math.max(pa.length,pb.length);i++){const d=(pa[i]||0)-(pb[i]||0);if(d)return d>0?1:-1}
+    return 0;
+  }
+  function topoNovidades_(lista){return Array.isArray(lista)&&lista.length?String(lista[0].v||''):''}
   function buscarNovidadesGithub_(){
-    if(_novidadesCache)return Promise.resolve(_novidadesCache);
+    // Cache em memória atrás da versão instalada não vale: busca de
+    // novo (force) para o topo trazer a versão que está rodando.
+    const instalada=(state.data&&state.data.version)||'';
+    const cacheAtrasado=_novidadesCache&&instalada&&cmpVersao_(topoNovidades_(_novidadesCache),instalada)<0;
+    if(_novidadesCache&&!cacheAtrasado)return Promise.resolve(_novidadesCache);
     if(_novidadesGithubPromise)return _novidadesGithubPromise;
-    _novidadesGithubPromise=gas('novidadesRecentes').then(function(r){
-      if(r&&r.ok&&Array.isArray(r.entries)&&r.entries.length){_novidadesCache=r.entries;renderNovidades_(_novidadesCache)}
+    _novidadesGithubPromise=gas('novidadesRecentes',!!cacheAtrasado).then(function(r){
+      _novidadesGithubPromise=null;
+      if(r&&r.ok&&Array.isArray(r.entries)&&r.entries.length){
+        // Mostra sempre a lista com o topo mais novo (GitHub x fallback).
+        const melhor=cmpVersao_(topoNovidades_(r.entries),topoNovidades_(NOVIDADES))>=0?r.entries:NOVIDADES;
+        _novidadesCache=melhor;renderNovidades_(melhor);
+      }
       return r;
-    }).catch(function(){ return null; }); // sem rede/GitHub: fica o fallback estático
+    }).catch(function(){ _novidadesGithubPromise=null; return null; }); // sem rede/GitHub: fica o fallback estático
     return _novidadesGithubPromise;
   }
   function openReleaseNotes(){
@@ -8874,8 +8898,42 @@ function filterTradeRange(rows){
     buscarNovidadesGithub_(); // atualiza com o CHANGELOG público, se responder
   }
 
+  // Meta (171): campo texto decimal lido com parseNum_ (8 casas e vírgula
+  // sem depender do locale do navegador) e trava única de gravação —
+  // "Automática" limpa o campo na hora e nenhum dos dois botões grava
+  // de novo enquanto a gravação anterior não termina.
+  let _goalSaving=false;
+  const GOAL_MIN_BTC=1e-8;
+  function goalFmtInput_(v){const x=n(v);return x>0?x.toFixed(8).replace('.',','):''}
+  function goalFracaoSatoshi_(raw){
+    let s=String(raw||'').trim().replace(/\s/g,'').replace(/R\$|US\$|\$/gi,'');
+    if(s.charAt(0)==='-'||s.charAt(0)==='+')s=s.slice(1);
+    const hasDot=s.indexOf('.')>=0,hasComma=s.indexOf(',')>=0;
+    let frac='';
+    if(hasDot&&hasComma){const dec=s.lastIndexOf('.')>s.lastIndexOf(',')?'.':',';frac=s.split(dec)[1]||''}
+    else if(hasDot||hasComma){const pieces=s.split(hasDot?'.':',');if(pieces.length===2)frac=pieces[1]||''}
+    return frac.length>8&&/[1-9]/.test(frac.slice(8));
+  }
+  function goalValor_(){
+    const raw=String($('goalInput').value||'').trim();
+    if(!raw)return{ok:true,valor:0};
+    const p=parseNum_(raw);
+    if(!p.ok)return{ok:false,error:p.error};
+    if(p.value<0)return{ok:false,error:'A meta não pode ser negativa.'};
+    if(p.value>0){
+      const sats=Math.round(p.value*1e8);
+      if(p.value<GOAL_MIN_BTC||sats<1||goalFracaoSatoshi_(raw))return{ok:false,error:'A meta mínima é 0,00000001 BTC (1 satoshi), com no máximo 8 casas decimais.'};
+      return{ok:true,valor:sats/1e8};
+    }
+    return{ok:true,valor:0};
+  }
+  function goalBotoes_(salvando){
+    const btn=$('goalSaveBtn'),rst=$('goalResetBtn');
+    if(btn){btn.disabled=salvando;btn.textContent=salvando?'Salvando…':'Salvar meta'}
+    if(rst)rst.disabled=salvando;
+  }
   function openGoalModal(){
-    $('goalInput').value=goalManualAtual_()>0?String(goalManualAtual_()):'';
+    $('goalInput').value=goalFmtInput_(goalManualAtual_());
     if($('goalScopeHint'))$('goalScopeHint').textContent=state.investor==='all'?'Esta meta vale para Todos os investidores.':'Esta meta vale só para '+state.investor+'.';
     updateGoalPreview();
     openModal('goalModal');
@@ -8884,28 +8942,36 @@ function filterTradeRange(rows){
   function updateGoalPreview(){
     const el=$('goalPreview');if(!el)return;
     const p=state.view&&state.view.position,qty=p?n(p.qty):0;
-    const v=n($('goalInput').value);
+    const g=goalValor_();
+    if(!g.ok){el.textContent=g.error;return}
+    const v=g.valor;
     const alvo=v>0?v:goalAuto_(qty);
     if(!(alvo>0)){el.textContent='';return}
     const pct=Math.min(100,qty/alvo*100),falta=Math.max(0,alvo-qty);
-    el.textContent='Hoje: '+qty.toFixed(4)+' de '+alvo.toFixed(4)+' BTC ('+pct.toFixed(1)+'%)'
-      +' · '+(falta>0?'faltam '+falta.toFixed(4)+' BTC':'meta batida')
+    const fmtPrev=function(x){return x>0&&x<0.0001?x.toFixed(8):x.toFixed(4)};
+    el.textContent='Hoje: '+fmtPrev(qty)+' de '+fmtPrev(alvo)+' BTC ('+pct.toFixed(1)+'%)'
+      +' · '+(falta>0?'faltam '+fmtPrev(falta)+' BTC':'meta batida')
       +(v>0?'':' · automática');
   }
   async function saveGoal(){
-    const btn=$('goalSaveBtn');const v=n($('goalInput').value);
-    btn.disabled=true;const old=btn.textContent;btn.textContent='Salvando…';
+    if(_goalSaving)return;
+    const g=goalValor_();
+    if(!g.ok){toast(g.error,'error');return}
+    const v=g.valor;
+    _goalSaving=true;goalBotoes_(true);
     try{
       await gas('saveIntegrationSettings',{goalBtc:v>0?v:0,investor:state.investor});
-      closeModal('goalModal');toast(v>0?'Meta atualizada para '+v.toFixed(4)+' BTC.':'Meta voltou ao automático.');
+      closeModal('goalModal');toast(v>0?'Meta atualizada para '+v.toFixed(8).replace(/\.?0+$/,'').replace('.',',')+' BTC.':'Meta voltou ao automático.');
       if(state.investor==='all')state.goalBtc=v>0?v:0;else{if(v>0)state.goalsBtc[state.investor]=v;else delete state.goalsBtc[state.investor];} renderHero(); refreshData(false,true);
-    }catch(e){toast(e.message,'error')}finally{btn.disabled=false;btn.textContent=old}
+    }catch(e){toast(e.message,'error')}finally{_goalSaving=false;goalBotoes_(false)}
   }
   async function resetGoal(){
+    if(_goalSaving)return;
+    _goalSaving=true;$('goalInput').value='';updateGoalPreview();goalBotoes_(true);
     try{
       await gas('saveIntegrationSettings',{goalBtc:0,investor:state.investor});
       closeModal('goalModal');toast('Meta voltou ao automático.');if(state.investor==='all')state.goalBtc=0;else delete state.goalsBtc[state.investor];renderHero();refreshData(false,true);
-    }catch(e){toast(e.message,'error')}
+    }catch(e){toast(e.message,'error');$('goalInput').value=goalFmtInput_(goalManualAtual_());updateGoalPreview()}finally{_goalSaving=false;goalBotoes_(false)}
   }
 
   const _settingsCache = { notif: null, notifAt: 0, notifPromise: null, notifRendered: false, notifDirty: false, auto: null, autoAt: 0, autoPromise: null, autoRendered: false };
