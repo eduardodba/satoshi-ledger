@@ -19,6 +19,14 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.63 · 16/12/2026 — Problema 200
+
+- Ajuste/preview em satoshis inteiros por linha gravada.
+- Troca de investidor do ajuste recalcula alvo/posição do destino.
+- Venda fiscal em R$ sem dupla conversão cambial.
+- Saves/edições/exclusões idempotentes com status por opId; retry não duplica nem apaga.
+- Refresh com dados na tela não chama tela de erro de boot.
+
 ## 4.5.62 · 16/12/2026 — Lote 196–198
 
 - 196: ajuste legado com observação na coluna Investidor não bloqueia mais compras; bolhas BTC×PM proporcionais; sparkline pelo sinal do resultado.

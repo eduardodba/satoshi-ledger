@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.62',
+  VERSION: '4.5.63',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -8684,14 +8684,19 @@ function saveContribution_(payload, rowNumber) {
   validateContributionPayload_(payload);
   var _ps0 = Date.now(); var _perfSave = {}; var _psm = _ps0;
   var _pmark = function (nome) { var a = Date.now(); _perfSave[nome] = a - _psm; _psm = a; };
-  var lock = LockService.getScriptLock();
-  // Retry após timeout do cliente: espera a execução anterior terminar
-  // (ela pode continuar no servidor) em vez de falhar na hora — ao entrar,
-  // o cache de idempotência devolve o resultado já gravado, sem duplicar.
-  if (!lock.tryLock(120000)) throw new Error('O ledger está ocupado no momento. Nada foi gravado; tente novamente em instantes.');
-  _pmark('lock');
   var requestId = String(payload.requestId || '').slice(0, 100);
   var requestHash = JSON.stringify({row:payload.row||'',date:payload.date||'',type:payload.type||'',currency:payload.currency||'',price:payload.price||'',amount:payload.amount||'',investor:payload.investor||'',origin:payload.origin||'',special:!!payload.special,irpf:!!payload.irpf,fx:payload.fx||'',fxSource:String(payload.fxSource||''),fxManual:payload.fxManual===true,preserveQuantity:payload.preserveQuantity||'',semAlteracao:payload.semAlteracao===true,fxBulletin:String(payload.fxBulletin||'')});
+  // 200: duplo envio/retry espera o status da operação em vez de
+  // estourar no lock — ao concluir a primeira, o duplicado recebe o
+  // resultado já gravado, sem duplicar e sem tela de falha.
+  var travaSave = aguardarLockLedger_(requestId, requestHash, rowNumber ? 'editar' : 'criar');
+  if (travaSave.jaConcluida) {
+    var opSaveOk = travaSave.jaConcluida;
+    if (opSaveOk.hash && opSaveOk.hash !== requestHash) throw new Error('Esta solicitação já foi concluída com outros valores. Recarregue a página e tente novamente.');
+    return { success: true, jaConcluida: true, message: opSaveOk.message || 'Movimentação registrada.', savedRow: opSaveOk.savedRow, savedQuantity: opSaveOk.savedQuantity, generatedAt: new Date().toISOString(), dataVersion: dadosVersao_() };
+  }
+  var lock = travaSave.lock;
+  _pmark('lock');
   var reqCache = CacheService.getScriptCache();
   try {
     // 198: operação já concluída com este opId devolve o resumo sem
@@ -9195,8 +9200,13 @@ function deleteContribution(row, expected, opId) {
   row = Number(row);
   if (!row || row < 2) throw new Error('Linha inválida.');
   var opDel = sanitizarRestoreOpId_(opId);
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  // 200: duplo envio da exclusão espera o status em vez de estourar
+  // no lock; a segunda recebe jaConcluida sem apagar outra linha.
+  var travaDel = aguardarLockLedger_(opDel, '', 'excluir');
+  if (travaDel.jaConcluida) {
+    return { success: true, jaConcluida: true, message: travaDel.jaConcluida.message || 'Movimentação excluída.', generatedAt: new Date().toISOString(), dataVersion: dadosVersao_() };
+  }
+  var lock = travaDel.lock;
   try {
     // 198: exclusão já concluída com este opId não apaga outra linha.
     if (opDel) {
@@ -9904,18 +9914,24 @@ function adjustCoin(payload) {
   payload = payload || {};
   var opAjuste = sanitizarRestoreOpId_(payload.opId);
   var hashAjuste = JSON.stringify({ targetQty: payload.targetQty, deltaQty: payload.deltaQty, investor: String(payload.investor || ''), replaceRow: Number(payload.replaceRow) || 0, note: String(payload.note || '') });
-  var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  // 200: duplo envio espera o status em vez de estourar no lock — a
+  // primeira execução grava uma vez e o duplicado recebe jaConcluida.
+  var responderAjusteConcluido_ = function (stOk) {
+    if (stOk.hash && stOk.hash !== hashAjuste) throw new Error('Esta solicitação já foi concluída com outros valores. Recarregue a página e tente novamente.');
+    var ssOk = getSpreadsheet_();
+    var invOk = String(stOk.investor || payload.investor || 'Principal');
+    var posOk = calculatePosition_(readContributions_(ssOk).filter(function (t) { return t.investor === invOk; }), getMarketSnapshot_().btcUsd);
+    return comLedgerAtual_(ssOk, { success: true, jaConcluida: true, message: stOk.message || 'Quantidade ajustada.', position: { quantityBtc: posicaoSatsLedger_(readContributions_(ssOk).filter(function (t) { return t.investor === invOk; })) / 1e8, averagePrice: posOk.averagePrice, costBasisUsd: posOk.costBasisUsd }, deltaBtc: cleanNumber_(stOk.deltaBtc) });
+  };
+  var travaAjuste = aguardarLockLedger_(opAjuste, hashAjuste, 'ajuste');
+  if (travaAjuste.jaConcluida) return responderAjusteConcluido_(travaAjuste.jaConcluida);
+  var lock = travaAjuste.lock;
   try {
     // 198: retry com o mesmo opId devolve o resultado já gravado.
     if (opAjuste) {
       var opAjusteAnterior = lerStatusLedgerOp_(opAjuste);
       if (opAjusteAnterior && opAjusteAnterior.estado === 'ok') {
-        if (opAjusteAnterior.hash && opAjusteAnterior.hash !== hashAjuste) throw new Error('Esta solicitação já foi concluída com outros valores. Recarregue a página e tente novamente.');
-        var ssOk = getSpreadsheet_();
-        var invOk = String(opAjusteAnterior.investor || payload.investor || 'Principal');
-        var posOk = calculatePosition_(readContributions_(ssOk).filter(function (t) { return t.investor === invOk; }), getMarketSnapshot_().btcUsd);
-        return comLedgerAtual_(ssOk, { success: true, jaConcluida: true, message: opAjusteAnterior.message || 'Quantidade ajustada.', position: { quantityBtc: posOk.quantityBtc, averagePrice: posOk.averagePrice, costBasisUsd: posOk.costBasisUsd }, deltaBtc: cleanNumber_(opAjusteAnterior.deltaBtc) });
+        return responderAjusteConcluido_(opAjusteAnterior);
       }
     }
     var ss = getSpreadsheet_();
@@ -9972,10 +9988,12 @@ function adjustCoin(payload) {
     var qtdAtual = atual.quantityBtc;
 
     var deltaBtc;
-    // 198: aritmética em satoshis inteiros. Somar quantidades de 8
-    // casas em float derivava 1 sat entre a prévia (cliente) e o
-    // servidor na edição do ajuste.
-    var qtdAtualSats = Math.round(qtdAtual * 1e8);
+    // 198/200: aritmética em satoshis inteiros somados do GRAVADO por
+    // linha. Somar quantidades de 8 casas em float derivava 1 sat
+    // entre a prévia (cliente) e o servidor na edição do ajuste
+    // legado (artefato sub-sat gravado em float cheio).
+    var qtdAtualSats = posicaoSatsLedger_(baseDestino);
+    qtdAtual = qtdAtualSats / 1e8;
     if (payload.targetQty !== undefined && payload.targetQty !== null && String(payload.targetQty) !== '') {
       var alvoParse = parseNumberInput_(payload.targetQty);
       if (!alvoParse.ok) throw new Error('Quantidade: ' + alvoParse.error);
@@ -10014,6 +10032,7 @@ function adjustCoin(payload) {
       deslocarReferenciasLinhaExcluida_(replaceRow);
       rebuildHistoriesFrom_(ss, linhaAntiga.date || dataAjuste);
       var posRemovido = calculatePosition_(readContributions_(ss).filter(function (t) { return t.investor === investorAjuste; }), market.btcUsd);
+      posRemovido.quantityBtc = posicaoSatsLedger_(readContributions_(ss).filter(function (t) { return t.investor === investorAjuste; })) / 1e8;
       var msgRemovido = 'Ajuste removido: a posição de ' + investorAjuste + ' voltou a ' + posRemovido.quantityBtc.toFixed(8) + ' BTC.';
       if (opAjuste) gravarStatusLedgerOp_(opAjuste, { estado: 'ok', hash: hashAjuste, tipo: 'ajuste-remover', investor: investorAjuste, deltaBtc: 0, message: msgRemovido });
       return comLedgerAtual_(ss, {
@@ -10085,6 +10104,7 @@ function adjustCoin(payload) {
     rebuildHistoriesFrom_(ss, linhaAntiga && linhaAntiga.date < dataAjuste ? linhaAntiga.date : dataAjuste);
     var relidas = readContributions_(ss);
     var novo = calculatePosition_(relidas.filter(function (t) { return t.investor === investorAjuste; }), market.btcUsd);
+    novo.quantityBtc = posicaoSatsLedger_(relidas.filter(function (t) { return t.investor === investorAjuste; })) / 1e8;
     var resposta = {
       success: true,
       message: 'Quantidade ajustada em ' + (deltaBtc >= 0 ? '+' : '') + deltaBtc.toFixed(8) + ' BTC (' +
@@ -10099,6 +10119,7 @@ function adjustCoin(payload) {
     };
     if (trocouInvestidor) {
       var posOrigem = calculatePosition_(relidas.filter(function (t) { return t.investor === investorOrigem; }), market.btcUsd);
+      posOrigem.quantityBtc = posicaoSatsLedger_(relidas.filter(function (t) { return t.investor === investorOrigem; })) / 1e8;
       resposta.originPosition = { investor: investorOrigem, quantityBtc: posOrigem.quantityBtc, averagePrice: posOrigem.averagePrice, costBasisUsd: posOrigem.costBasisUsd };
     }
     if (opAjuste) gravarStatusLedgerOp_(opAjuste, { estado: 'ok', hash: hashAjuste, tipo: linhaAntiga ? 'ajuste-editar' : 'ajuste-criar', investor: investorAjuste, deltaBtc: deltaBtc, message: resposta.message });
@@ -12536,6 +12557,76 @@ function lerStatusLedgerOp_(opId) {
   } catch (eStatus) {
     return null;
   }
+}
+
+// 200: aquisição do lock do ledger com espera pelo status da operação.
+// O duplo envio (clique repetido/retry) da mesma operação encontrava o
+// lock ocupado pela primeira execução: waitLock(30000) estourava com
+// "tempo limite do bloqueio" e a tela mostrava falha, embora a
+// primeira execução tivesse gravado uma única vez. Agora quem chega
+// depois ESPERA conferindo o status por opId: se a primeira concluir,
+// devolve jaConcluida sem reexecutar; se recusar, propaga o motivo
+// registrado; só executa quem realmente adquirir o lock, e marca
+// 'executando' ao adquirir para o duplicado enxergar a operação em
+// curso. Lock que não libera no orçamento vira LEDGER_OCUPADO — o
+// cliente trata como transporte e confere pelo status, sem tela de
+// falha.
+function aguardarLockLedger_(opId, hash, tipo, orcamentoMs) {
+  var id = sanitizarRestoreOpId_(opId);
+  var lock = LockService.getScriptLock();
+  var orcamento = Number(orcamentoMs) > 0 ? Number(orcamentoMs) : 150000;
+  var limite = Date.now() + orcamento;
+  var conferirStatus_ = function () {
+    if (!id) return null;
+    var st = lerStatusLedgerOp_(id);
+    if (!st) return null;
+    if (st.estado === 'ok') return st;
+    if (st.estado === 'falha') throw new Error(st.mensagem || 'O servidor recusou a operação.');
+    return null;
+  };
+  var jaConcluida = conferirStatus_();
+  if (jaConcluida) return { lock: lock, adquirido: false, jaConcluida: jaConcluida };
+  while (Date.now() < limite) {
+    if (lock.tryLock(3000)) {
+      var jaAposLock = conferirStatus_();
+      if (jaAposLock) {
+        lock.releaseLock();
+        return { lock: lock, adquirido: false, jaConcluida: jaAposLock };
+      }
+      if (id) gravarStatusLedgerOp_(id, { estado: 'executando', hash: hash || '', tipo: tipo || 'ledger' });
+      return { lock: lock, adquirido: true, jaConcluida: null };
+    }
+    var jaEsperando = conferirStatus_();
+    if (jaEsperando) return { lock: lock, adquirido: false, jaConcluida: jaEsperando };
+    Utilities.sleep(500);
+  }
+  var jaFinal = conferirStatus_();
+  if (jaFinal) return { lock: lock, adquirido: false, jaConcluida: jaFinal };
+  throw new Error('LEDGER_OCUPADO: o ledger está ocupado com outra gravação. Nada foi gravado nesta tentativa; a operação será conferida pelo status.');
+}
+
+// 200: posição em satoshis INTEIROS somados do que está GRAVADO em
+// cada linha (Math.round por linha), na mesma ordem cronológica do
+// calculatePosition_. Somar as quantidades em float e arredondar no
+// fim derivava 1 sat quando um artefato sub-sat legado (delta gravado
+// em float cheio, ex.: -0.0010000100000000002) empurrava a soma para
+// além da fronteira de meio sat — a prévia mostrava 100.002 sats para
+// um ajuste gravado de 100.001. Parcial Aave e ajuste de caixa não
+// movem a posição comum; venda/ajuste negativo clampa em zero, igual
+// ao calculatePosition_.
+function posicaoSatsLedger_(contributions) {
+  var ordenados = (contributions || []).slice().sort(cmpCronologico_(contributions || []));
+  var sats = 0;
+  ordenados.forEach(function (item) {
+    if ((item.isAdjustment && !item.isCoinAdjustment) ||
+        item.origin === CONTRIBUTION_ORIGIN.ADJUSTMENT ||
+        normalizeOrigin_(item.origin) === CONTRIBUTION_ORIGIN.AAVE_PARTIAL ||
+        normalizeOrigin_(item.origin) === CONTRIBUTION_ORIGIN.SUPPLY_IN) return;
+    var qSats = Math.round(cleanNumber_(item.quantity) * 1e8);
+    if (qSats > 0) sats += qSats;
+    else if (qSats < 0) sats = Math.max(0, sats - Math.min(-qSats, sats));
+  });
+  return sats;
 }
 
 /**

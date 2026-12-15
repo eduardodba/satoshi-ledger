@@ -2032,7 +2032,14 @@
   // pode segurar o formulário por 45–80s; estourado o prazo, o
   // fallback local (histórico diário) entra na hora.
   function gasComTimeout_(name,ms,...args){return new Promise((resolve,reject)=>{let settled=false;const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error('timeout-cotacao'))}},ms);const success=value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value)};const failure=error=>{if(settled)return;settled=true;clearTimeout(timer);reject(new Error(limparErro_(error)))};gasChamar_(name,args,success,failure,1)})}
-  function erroTransporteLedger_(e){return /NetworkError|HTTP 0|não respondeu|Failed to fetch|timeout|timed out/i.test(String(e&&e.message||e||''))}
+  function erroTransporteLedger_(e){return /NetworkError|HTTP 0|não respondeu|Failed to fetch|timeout|timed out|LEDGER_OCUPADO|tempo limite do bloqueio/i.test(String(e&&e.message||e||''))}
+  // 200: serialização dos saves do ledger. Enquanto uma gravação está
+  // em voo, nenhum segundo envio parte (clique duplo, Enter repetido,
+  // troca de investidor reabilitando o botão no meio do save) — o
+  // segundo envio era quem encontrava o lock ocupado no servidor.
+  let _ledgerSaveInflight=false;
+  function travarSaveLedger_(){if(_ledgerSaveInflight)return false;_ledgerSaveInflight=true;const sb=$('saveTradeBtn');if(sb){sb.disabled=true;sb.textContent='Salvando…'}return true}
+  function destravarSaveLedger_(){_ledgerSaveInflight=false;const sb=$('saveTradeBtn');if(sb){sb.disabled=false;rotuloSaveTrade_(true)}}
   const LEDGER_OP_PENDENTE_KEY='satoshi-ledger-op-pendente';
   function guardarOpLedgerPendente_(op){try{if(op)localStorage.setItem(LEDGER_OP_PENDENTE_KEY,JSON.stringify(op));else localStorage.removeItem(LEDGER_OP_PENDENTE_KEY)}catch(e){}}
   function lerOpLedgerPendente_(){try{const raw=localStorage.getItem(LEDGER_OP_PENDENTE_KEY);return raw?JSON.parse(raw):null}catch(e){return null}}
@@ -2269,7 +2276,7 @@
       // anterior não é capital novo; o lucro da venda não reduz a base.
       if(normOrigin(t.origin)==='Novo'){externalCap+=round2_(amount);externalCapBrl+=fx?round2_(amount*fx):0}
       else if(normOrigin(t.origin)==='Caixa'||normOrigin(t.origin)==='Especial'){const rec=round2_(Math.min(withdrawnPool,amount)),recB=round2_(Math.min(withdrawnPoolBrl,fx?amount*fx:0));withdrawnPool=round2_(withdrawnPool-rec);withdrawnPoolBrl=round2_(withdrawnPoolBrl-recB);externalCap+=round2_(amount-rec);externalCapBrl+=round2_((fx?amount*fx:0)-recB)}
-      if(grossAdd>0.005)buys++}else if(q<0||amount<0){let sold=Math.min(Math.abs(q),Math.max(0,qty)),proceeds=round2_(Math.abs(amount)),avg=qty>0?cost/qty:0,avgBrl=qty>0?costBrl/qty:0,removed=round2_(avg*sold),removedBrl=round2_(avgBrl*sold);if(normOrigin(t.origin)==='Liquidacao Aave'&&settleQty>0){const fromPool=Math.min(sold,settleQty),poolRemoved=round2_((settleCost/settleQty)*fromPool),poolRemovedB=round2_((settleCostBrl/settleQty)*fromPool);const avgFora=qty>settleQty?Math.max(0,cost-settleCost)/(qty-settleQty):avg,avgForaB=qty>settleQty?Math.max(0,costBrl-settleCostBrl)/(qty-settleQty):avgBrl;removed=round2_(poolRemoved+round2_(avgFora*(sold-fromPool)));removedBrl=round2_(poolRemovedB+round2_(avgForaB*(sold-fromPool)));settleQty=Math.max(0,settleQty-fromPool);settleCost=Math.max(0,round2_(settleCost-poolRemoved));settleCostBrl=Math.max(0,round2_(settleCostBrl-poolRemovedB));settleSaleSeen=true}realized+=round2_(proceeds-removed);withdrawn+=proceeds;withdrawnBrl+=fx?round2_(proceeds*fx):0;withdrawnPool+=proceeds;withdrawnPoolBrl+=fx?round2_(proceeds*fx):0;qty=Math.max(0,qty-sold);cost=Math.max(0,round2_(cost-removed));costBrl=Math.max(0,round2_(costBrl-removedBrl))}});const realizedInfo=calculateRealizedEntry(transactions);realized=realizedInfo.realized;withdrawn+=realizedInfo.withdrawnPartial||0;withdrawnBrl+=realizedInfo.withdrawnPartialBrl||0;// Capital alocado do ledger = custo contábil remanescente (PM × quantidade).
+      if(grossAdd>0.005)buys++}else if(q<0||amount<0){let sold=Math.min(Math.abs(q),Math.max(0,qty)),proceeds=round2_(Math.abs(amount)),avg=qty>0?cost/qty:0,avgBrl=qty>0?costBrl/qty:0,removed=round2_(avg*sold),removedBrl=round2_(avgBrl*sold);if(normOrigin(t.origin)==='Liquidacao Aave'&&settleQty>0){const fromPool=Math.min(sold,settleQty),poolRemoved=round2_((settleCost/settleQty)*fromPool),poolRemovedB=round2_((settleCostBrl/settleQty)*fromPool);const avgFora=qty>settleQty?Math.max(0,cost-settleCost)/(qty-settleQty):avg,avgForaB=qty>settleQty?Math.max(0,costBrl-settleCostBrl)/(qty-settleQty):avgBrl;removed=round2_(poolRemoved+round2_(avgFora*(sold-fromPool)));removedBrl=round2_(poolRemovedB+round2_(avgForaB*(sold-fromPool)));settleQty=Math.max(0,settleQty-fromPool);settleCost=Math.max(0,round2_(settleCost-poolRemoved));settleCostBrl=Math.max(0,round2_(settleCostBrl-poolRemovedB));settleSaleSeen=true}realized+=round2_(proceeds-removed);withdrawn+=proceeds;withdrawnBrl+=fx?round2_(Math.abs(amount)*fx):0;withdrawnPool+=proceeds;withdrawnPoolBrl+=fx?round2_(Math.abs(amount)*fx):0;qty=Math.max(0,qty-sold);cost=Math.max(0,round2_(cost-removed));costBrl=Math.max(0,round2_(costBrl-removedBrl))}});const realizedInfo=calculateRealizedEntry(transactions);realized=realizedInfo.realized;withdrawn+=realizedInfo.withdrawnPartial||0;withdrawnBrl+=realizedInfo.withdrawnPartialBrl||0;// Capital alocado do ledger = custo contábil remanescente (PM × quantidade).
 // A fórmula gross−removed divergia do custo da posição quando havia
 // liquidação Aave (crédito de supply), ajuste de BTC ou parcial: o card
 // mostrava um capital que não era o custo da posição. O capital próprio
@@ -6002,7 +6009,12 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         const fx=n(t.usdBrl)>0?n(t.usdBrl):((n(t.priceUsd)>0&&n(t.priceBrl)>0)?n(t.priceBrl)/n(t.priceUsd):mkt);
         const avgBrl=qty>0?costBrl/qty:0;
         const removedBrl=round2_(avgBrl*sold);
-        const proceedsBrl=round2_(proceeds*fx);
+        // 200: receita em R$ direto do valor gravado × câmbio, sem
+        // arredondar antes em centavos de dólar e reconverter — a
+        // dupla conversão fazia venda de R$ 26,00 virar R$ 26,02 no
+        // fiscal (26/5,4206=US$ 4,80 reconvertido). O US$ arredondado
+        // continua valendo para o P&L em dólar.
+        const proceedsBrl=round2_(Math.abs(amount)*fx);
         const profitBrl=round2_(proceedsBrl-removedBrl);
         const origem=normOrigin(t.origin),aave=isAaveOrigin(origem);
         // Custo fiscal da venda de liquidação Aave (total): custo do LOTE
@@ -7615,7 +7627,7 @@ function filterTradeRange(rows){
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.fullChart)closeChartFull()});
     const cf=$('chartFull');if(cf)cf.addEventListener('click',e=>{if(e.target===cf)closeChartFull()});
     ['tradePrice','tradeAmount','tradeCurrency'].forEach(id=>$(id).addEventListener('input',updateEstimate));
-    ['tradeType','tradeDate'].forEach(id=>{const el=$(id);if(el)el.addEventListener('change',updateEstimate)});{const ti=$('tradeInvestor');if(ti){ti.addEventListener('change',onTradeInvestorCoinChange_);ti.addEventListener('input',updateTradeCoinDelta)}}
+    ['tradeType','tradeDate'].forEach(id=>{const el=$(id);if(el)el.addEventListener('change',updateEstimate)});{const ti=$('tradeInvestor');if(ti){ti.addEventListener('change',onTradeInvestorCoinChange_);ti.addEventListener('input',onTradeInvestorCoinChange_)}}
     {const ti=$('tradeInvestor');if(ti)ti.addEventListener('input',updateEstimate)}
     {const td=$('tradeDate');if(td)td.addEventListener('change',function(){syncTradeDateQuote_()})}
     {const tt=$('tradeType');if(tt)tt.addEventListener('change',function(){syncTradeTypeFields();if(isCoinTrade_())return;syncOriginField();const fxEl=$('tradeFx');if(fxEl&&fxEl.dataset.manual!=='1'&&fxEl.dataset.source!=='manual')syncTradeFxFromDate();else updateEstimate()})}
@@ -8153,7 +8165,7 @@ function filterTradeRange(rows){
     if(state.tradePriceRef&&n(state.tradePriceRef.price)>0&&$('tradePrice').dataset.manual!=='1')aplicarPrecoHistorico_(state.tradePriceRef.price,state.tradePriceRef.date,state.tradePriceRef.source);
     updateEstimate();
   }
-  function openTradeModal(){if(!state.data)return;const sb=$('saveTradeBtn');if(sb){sb.disabled=false}$('tradeModalTitle').textContent='Nova movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=false;$('tradeRow').value='';$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();$('tradeType').value='buy';$('tradeCurrency').value=state.currency==='BRL'?'BRL':'USD';const invs=[...new Set((state.data.contributions||[]).filter(t=>!isAdjustment(t)&&!isCoinAdjustment(t)).map(t=>String(t.investor||'').trim()).filter(Boolean))];$('tradeInvestor').value=state.investor==='all'?(invs.length===1?invs[0]:''):state.investor;if(!privInputVal_($('tradeInvestor')).trim()&&invs.length===0)$('tradeInvestor').value='Principal';const brl=$('tradeCurrency').value==='BRL';$('tradeFx').value='';$('tradeFx').dataset.source='loading';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=todayIso();setTradeFxHint('Buscando a PTAX de hoje no servidor…','');$('tradePrice').dataset.manual='0';state.tradePriceRef={price:n(state.data.market.btcUsd),date:todayIso(),source:'today'};$('tradePrice').value=brl?'':state.data.market.btcUsd.toFixed(2);$('tradePrice').dataset.source='today';$('tradePrice').dataset.priceDate=todayIso();state.tradeEditQty=0;state.tradeEditSnapAmount='';state.tradeEditSnapPrice='';state.tradeEditSnapPriceUsd=0;$('tradeAmount').value='';setTradeOrigin('Novo');rotuloPrecoHistorico_(todayIso(),'today');syncTradeAmountLabel_();$('tradePrice').placeholder=brl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=brl?'Ex.: 2500':'Ex.: 500';state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;if($('tradeCoinTarget'))$('tradeCoinTarget').value='';if($('tradeCoinNote'))$('tradeCoinNote').value='';state.tradeCoinEditDelta=0;state.tradeCoinEditOrigin='';syncTradeTypeFields();rotuloSaveTrade_(true);updateEstimate();openModal('tradeModal');applyPrivacyTitles();syncTradeFxFromDate()}
+  function openTradeModal(){if(!state.data)return;const sb=$('saveTradeBtn');if(sb){sb.disabled=false}$('tradeModalTitle').textContent='Nova movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=false;$('tradeRow').value='';$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();$('tradeType').value='buy';$('tradeCurrency').value=state.currency==='BRL'?'BRL':'USD';const invs=[...new Set((state.data.contributions||[]).filter(t=>!isAdjustment(t)&&!isCoinAdjustment(t)).map(t=>String(t.investor||'').trim()).filter(Boolean))];$('tradeInvestor').value=state.investor==='all'?(invs.length===1?invs[0]:''):state.investor;if(!privInputVal_($('tradeInvestor')).trim()&&invs.length===0)$('tradeInvestor').value='Principal';const brl=$('tradeCurrency').value==='BRL';$('tradeFx').value='';$('tradeFx').dataset.source='loading';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxDate=todayIso();setTradeFxHint('Buscando a PTAX de hoje no servidor…','');$('tradePrice').dataset.manual='0';state.tradePriceRef={price:n(state.data.market.btcUsd),date:todayIso(),source:'today'};$('tradePrice').value=brl?'':state.data.market.btcUsd.toFixed(2);$('tradePrice').dataset.source='today';$('tradePrice').dataset.priceDate=todayIso();state.tradeEditQty=0;state.tradeEditSnapAmount='';state.tradeEditSnapPrice='';state.tradeEditSnapPriceUsd=0;$('tradeAmount').value='';setTradeOrigin('Novo');rotuloPrecoHistorico_(todayIso(),'today');syncTradeAmountLabel_();$('tradePrice').placeholder=brl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=brl?'Ex.: 2500':'Ex.: 500';state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;if($('tradeCoinTarget'))$('tradeCoinTarget').value='';if($('tradeCoinNote'))$('tradeCoinNote').value='';state.tradeCoinEditDelta=0;state.tradeCoinEditDeltaSats=0;state.tradeCoinEditOrigin='';syncTradeTypeFields();rotuloSaveTrade_(true);updateEstimate();openModal('tradeModal');applyPrivacyTitles();syncTradeFxFromDate()}
   function tradeRowClick(ev,row){
     if(!row||!ev||!ev.target||!ev.target.closest)return;
     if(ev.target.closest('button,a,input,select,textarea,label'))return;
@@ -8171,9 +8183,10 @@ function filterTradeRange(rows){
       $('tradeModalTitle').textContent='Editar ajuste de quantidade BTC';
       $('tradeRow').value=t.row;$('tradeDate').value=todayIso();$('tradeDate').max=todayIso();
       $('tradeType').value='coin';$('tradeInvestor').value=t.investor;
-      state.tradeCoinEditDelta=n(t.quantity);state.tradeCoinEditOrigin=String(t.investor||'Principal');
-      const posEd=tradePosition_(t.investor,0);
-      $('tradeCoinTarget').value=posEd.qty.toFixed(8);
+      state.tradeCoinEditDelta=n(t.quantity);state.tradeCoinEditDeltaSats=Math.round(n(t.quantity)*1e8);state.tradeCoinEditOrigin=String(t.investor||'Principal');
+      // 200: alvo inicial = posição (sats gravados) COM o ajuste —
+      // somar em float derivava 1 sat no legado.
+      $('tradeCoinTarget').value=((tradePositionSats_(t.investor,t.row)+state.tradeCoinEditDeltaSats)/1e8).toFixed(8);
       $('tradeCoinNote').value=String(t.note||'').split(' · PM mantido')[0];
       $('tradeAmount').value='';state.tradeEditQty=0;state.tradeEditSnapAmount='';state.tradeEditSnapPrice='';state.tradeEditSnapPriceUsd=0;
       state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;
@@ -8352,6 +8365,27 @@ function filterTradeRange(rows){
     });
     return calculatePosition(tx,0);
   }
+  // 200: posição em satoshis INTEIROS somados do GRAVADO por linha —
+  // o mesmo replay do servidor (posicaoSatsLedger_). A prévia do
+  // ajuste somava quantidades em float e derivava 1 sat no legado
+  // (artefato sub-sat gravado em float cheio): mostrava 100.002 sats
+  // para um ajuste gravado de 100.001.
+  function tradePositionSats_(investor, excludeRow){
+    const inv=canonInvestorClient_(investor)||'Principal';
+    const tx=((state.data&&state.data.contributions)||[]).filter(function(t){
+      return String(t.investor||'Principal')===inv && (!excludeRow||n(t.row)!==n(excludeRow));
+    });
+    let sats=0;
+    tx.slice().sort(txCmp_(state.data.contributions||[])).forEach(function(t){
+      if(isAdjustment(t))return;
+      if(normOrigin(t.origin)==='Aave parcial')return;
+      if(normOrigin(t.origin)==='Colateral Aave')return;
+      const qSats=Math.round(n(t.quantity)*1e8);
+      if(qSats>0)sats+=qSats;
+      else if(qSats<0)sats=Math.max(0,sats-Math.min(-qSats,sats));
+    });
+    return sats;
+  }
   function tradeAvailableBtc_(investor, excludeRow){
     return tradePosition_(investor,excludeRow).qty;
   }
@@ -8519,7 +8553,7 @@ function filterTradeRange(rows){
     ['tradeOriginField','tradeIrpfField','tradeCurrencyField','tradePriceField','tradeFxField','tradeAmountField','tradeEstimateField'].forEach(function(id){const el=$(id);if(el)el.style.display=coin?'none':''});
     const cf=$('tradeCoinFields');if(cf)cf.style.display=coin?'':'none';
     const dt=$('tradeDate');if(dt){if(coin){dt.value=todayIso();dt.disabled=true}else{dt.disabled=false}}
-    const sb=$('saveTradeBtn');if(sb&&coin)sb.disabled=false;
+    const sb=$('saveTradeBtn');if(sb&&coin)sb.disabled=_ledgerSaveInflight;
     rotuloSaveTrade_();
     if(coin)updateTradeCoinDelta();
   }
@@ -8554,11 +8588,14 @@ function filterTradeRange(rows){
     const row=n($('tradeRow')&&$('tradeRow').value);
     if(isCoinTrade_()&&row>0){
       const inv=canonInvestorClient_(privInputVal_($('tradeInvestor')));
-      if(inv){
-        // 198: alvo em satoshis inteiros (posição do destino sem a
-        // linha antiga + delta original), sem deriva de float.
-        const posDest=tradePosition_(inv,row);
-        const alvoSats=Math.round(n(posDest.qty)*1e8)+Math.round(n(state.tradeCoinEditDelta)*1e8);
+      // 200: recalcula já no input (datalist/teclado), mas só quando o
+      // texto já é um investidor conhecido — no meio da digitação o
+      // alvo não pode pular para um destino parcial.
+      const conhecido=inv&&((state.data&&state.data.contributions)||[]).some(function(t){return String(t.investor||'').trim()===inv&&!isAdjustment(t)&&!isCoinAdjustment(t)});
+      if(conhecido){
+        // Alvo = posição do DESTINO em sats gravados (sem a linha
+        // antiga) + delta gravado do ajuste, em satoshis inteiros.
+        const alvoSats=tradePositionSats_(inv,row)+Math.round(n(state.tradeCoinEditDeltaSats));
         if($('tradeCoinTarget'))$('tradeCoinTarget').value=(alvoSats/1e8).toFixed(8);
       }
     }
@@ -8569,11 +8606,15 @@ function filterTradeRange(rows){
     const sbCoin=$('saveTradeBtn');
     const erroCoin=function(msg){el.textContent=msg;el.className='form-help tax-warn';if(sbCoin)sbCoin.disabled=true};
     const pos=tradeCoinPosition_();
+    // 200: quantidade atual exibida vem dos sats gravados (a soma em
+    // float do calculatePosition derivava 1 sat no legado).
+    const posSats=pos?tradePositionSats_(canonInvestorClient_(privInputVal_($('tradeInvestor'))),n($('tradeRow').value)||0):0;
+    if(pos)pos.qty=posSats/1e8;
     if($('tradeCoinCurrent'))$('tradeCoinCurrent').value=pos?pos.qty.toFixed(8)+' BTC':'—';
     if($('tradeCoinAvg'))$('tradeCoinAvg').value=pos?money(pos.avg,'USD'):'—';
     if(!pos){erroCoin('Selecione o investidor para ajustar a quantidade.');return}
     const raw=privInputVal_($('tradeCoinTarget'));
-    if(String(raw).trim()===''){el.textContent='';el.className='form-help';if(sbCoin)sbCoin.disabled=false;return}
+    if(String(raw).trim()===''){el.textContent='';el.className='form-help';sbCoin.disabled=_ledgerSaveInflight;return}
     const parsed=parseNum_(raw);if(!parsed.ok){erroCoin(parsed.error);return}
     // 194: alvo inválido mostra o ERRO na prévia (antes, Math.max(0,...)
     // clampava alvo negativo para 0 e a prévia dizia "vai remover
@@ -8581,24 +8622,25 @@ function filterTradeRange(rows){
     // válido (taxas/poeira) desde que o saldo final não fique negativo.
     if(parsed.value<0){erroCoin('A quantidade não pode ser negativa.');return}
     if(Math.abs(parsed.value*1e8-Math.round(parsed.value*1e8))>1e-4){erroCoin('A quantidade deve ser múltiplo de 1 satoshi (no máximo 8 casas decimais).');return}
-    // 198: delta em satoshis inteiros, igual ao servidor.
-    const alvo=parsed.value,deltaSats=Math.round(alvo*1e8)-Math.round(pos.qty*1e8),delta=deltaSats/1e8;
+    // 198/200: delta em satoshis inteiros gravados, igual ao servidor.
+    const alvo=parsed.value,deltaSats=Math.round(alvo*1e8)-posSats,delta=deltaSats/1e8;
     const editRowCoin=n($('tradeRow')&&$('tradeRow').value);
     const invAtual=canonInvestorClient_(privInputVal_($('tradeInvestor')));
     const invOrigem=String(state.tradeCoinEditOrigin||'');
     const movendo=!!(editRowCoin>0&&invOrigem&&invAtual&&invAtual!==invOrigem);
     if(movendo){
       const posOrigemSem=tradePosition_(invOrigem,editRowCoin);
-      if(posOrigemSem.qty<-0.5e-8){erroCoin('Remover o ajuste deixaria '+invOrigem+' com saldo negativo. Mantenha o investidor ou ajuste as operações dele antes.');return}
+      // 200: saldo da origem sem o ajuste em sats gravados.
+      if(tradePositionSats_(invOrigem,editRowCoin)<0){erroCoin('Remover o ajuste deixaria '+invOrigem+' com saldo negativo. Mantenha o investidor ou ajuste as operações dele antes.');return}
     }
     if(deltaSats===0){
-      if(editRowCoin>0){if(sbCoin)sbCoin.disabled=false;el.className='form-help tax-warn';el.textContent='Salvar remove este ajuste: a posição volta a '+btc8_(pos.qty)+' BTC.';return}
+      if(editRowCoin>0){sbCoin.disabled=_ledgerSaveInflight;el.className='form-help tax-warn';el.textContent='Salvar remove este ajuste: a posição volta a '+btc8_(pos.qty)+' BTC.';return}
       erroCoin('A quantidade já é essa.');return}
-    if(sbCoin)sbCoin.disabled=false;
+    sbCoin.disabled=_ledgerSaveInflight;
     el.className='form-help';
     const sats=Math.round(Math.abs(delta)*1e8).toLocaleString('pt-BR');
     const deltaCusto=pos.avg*delta;
-    el.textContent=(delta>0?'Vai adicionar ':'Vai remover ')+btc8_(Math.abs(delta))+' BTC ('+sats+' sats) · PM mantido '+money(pos.avg,'USD')+' · custo '+(deltaCusto>=0?'+':'-')+money(Math.abs(deltaCusto),'USD')+'.'+(movendo?' Ajuste movido de '+invOrigem+' para '+invAtual+': '+invOrigem+' fica com '+btc8_(tradePosition_(invOrigem,editRowCoin).qty)+' BTC.':'');
+    el.textContent=(delta>0?'Vai adicionar ':'Vai remover ')+btc8_(Math.abs(delta))+' BTC ('+sats+' sats) · PM mantido '+money(pos.avg,'USD')+' · custo '+(deltaCusto>=0?'+':'-')+money(Math.abs(deltaCusto),'USD')+'.'+(movendo?' Ajuste movido de '+invOrigem+' para '+invAtual+': '+invOrigem+' fica com '+btc8_(tradePositionSats_(invOrigem,editRowCoin)/1e8)+' BTC.':'');
   }
   async function saveTradeCoin(){
     if(!validarCorpoTrade_())return;
@@ -8611,8 +8653,8 @@ function filterTradeRange(rows){
     if(parsed.value<0){toast('A quantidade não pode ser negativa.','error');return}
     if(Math.abs(parsed.value*1e8-Math.round(parsed.value*1e8))>1e-4){toast('A quantidade deve ser múltiplo de 1 satoshi (no máximo 8 casas decimais).','error');return}
     const pos=tradeCoinPosition_();
-    if(pos&&Math.round(parsed.value*1e8)===Math.round(pos.qty*1e8)&&!n($('tradeRow').value)){toast('A quantidade já é essa.','error');return}
-    btn.disabled=true;btn.textContent='Salvando…';
+    if(pos&&Math.round(parsed.value*1e8)===tradePositionSats_(inv,n($('tradeRow').value)||0)&&!n($('tradeRow').value)){toast('A quantidade já é essa.','error');return}
+    if(!travarSaveLedger_())return;
     // 198: opId estável da abertura + retrato da linha editada. Se o
     // conteúdo mudar após uma tentativa sem confirmação, é outra
     // operação (opId novo); mesmo conteúdo reusa o opId.
@@ -8663,8 +8705,7 @@ function filterTradeRange(rows){
       const esperadoQ=res&&res.position?n(res.position.quantityBtc):null;
       const confirmado=await refreshVerificado_(res,function(){
         if(esperadoQ===null)return true;
-        const pos2=tradePosition_(inv,0);
-        return Math.abs(n(pos2.qty)-esperadoQ)<1e-8;
+        return Math.abs(tradePositionSats_(inv,0)/1e8-esperadoQ)<1e-8;
       });
       state.tradeOp='coin';const opSel=$('tradeOpFilter');if(opSel){syncTradeOpOptions_();opSel.value='coin'}renderTrades();
       toast(confirmado?res.message:'Ajuste gravado, mas a tela não confirmou a nova quantidade. Recarregue a página.',confirmado?'ok':'error');
@@ -8675,15 +8716,15 @@ function filterTradeRange(rows){
         if(i>0)await new Promise(function(r){setTimeout(r,800*i)});
         const rec=await refreshData(true,true,true);
         if(!rec)continue;
-        const posC=tradePosition_(inv,0);
-        if(Math.abs(n(posC.qty)-parsed.value)<1e-8)confirmadoCatch=true;
+        if(Math.abs(tradePositionSats_(inv,0)/1e8-parsed.value)<1e-8)confirmadoCatch=true;
       }
       if(confirmadoCatch){closeModal('tradeModal');state.tradeOp='coin';const opSel2=$('tradeOpFilter');if(opSel2){syncTradeOpOptions_();opSel2.value='coin'}renderTrades()}
       toast(confirmadoCatch?'A resposta se perdeu, mas a tela confirmou a nova quantidade de BTC.':e.message,confirmadoCatch?'ok':'error');
     }
-    finally{btn.disabled=false;rotuloSaveTrade_(true)}
+    finally{destravarSaveLedger_()}
   }
   function saveTrade(){
+    if(_ledgerSaveInflight)return;
     if(!validarCorpoTrade_())return;
     if(isCoinTrade_()){saveTradeCoin();return}
     const btn=$('saveTradeBtn'),isSell=$('tradeType').value==='sell',rawOrigin=$('tradeOrigin').value,special=(!isSell&&rawOrigin==='CaixaEspecial'),origin=isSell?'Novo':(rawOrigin==='CaixaEspecial'?'Caixa':rawOrigin),payload={row:n($('tradeRow').value)||undefined,date:$('tradeDate').value,type:$('tradeType').value,currency:$('tradeCurrency').value,price:0,amount:0,investor:canonInvestorClient_(privInputVal_($('tradeInvestor'))),irpf:!!($('tradeIrpf')&&$('tradeIrpf').checked),origin:origin,special:special,requestId:state.tradeRequestId||undefined};
@@ -8822,7 +8863,7 @@ function filterTradeRange(rows){
     executarSaveTrade(payload,btn);
   }
   async function executarSaveTrade(payload,btn){
-    btn.disabled=true;btn.textContent='Salvando…';
+    if(!travarSaveLedger_())return;
     // 198: mesmo conteúdo reusa o opId (retry idempotente); conteúdo
     // alterado após tentativa sem confirmação é outra operação.
     const opKeyTrade=JSON.stringify({r:payload.row||0,d:payload.date,t:payload.type,c:payload.currency,p:payload.price,a:payload.amount,i:payload.investor,o:payload.origin,s:!!payload.special,ir:!!payload.irpf,f:payload.fx});
@@ -8895,7 +8936,7 @@ function filterTradeRange(rows){
         toast('A movimentação salva ficaria fora do filtro de '+partes.join(' / ')+'; ajustei '+acoes.join(' e ')+' para você vê-la.');
       }
     }catch(e){guardarOpLedgerPendente_(null);toast(e.message,'error')}
-    finally{btn.disabled=false;rotuloSaveTrade_(true)}
+    finally{destravarSaveLedger_()}
   }
   // 190: a confirmação de exclusão nomeia o registro exato — data,
   // operação, valor/quantidade e investidor — para não apagar a linha
@@ -8959,7 +9000,8 @@ function filterTradeRange(rows){
     openModal('confirmModal');
     $('confirmDeleteBtn').onclick=async()=>{
       const btn=$('confirmDeleteBtn');
-      if(btn.disabled)return;
+      if(btn.disabled||_ledgerSaveInflight)return;
+      _ledgerSaveInflight=true;
       btn.disabled=true;btn.textContent='Excluindo…';
       // 198: opId da exclusão — resposta perdida confirma pelo status,
       // nunca apaga outra linha num retry.
@@ -8990,7 +9032,7 @@ function filterTradeRange(rows){
         const info=$('confirmText');
         if(info)info.textContent=e.message;
       }
-      finally{btn.disabled=false;btn.textContent='Excluir'}
+      finally{_ledgerSaveInflight=false;btn.disabled=false;btn.textContent='Excluir'}
     };
   }
 
@@ -11241,7 +11283,7 @@ let _settingsPrefetched = false;
     if(gen&&gen!==_refreshGen)return false;
     if(!aplicarDadosDashboard_(_novoData,primeiraCarga))return false;
     if(splash)await aguardarRevelacao_();
-    loaded=true;}catch(error){if(gen&&gen!==_refreshGen)return false;if(window.__pararWatchdog)window.__pararWatchdog();if(_restoreEmAndamento)return false;const message='Falha ao carregar: '+error.message;toast(message,'error');if(window.__resumoCachePintado){const rb=$('resumoBadge');if(rb){rb.textContent='Sem conexão · toque para tentar de novo';rb.style.cursor='pointer';rb.onclick=function(){rb.textContent='Atualizando…';refreshData(true,true,true)};}}else if(window.showBootError)window.showBootError(message)}finally{if(splash&&(!gen||gen===_refreshGen)){if(loaded){progressoFim();setTimeout(function(){$('loading').classList.add('hidden')},160)}else{$('loading').classList.add('hidden')}}}return loaded;}
+    loaded=true;}catch(error){if(gen&&gen!==_refreshGen)return false;if(window.__pararWatchdog)window.__pararWatchdog();if(_restoreEmAndamento)return false;const message='Falha ao carregar: '+error.message;toast(message,'error');if(window.__resumoCachePintado){const rb=$('resumoBadge');if(rb){rb.textContent='Sem conexão · toque para tentar de novo';rb.style.cursor='pointer';rb.onclick=function(){rb.textContent='Atualizando…';refreshData(true,true,true)};}}else if(window.showBootError&&!state.data)window.showBootError(message)}finally{if(splash&&(!gen||gen===_refreshGen)){if(loaded){progressoFim();setTimeout(function(){$('loading').classList.add('hidden')},160)}else{$('loading').classList.add('hidden')}}}return loaded;}
   // 195: qualquer mutação invalida os snapshots dos modais: o Histórico
   // Aave passa a buscar fresco (sem exibir o snapshot anterior) e os
   // modais abertos de caixa/especial são repintados com o estado novo.
