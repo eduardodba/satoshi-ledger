@@ -547,6 +547,12 @@
     .cr-card.mine .k{color:var(--blue)}
     .cr-card.now{background:color-mix(in srgb,var(--text) 6%,var(--surface-2))}
     @media(max-width:820px){ .cr-mob{display:block} .cr-mob-rail,.cr-mob-scale{display:none} }
+    /* Skeleton do boot frio: valores só aparecem com dados autoritativos */
+    .skel-wrap{display:grid;gap:10px;padding:14px 2px}
+    .skel-bar{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--surface-2) 25%,color-mix(in srgb,var(--text) 10%,var(--surface-2)) 50%,var(--surface-2) 75%);background-size:200% 100%;animation:skelPulse 1.2s ease-in-out infinite}
+    .skel-bar.w40{width:40%}.skel-bar.w65{width:65%}.skel-bar.w85{width:85%}
+    .skel-msg{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;font-weight:600}
+    @keyframes skelPulse{0%{background-position:200% 0}100%{background-position:-200% 0}}
     /* DCA — tooltip das semanas no ciclo */
     .dca-a-ticks{position:relative}
     .dca-a-ticks i{cursor:default}
@@ -1906,6 +1912,18 @@
   function novoRequestId_(){try{return crypto.randomUUID()}catch(e){return 'r'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)}}
   function todayIso(){const d=new Date(),off=d.getTimezoneOffset();return new Date(d-off*60000).toISOString().slice(0,10)}
   function parseDate(s){return new Date(String(s).slice(0,10)+'T12:00:00')}
+  // Data ISO estrita (177): ano com exatamente 4 dígitos e dia real no
+  // calendário (31/02, 29/02 em ano não bissexto e mês 13 não passam).
+  // A comparação de strings aceitava ano de 5 dígitos ("12026-01-01"
+  // ordena antes de "2026-...") e aplicava um período quebrado.
+  function dataIsoValida_(s){
+    const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||''));
+    if(!m)return false;
+    const y=+m[1],mo=+m[2],d=+m[3];
+    if(y<1900||mo<1||mo>12||d<1||d>31)return false;
+    const dt=new Date(Date.UTC(y,mo-1,d));
+    return dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d;
+  }
   function fmtDate(s){return parseDate(s).toLocaleDateString('pt-BR')}
   function plural_(n,sing,plur){return n+' '+(n===1?sing:plur)}
   function z0_(v,dec){const r=Math.round(n(v)*Math.pow(10,dec))/Math.pow(10,dec);return r===0?0:r}
@@ -3367,7 +3385,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     if($('aaveHistoryBtn'))$('aaveHistoryBtn').style.display='inline-flex';
     if($('aaveCancelPendingBtn'))$('aaveCancelPendingBtn').style.display=(state.data&&state.data.aavePending)?'inline-flex':'none';
     if($('aaveEditBtn'))$('aaveEditBtn').style.display=c?'inline-flex':'none';
-    if($('aavePayBtn'))$('aavePayBtn').style.display=c?'inline-flex':'none';
+    if($('aavePayBtn')){$('aavePayBtn').style.display=c?'inline-flex':'none';$('aavePayBtn').disabled=false}
     if(!c){
       if(state.investor!=='all'){
         // Visão filtrada também cadastra: o botão aparece mesmo sem
@@ -3407,6 +3425,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const fxPendCard=c.lots.some(l=>!(fxCustoLoteAave_(l)>0));
     const fxCardTxt=(n(c.fx)>0?n(c.fx):(n(state.data.market&&state.data.market.usdBrl)||0)).toFixed(4).replace('.',',');
     el.innerHTML='<article class="av-card">'+
+      (state._aaveAvisoRefresh?'<div class="form-help tax-warn" style="margin:0 0 8px">⚠ A operação foi registrada, mas a tela não confirmou os dados novos. Os valores abaixo são os da resposta do servidor. Recarregue antes de liquidar de novo. <button type="button" class="soft-btn" onclick="aaveRecarregarAviso_()">Recarregar agora</button></div>':'')+
       (fxPendCard?'<div class="form-help tax-warn" style="margin:0 0 8px">⚠ Câmbio histórico de lote pendente: o custo em R$ aguarda a PTAX da data do lote (não usamos o câmbio de hoje).</div>':'')+
       '<div class="av-kpis">'+
         '<div class="av-c"><div class="av-lb">Resultado se quitar hoje (P&L) '+q('Como sai a conta\n\nEquity hoje (colateral − dívida): '+money(c.equityUsd,cur)+'\nPrincipal total emprestado: '+money(c.principalTotal,cur)+'\nCusto original do colateral: '+money(c.costOrigUsd,cur)+'\n\nResultado do ciclo = equity + principal total − custo original = '+money(c.resultUsd,cur)+'\n(já desconta juros pagos nas parciais; o percentual é sobre o capital próprio = custo original − principal total)\n\nCâmbio-base: em R$, este cartão converte o resultado em US$ pelo câmbio atual (hoje R$ '+fxCardTxt+'/US$) — é a foto de “se quitar hoje”. No histórico, cada ciclo congela o câmbio do evento: equity e principal no câmbio da liquidação e custo no câmbio histórico do lote. Por isso o Lucro em R$ do histórico difere deste P&L em R$, mesmo com a mesma fórmula em US$. O BTC ao lado é o resultado em US$ ÷ preço de hoje; no histórico, o Lucro BTC usa o preço do evento.')+'</div>'+
@@ -3863,7 +3882,10 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   // a operação (lotes + principal + taxa; a dívida anda com os juros).
   function aaveAssinatura_(loan){
     if(!loan)return 'null';
-    return JSON.stringify({lots:(loan.lots||[]).map(function(l){return [l.id||'',l.date||'',n(l.btc),Math.round(n(l.usd)*100)/100,l.investor||'',l.source||'novo',l.supplyPairId||'',Math.round(n(l.fx)*10000)/10000]}),borrowed:Math.round(n(loan.borrowedUsd)*100)/100,rate:n(loan.rate),openedAt:loan.openedAt||'',partials:(loan.partials||[]).map(function(p){return p.id||''})});
+    // Sem o câmbio do lote na assinatura (178): o servidor carimba o
+    // câmbio na leitura, então resposta e recarga divergiam só pelo
+    // carimbo e a confirmação da parcial falhava com falso alarme.
+    return JSON.stringify({lots:(loan.lots||[]).map(function(l){return [l.id||'',l.date||'',n(l.btc),Math.round(n(l.usd)*100)/100,l.investor||'',l.source||'novo',l.supplyPairId||'']}),borrowed:Math.round(n(loan.borrowedUsd)*100)/100,rate:n(loan.rate),openedAt:loan.openedAt||'',partials:(loan.partials||[]).map(function(p){return p.id||''})});
   }
   // Câmbio de lote ainda não carimbado pelo servidor: qualquer capital
   // em R$ derivado dele estaria transitório/errado. O refresh verificado
@@ -3883,6 +3905,11 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     if(res&&Object.prototype.hasOwnProperty.call(res,'aaveLoan'))state.data.aaveLoan=res.aaveLoan;
     if(res&&res.aaveHistory)state.data.aaveHistory=res.aaveHistory;
     if(res&&Object.prototype.hasOwnProperty.call(res,'aavePending'))state.data.aavePending=!!res.aavePending;
+    // Estado pós-operação da resposta (178): se uma leitura de refresh
+    // vier stale (gerada antes da gravação), a tela volta a ESTE estado,
+    // nunca ao empréstimo anterior à operação.
+    state._aaveRespState={aaveLoan:state.data.aaveLoan?JSON.parse(JSON.stringify(state.data.aaveLoan)):null,aaveHistory:state.data.aaveHistory?JSON.parse(JSON.stringify(state.data.aaveHistory)):state.data.aaveHistory,aavePending:!!state.data.aavePending,contributions:(res&&Array.isArray(res.contributions))?JSON.parse(JSON.stringify(res.contributions)):null,cash:(res&&res.cash)?JSON.parse(JSON.stringify(res.cash)):null};
+    state._aaveAvisoRefresh=false;
     // Com o ledger da resposta (movimentações + caixa pós-operação), a
     // tela inteira já fica consistente na hora: posição, caixa, fiscal e
     // listas refletem a operação sem esperar a recarga. Sem ledger
@@ -3902,6 +3929,18 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   // Recarrega e CONFERE se os dados novos já trazem o empréstimo esperado;
   // se a leitura vier stale (gerada antes da gravação), tenta uma segunda
   // leitura fresca. Só devolve true com o painel confirmado.
+  async function aaveRecarregarAviso_(){
+    const ok=await refreshData(true,true,true);
+    if(ok){state._aaveAvisoRefresh=false;state._aaveRespState=null;render()}
+  }
+  function reaplicarAaveResp_(){
+    const r=state._aaveRespState;if(!r||!state.data)return;
+    state.data.aaveLoan=r.aaveLoan?JSON.parse(JSON.stringify(r.aaveLoan)):null;
+    if(r.aaveHistory)state.data.aaveHistory=JSON.parse(JSON.stringify(r.aaveHistory));
+    state.data.aavePending=!!r.aavePending;
+    if(r.contributions)state.data.contributions=JSON.parse(JSON.stringify(r.contributions));
+    if(r.cash)state.data.cash=JSON.parse(JSON.stringify(r.cash));
+  }
   async function refreshAaveVerificado_(res,confere){
     const esperado=res&&Object.prototype.hasOwnProperty.call(res,'aaveLoan')?aaveAssinatura_(res.aaveLoan):null;
     const geradoEm=res&&res.generatedAt?String(res.generatedAt):'';
@@ -3916,8 +3955,10 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       if(!ok)continue;
       algumaLeitura=true;
       // Leitura gerada ANTES da resposta do salvamento é stale mesmo com
-      // assinatura igual (ex.: só o preço/fx do lote mudou).
-      if(geradoEm&&state.data&&state.data.generatedAt&&String(state.data.generatedAt)<geradoEm)continue;
+      // assinatura igual (ex.: só o preço/fx do lote mudou). A leitura
+      // stale já substituiu state.data: volta ao estado da resposta
+      // para a tela nunca regredir ao empréstimo anterior (178).
+      if(geradoEm&&state.data&&state.data.generatedAt&&String(state.data.generatedAt)<geradoEm){reaplicarAaveResp_();continue}
       // Lote sem câmbio carimbado: aguarda a próxima leitura antes de
       // exibir/confirmar — o capital transitório sem o custo do
       // colateral restante não aparece (142).
@@ -3928,8 +3969,11 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const bate=esperado!==null?aaveAssinatura_(state.data&&state.data.aaveLoan)===esperado:(typeof confere==='function'?!!confere(state.data):false);
       // Pendente só bloqueia se a assinatura divergir: com a leitura fresca
       // batendo, os KPIs já refletem a operação.
-      if(bate){state._aaveSnap=null;state._segurarRenderAaveFx=false;render();return true}
+      if(bate){state._aaveSnap=null;state._aaveRespState=null;state._aaveAvisoRefresh=false;state._segurarRenderAaveFx=false;render();return true}
       if(state.data&&state.data.aavePending)continue;
+      // Leitura fresca mas divergente da operação: não exibe o estado
+      // divergente como se fosse o atual; mantém o da resposta.
+      reaplicarAaveResp_();
     }
     }finally{state._segurarRenderAaveFx=false}
     // Sem nenhuma leitura bem-sucedida, desfaz a aplicação otimista:
@@ -3940,8 +3984,11 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       if(state._aaveSnap.cash)state.data.cash=state._aaveSnap.cash;
       render();
     }else if(algumaLeitura){
-      // Exibe a leitura mais nova já aplicada (o render ficou segurado
-      // durante a espera do câmbio; o aviso de câmbio pendente aparece).
+      // Não confirmou: mantém o estado pós-operação da resposta (nunca
+      // o empréstimo anterior) e mostra aviso visível na seção Aave
+      // com botão de recarregar (178) — o toast sozinho some.
+      reaplicarAaveResp_();
+      state._aaveAvisoRefresh=true;
       render();
     }
     state._aaveSnap=null;
@@ -4449,6 +4496,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     state.aaveRetroCtx=null;
     $('aavePayIrpf').checked=false;
     state.aavePartialRequestId=novoRequestId_();
+    const btnPay=$('aavePayConfirmBtn');if(btnPay)btnPay.disabled=false;
     updateAavePayPreview();
     openModal('aavePayModal');
   }
@@ -4799,8 +4847,10 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     renderGoalGauge(goalQty,goal,goalPct,remaining);
     renderGoalComposition_(p.qty,aq);
     $('livePrice').textContent='BTC '+money(state.data.market.btcUsd,'USD');
-    $('marketSource').textContent=halvingLabel(state.data.halving);
-    if($('marketSource')&&state.data.halving){
+    // Sem halving autoritativo, o selo fica em "Calculando halving…":
+    // dias/data da estimativa fixa não aparecem como se fossem reais.
+    $('marketSource').textContent=halvingAutoritativo_()?halvingLabel(state.data.halving):'Calculando halving…';
+    if($('marketSource')&&state.data.halving&&halvingAutoritativo_()){
       const h=state.data.halving;
       const det=[halvingDateTxt(h)];
       if(h.halvingBlock)det.push('bloco '+Number(h.halvingBlock).toLocaleString('pt-BR'));
@@ -5206,7 +5256,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     // Caixas "Leitura inteligente" e "Risco & eficiência" removidas a pedido do usuário.
     if(!$('insights')&&!$('riskGrid'))return;
     const p=state.view.position,s=state.view.stats,o=state.data.onchain||{},h=state.data.halving||{},spot=state.data.market.btcUsd,latest=state.view.monthly.at(-1),items=[];
-    if(Number.isFinite(Number(h.days))){const target=halvingDate(h),blocks=h.blocksRemaining!==null&&h.blocksRemaining!==undefined?` · ${n(h.blocksRemaining).toLocaleString('pt-BR')} blocos restantes`:'';items.push({icon:'⧗',title:'Próximo halving',text:`${halvingLabel(h)}${target?' · estimativa em '+target:''}${blocks}.`,explanation:h.status==='live'?'Calculado pela altura atual da rede até o próximo múltiplo de 210.000 blocos, usando cerca de 10 minutos por bloco.':'Estimativa automática baseada no halving do bloco 840.000 e em ciclos de 210.000 blocos a aproximadamente 10 minutos cada.'})}
+    if(halvingAutoritativo_()&&Number.isFinite(Number(h.days))){const target=halvingDate(h),blocks=h.blocksRemaining!==null&&h.blocksRemaining!==undefined?` · ${n(h.blocksRemaining).toLocaleString('pt-BR')} blocos restantes`:'';items.push({icon:'⧗',title:'Próximo halving',text:`${halvingLabel(h)}${target?' · estimativa em '+target:''}${blocks}.`,explanation:h.status==='live'?'Calculado pela altura atual da rede até o próximo múltiplo de 210.000 blocos, usando cerca de 10 minutos por bloco.':'Estimativa automática baseada no halving do bloco 840.000 e em ciclos de 210.000 blocos a aproximadamente 10 minutos cada.'})}
     if(p.avg)items.push({icon:spot>=p.avg?'↗':'↘',title:spot>=p.avg?'Posição acima do preço médio':'Preço abaixo do seu custo',text:`O BTC está ${Math.abs((spot/p.avg-1)*100).toFixed(1)}% ${spot>=p.avg?'acima':'abaixo'} do preço médio de ${money(p.avg,'USD')}${p.avgBrl?` (${directMoney(p.avgBrl,'BRL')})`:''}.`,explanation:'Compara a cotação atual com o custo médio remanescente: (preço atual ÷ preço médio − 1) × 100.'});
     if(s.monthsToGoal!==null&&s.remainingBtc>0)items.push({icon:'◈',title:'Projeção da meta',text:`No ritmo de ${s.btcPerMonth.toFixed(4)} BTC/mês, faltam ~${Math.ceil(s.monthsToGoal)} meses para ${s.goalBtc} BTC.`,explanation:'Estimativa linear: BTC que falta para a meta ÷ média de BTC acumulada por mês desde o primeiro aporte.'});
     if(s.avgBuy>0)items.push({icon:'∿',title:'Disciplina de DCA',text:`${plural_(p.buys,'compra','compras')} · aporte médio de ${money(s.avgBuy,'USD')} e ritmo de ${money(s.monthlyPace,'USD')}/mês em ${plural_(Math.round(s.holdingMonths),'mês','meses')}.`,explanation:'Aporte médio = total comprado ÷ número de compras. Ritmo mensal = total comprado ÷ meses desde o primeiro aporte.'});
@@ -6047,7 +6097,51 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     };
   }
 
+  // ---- Boot frio: halving autoritativo -----------------------------------
+  // A estimativa fixa (deterministic-date) desloca a janela do DCA e
+  // pintava semana/BTC/PM transitórios errados na primeira carga. Sem
+  // halving autoritativo (ao vivo ou cache validado), a seção fica em
+  // skeleton e a fase 2 busca o halving real + planos remontados.
+  function halvingAutoritativo_(){
+    const h=state.data&&state.data.halving;
+    return !!(h&&h.targetDate&&h.autoritativo!==false&&h.source!=='deterministic-date');
+  }
+  let _halvingFase2Promise=null,_halvingFase2Tentativas=0;
+  function garantirHalvingAutoritativo_(){
+    if(halvingAutoritativo_()||_halvingFase2Promise)return;
+    _halvingFase2Tentativas++;
+    _halvingFase2Promise=gas('refreshHalvingPlan').then(function(r){
+      _halvingFase2Promise=null;
+      if(!r||!state.data)return;
+      if(r.halving)state.data.halving=r.halving;
+      if(r.accumulationPlan)state.data.accumulationPlan=r.accumulationPlan;
+      if(r.sellPlan)state.data.sellPlan=r.sellPlan;
+      if(halvingAutoritativo_()){render();return}
+      // Fontes fora do ar: tenta de novo em 30s (máx. 3), sem pintar valores.
+      if(_halvingFase2Tentativas<3)setTimeout(function(){garantirHalvingAutoritativo_()},30000);
+      else renderDcaSkeleton_(true);
+    }).catch(function(){
+      _halvingFase2Promise=null;
+      if(_halvingFase2Tentativas<3)setTimeout(function(){garantirHalvingAutoritativo_()},30000);
+      else renderDcaSkeleton_(true);
+    });
+  }
+  function renderDcaSkeleton_(indisponivel){
+    const section=$('dca'),nav=$('navDca'),navM=$('navDcaMobile'),box=$('dcaPlan');
+    if(section)section.classList.remove('hidden');
+    if(nav)nav.classList.remove('hidden');
+    if(navM)navM.classList.remove('hidden');
+    destroyChart('dca');destroyChart('sell');
+    if(!box)return;
+    box.innerHTML='<div class="skel-wrap" aria-busy="true"><div class="skel-bar w40"></div><div class="skel-bar w85"></div><div class="skel-bar w65"></div>'+
+      (indisponivel
+        ? '<div class="skel-msg"><span>A estimativa do halving está indisponível agora; os valores do DCA aparecem quando ela voltar.</span><button type="button" class="soft-btn" onclick="tentarHalvingDeNovo_()">Tentar de novo</button></div>'
+        : '<div class="skel-msg"><span>Calculando a janela do halving…</span></div>')+
+      '</div>';
+  }
+  function tentarHalvingDeNovo_(){_halvingFase2Tentativas=0;renderDcaSkeleton_(false);garantirHalvingAutoritativo_()}
   function renderDca(){
+    if(state.data&&!halvingAutoritativo_()){renderDcaSkeleton_(_halvingFase2Tentativas>=3&&!_halvingFase2Promise);garantirHalvingAutoritativo_();return}
     let dca=state.view&&state.view.dca,plan=dcaPlanForInvestor_(state.data&&state.data.accumulationPlan);
     const sp=dcaSellPlanForInvestor_(state.data&&state.data.sellPlan);
     const section=$('dca'),nav=$('navDca'),navM=$('navDcaMobile');
@@ -6855,7 +6949,7 @@ function filterTradeRange(rows){
   function bindExplainers(){document.addEventListener('click',event=>{const button=event.target.closest('.card-info');if(button){event.preventDefault();event.stopPropagation();const card=button.closest('.explainable-card'),open=!card.classList.contains('explainer-open');closeExplainers(card);setExplainerOpen(card,open);if(!open)button.blur();return}if(!event.target.closest('.explainable-card'))closeExplainers()});document.addEventListener('keydown',event=>{if(event.key==='Escape'){closeExplainers();if(document.activeElement?.classList.contains('card-info'))document.activeElement.blur()}})}
   function populateFilters(){const investors=[...new Set((state.data.contributions||[]).filter(t=>!isAdjustment(t)&&!isCoinAdjustment(t)).map(t=>t.investor))].sort();$('investorFilter').innerHTML='<option value="all">Todos</option>'+investors.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');$('investorList').innerHTML=investors.map(x=>`<option value="${esc(x)}">`).join('')}
   function salvarContexto_(){try{localStorage.setItem('satoshi-contexto',JSON.stringify({v:2,currency:state.currency,period:state.period,rangeStart:state.rangeStart,rangeEnd:state.rangeEnd,investor:state.investor,dcaCycleYear:state.dcaCycleYear,tradeOp:state.tradeOp,tradeRange:state.tradeRange,tradeRangeStart:state.tradeRangeStart,tradeRangeEnd:state.tradeRangeEnd}))}catch(e){}}
-  function restaurarContexto_(){try{const c=JSON.parse(localStorage.getItem('satoshi-contexto')||'null');if(!c)return;if(['USD','BRL','BTC'].includes(c.currency))state.currency=c.currency;if(c.period)state.period=String(c.period);state.rangeStart=c.rangeStart||null;state.rangeEnd=c.rangeEnd||null;if(c.investor)state.investor=String(c.investor);if(c.dcaCycleYear)state.dcaCycleYear=Number(c.dcaCycleYear)||null;/* Contexto legado (sem v2) pode ter gravado o antigo padrão "all" sem escolha explícita: a primeira carga pós-165 começa em "comuns"; escolhas novas persistem no v2. */if(Number(c.v)>=2&&['comum','all','buy','sell','new','cash','special','adjust','coin','supply','aave','settlement','parcial'].includes(c.tradeOp))state.tradeOp=c.tradeOp;if(['7','30','180','365','all','custom'].includes(String(c.tradeRange)))state.tradeRange=String(c.tradeRange);state.tradeRangeStart=c.tradeRangeStart||null;state.tradeRangeEnd=c.tradeRangeEnd||null;if(state.tradeRange==='custom'&&(!state.tradeRangeStart||!state.tradeRangeEnd))state.tradeRange='30'}catch(e){}}
+  function restaurarContexto_(){try{const c=JSON.parse(localStorage.getItem('satoshi-contexto')||'null');if(!c)return;if(['USD','BRL','BTC'].includes(c.currency))state.currency=c.currency;if(c.period)state.period=String(c.period);state.rangeStart=dataIsoValida_(c.rangeStart)?c.rangeStart:null;state.rangeEnd=dataIsoValida_(c.rangeEnd)?c.rangeEnd:null;if(state.period==='custom'&&(!state.rangeStart||!state.rangeEnd||state.rangeStart>state.rangeEnd)){state.period='all';state.rangeStart=null;state.rangeEnd=null}if(c.investor)state.investor=String(c.investor);if(c.dcaCycleYear)state.dcaCycleYear=Number(c.dcaCycleYear)||null;/* Contexto legado (sem v2) pode ter gravado o antigo padrão "all" sem escolha explícita: a primeira carga pós-165 começa em "comuns"; escolhas novas persistem no v2. */if(Number(c.v)>=2&&['comum','all','buy','sell','new','cash','special','adjust','coin','supply','aave','settlement','parcial'].includes(c.tradeOp))state.tradeOp=c.tradeOp;if(['7','30','180','365','all','custom'].includes(String(c.tradeRange)))state.tradeRange=String(c.tradeRange);state.tradeRangeStart=dataIsoValida_(c.tradeRangeStart)?c.tradeRangeStart:null;state.tradeRangeEnd=dataIsoValida_(c.tradeRangeEnd)?c.tradeRangeEnd:null;if(state.tradeRange==='custom'&&(!state.tradeRangeStart||!state.tradeRangeEnd||state.tradeRangeStart>state.tradeRangeEnd))state.tradeRange='30'}catch(e){}}
   function bindControls(){document.querySelectorAll('input[type=date]').forEach(function(el){el.lang='pt-BR'});document.querySelectorAll('#currencyFilter .seg-btn').forEach(b=>b.onclick=()=>{state.currency=b.dataset.value;setActive('currencyFilter',state.currency);salvarContexto_();render()});document.querySelectorAll('#periodFilter .seg-btn').forEach(b=>b.onclick=()=>{if(b.dataset.value==='custom'){openRangeModal();return}state.period=b.dataset.value;syncPeriodLabel();setActive('periodFilter',state.period);salvarContexto_();render()});$('investorFilter').onchange=e=>{state.investor=e.target.value;state.tradeLimit=40;salvarContexto_();render()};document.querySelectorAll('#tradeRangeFilter .seg-btn').forEach(b=>b.onclick=()=>{if(b.dataset.value==='custom'){openRangeModal('trade');return}state.tradeRange=b.dataset.value;state.tradeLimit=40;setActive('tradeRangeFilter',state.tradeRange);salvarContexto_();renderTrades()});const opSel=$('tradeOpFilter');if(opSel)opSel.onchange=e=>{state.tradeOp=e.target.value;state.tradeLimit=40;salvarContexto_();renderTrades()};
     // Range dentro da tela cheia: muda o período global (sincroniza dashboard) e redesenha.
     document.querySelectorAll('#chartFullRange .seg-btn').forEach(b=>b.onclick=()=>{if(b.dataset.value==='custom'){openRangeModal('chart');return}state.period=b.dataset.value;setActive('chartFullRange',state.period);setActive('periodFilter',state.period);syncPeriodLabel();salvarContexto_();render();renderFullChart()});
@@ -6880,12 +6974,15 @@ function filterTradeRange(rows){
     const today=todayIso();
     $('rangeStart').value=start||(state.data&&state.data.contributions&&state.data.contributions.length?state.data.contributions[0].date:today);
     $('rangeEnd').value=end||today;
+    $('rangeStart').min='1900-01-01';$('rangeStart').max=today;
+    $('rangeEnd').min='1900-01-01';$('rangeEnd').max=today;
     $('rangeHelp').textContent=isTrade?'Escolha o intervalo do histórico de movimentações.':(isChart?'Escolha o intervalo do gráfico em tela cheia.':'Escolha o intervalo que deseja analisar.');
     openModal('rangeModal');
   }
   function applyCustomRange(){
     const start=$('rangeStart').value,end=$('rangeEnd').value;
-    if(!start||!end){$('rangeHelp').textContent='Informe as duas datas.';return}
+    if(!start||!end){$('rangeHelp').textContent='Informe as duas datas completas e válidas (dia, mês e ano). Nada foi aplicado.';return}
+    if(!dataIsoValida_(start)||!dataIsoValida_(end)){$('rangeHelp').textContent='Data inválida: confira dia, mês e ano (ano com 4 dígitos, data existente). Nada foi aplicado.';return}
     if(start>end){$('rangeHelp').textContent='A data inicial deve ser anterior à final.';return}
     if(start>todayIso()){$('rangeHelp').textContent='Período inválido: a data inicial está no futuro.';return}
     const endOk=end>todayIso()?todayIso():end;
@@ -7865,6 +7962,10 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.5.57',d:'15/12',t:'Meta de 1 satoshi, PM fiscal e Novidades em dia',b:[
+      'Meta de 1 satoshi salva, reabre e persiste com 8 casas decimais.',
+      'Editar PM fiscal legível no PC e no celular, com botões dentro do cartão.',
+      'Novidades nunca ficam atrás da versão instalada.']},
     {v:'4.5.56',d:'14/12',t:'Novidades automáticas, ajuste de BTC e meta com total',b:[
       'Sobre → Novidades acompanha o CHANGELOG público automaticamente.',
       'Ajuste de quantidade BTC virou opção em Nova movimentação; o topo não mostra mais a quantidade com lápis.',
@@ -8871,28 +8972,48 @@ function filterTradeRange(rows){
     return 0;
   }
   function topoNovidades_(lista){return Array.isArray(lista)&&lista.length?String(lista[0].v||''):''}
-  function buscarNovidadesGithub_(){
-    // Cache em memória atrás da versão instalada não vale: busca de
-    // novo (force) para o topo trazer a versão que está rodando.
+  function novidadesAtrasadas_(){
+    // Lista (cache ou fallback) com topo atrás da versão instalada não
+    // pode ser pintada: no boot frio ela mostrava a versão anterior
+    // como se fosse a atual até o GitHub responder.
     const instalada=(state.data&&state.data.version)||'';
-    const cacheAtrasado=_novidadesCache&&instalada&&cmpVersao_(topoNovidades_(_novidadesCache),instalada)<0;
+    if(!instalada)return false;
+    return cmpVersao_(topoNovidades_(_novidadesCache||NOVIDADES),instalada)<0;
+  }
+  function renderNovidadesSkeleton_(){
+    const box=$('relList'); if(!box)return;
+    box.innerHTML='<div class="skel-wrap" aria-busy="true"><div class="skel-bar w40"></div><div class="skel-bar w85"></div><div class="skel-bar w65"></div><div class="skel-msg"><span>Carregando novidades…</span></div></div>';
+  }
+  function renderNovidadesIndisponivel_(){
+    const box=$('relList'); if(!box)return;
+    box.innerHTML='<div class="skel-wrap"><div class="skel-msg"><span>Não foi possível carregar as novidades agora.</span></div><div class="rel-more"><a href="' + REPO_GITHUB_URL + '/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Ver todas as atualizações no GitHub ↗</a></div></div>';
+  }
+  function buscarNovidadesGithub_(){
+    // Cache/fallback atrás da versão instalada não vale: busca de
+    // novo (force) para o topo trazer a versão que está rodando.
+    const cacheAtrasado=novidadesAtrasadas_();
     if(_novidadesCache&&!cacheAtrasado)return Promise.resolve(_novidadesCache);
     if(_novidadesGithubPromise)return _novidadesGithubPromise;
     _novidadesGithubPromise=gas('novidadesRecentes',!!cacheAtrasado).then(function(r){
       _novidadesGithubPromise=null;
       if(r&&r.ok&&Array.isArray(r.entries)&&r.entries.length){
-        // Mostra sempre a lista com o topo mais novo (GitHub x fallback).
+        // Mostra sempre a lista com o topo mais novo (GitHub x fallback),
+        // mas nunca uma lista atrás da versão instalada.
         const melhor=cmpVersao_(topoNovidades_(r.entries),topoNovidades_(NOVIDADES))>=0?r.entries:NOVIDADES;
+        const instalada=(state.data&&state.data.version)||'';
+        if(instalada&&cmpVersao_(topoNovidades_(melhor),instalada)<0){renderNovidadesIndisponivel_();return r}
         _novidadesCache=melhor;renderNovidades_(melhor);
-      }
+      }else if(novidadesAtrasadas_())renderNovidadesIndisponivel_();
       return r;
-    }).catch(function(){ _novidadesGithubPromise=null; return null; }); // sem rede/GitHub: fica o fallback estático
+    }).catch(function(){ _novidadesGithubPromise=null; if(novidadesAtrasadas_())renderNovidadesIndisponivel_(); return null; }); // sem rede/GitHub: fallback só se não estiver atrás da instalada
     return _novidadesGithubPromise;
   }
   function openReleaseNotes(){
     // Reabrir mantém a lista já sincronizada (cache em memória); sem
-    // cache, mostra o fallback imediato até o GitHub responder.
-    renderNovidades_(_novidadesCache||NOVIDADES);
+    // cache, o fallback só aparece se não estiver atrás da instalada —
+    // atrás, skeleton até o GitHub responder.
+    if(novidadesAtrasadas_())renderNovidadesSkeleton_();
+    else renderNovidades_(_novidadesCache||NOVIDADES);
     openModal('relModal');
     const sc=document.querySelector('#relModal .sobre-scroll');if(sc)sc.scrollTop=0;
     buscarNovidadesGithub_(); // atualiza com o CHANGELOG público, se responder
@@ -9164,6 +9285,7 @@ let _settingsPrefetched = false;
         _backupCache.destName = st && st.automatico ? st.automatico.name : 'Backup';
       }
       renderBackupPanel(st);
+      mostrarRestorePendente_();
     } catch (e) {
       box.innerHTML = '<div class="backup-result tax-warn">Não consegui carregar os backups: ' + esc(e.message) + '</div><div class="backup-card"><button type="button" class="soft-btn" onclick="loadBackupTab()">Tentar de novo</button></div>';
     }
@@ -9290,46 +9412,128 @@ let _settingsPrefetched = false;
     openModal('confirmModal');
   }
   let _restoreEmAndamento = false;
+  let _restoreOpPendente = null;
   function restoreAguardando_(box, dia){
     if (box) box.innerHTML = '<div class="backup-result">Restaurando ' + esc(dia) + '… aguarde. A tela será recarregada automaticamente ao concluir; não feche esta aba.</div>';
   }
-  function erroDeBloqueioRestore_(e){
+  function erroTransporteRestore_(e){
     const m = String(e && e.message ? e.message : e || '');
-    return /ocupad|bloque|lock|não respondeu em 3 minutos|timeout/i.test(m);
+    return /networkerror|http\s*0|failed to fetch|network|conex|não respondeu|timeout|ocupad|bloque|lock/i.test(m);
+  }
+  function novoRestoreOpId_(){
+    return 'restore-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+  function guardarRestorePendente_(pend){
+    _restoreOpPendente = pend || null;
+    try {
+      if (pend) localStorage.setItem('satoshi-restore-pendente-v1', JSON.stringify(pend));
+      else localStorage.removeItem('satoshi-restore-pendente-v1');
+    } catch (eStore) {}
+  }
+  function lerRestorePendente_(){
+    if (_restoreOpPendente) return _restoreOpPendente;
+    try {
+      const pend = JSON.parse(localStorage.getItem('satoshi-restore-pendente-v1') || 'null');
+      if (pend && pend.opId) { _restoreOpPendente = pend; return pend; }
+    } catch (eStore) {}
+    return null;
+  }
+  function restoreIncerto_(box){
+    const pend = lerRestorePendente_();
+    if (box) box.innerHTML = '<div class="backup-result tax-warn">A conexão caiu antes da confirmação da restauração' + (pend && pend.dia ? ' de ' + esc(pend.dia) : '') + '. <b>Não restaure de novo ainda:</b> o servidor pode já ter concluído. <button type="button" class="soft-btn" onclick="confirmarRestorePendente_()">Conferir restauração</button></div>';
+  }
+  function mostrarRestorePendente_(){
+    const pend = lerRestorePendente_();
+    if (!pend) return;
+    _restoreEmAndamento = true;
+    restoreIncerto_($('backupResult'));
+  }
+  async function consultarStatusRestore_(opId, tentativas){
+    const total = tentativas || 40;
+    let ultimo = null;
+    for (let i = 0; i < total; i++) {
+      if (i > 0) await new Promise(function(r){ setTimeout(r, 3000); });
+      try {
+        const st = await gas('statusRestauracao', opId);
+        ultimo = st;
+        if (st && (st.estado === 'ok' || st.estado === 'falha')) return st;
+      } catch (eStatus) {}
+    }
+    return ultimo;
+  }
+  async function concluirRestore_(r, dia, privacidadeAntesRestore, confirmadoPorStatus){
+    guardarRestorePendente_(null);
+    _restoreEmAndamento = false;
+    _settingsCache.auto=null;_settingsCache.autoPromise=null;_settingsCache.notif=null;try{localStorage.removeItem('satoshi-settings-v2')}catch(eStore){}
+    const recarregou = await refreshData(true,true);
+    reaplicarPrivacidade_(privacidadeAntesRestore);
+    const box = $('backupResult');
+    if (!r || !r.ok) {
+      if (box) box.innerHTML = '<div class="backup-result tax-warn">' + esc((r && r.mensagem) || 'Não foi possível restaurar.') + '</div>';
+      return false;
+    }
+    if (r.conferidoAgora === false) {
+      if (box) box.innerHTML = '<div class="backup-result tax-warn">O servidor concluiu a restauração, mas a contagem atual de Aportes (' + esc(r.linhasAportesAgora || 0) + ') não bate com a esperada (' + esc(r.linhasAportesEsperadas || 0) + '). Não restaure de novo sem conferir o dashboard e o backup de segurança.</div>';
+      return false;
+    }
+    toast(r.mensagem || 'Backup restaurado.');
+    await loadBackupTab('');
+    const box2=$('backupResult');
+    if(box2)box2.innerHTML='<div class="backup-result">'+esc(r.mensagem||'Backup restaurado.') + (confirmadoPorStatus ? ' A conexão tinha caído, mas o servidor confirmou a conclusão.' : '') + (recarregou ? '' : ' Recarregue a página para ver os dados restaurados.') + '</div>';
+    return true;
+  }
+  async function confirmarRestorePendente_(){
+    const pend = lerRestorePendente_();
+    if (!pend) return;
+    _restoreEmAndamento = true;
+    const box = $('backupResult'); restoreAguardando_(box, pend.dia || '');
+    const st = await consultarStatusRestore_(pend.opId, 40);
+    if (st && (st.estado === 'ok' || st.estado === 'falha')) {
+      await concluirRestore_(st, pend.dia || st.dia || '', !!pend.privacidadeAntesRestore, true);
+      return;
+    }
+    restoreIncerto_(box);
   }
   async function executarRestaurarBackupUI(dia, id){
-    if (_restoreEmAndamento) { restoreAguardando_($('backupResult'), dia); return; }
+    if (_restoreEmAndamento) { restoreIncerto_($('backupResult')); return; }
     _restoreEmAndamento = true;
     // O restore preserva a privacidade ATUAL da tela: o backup não pode
     // reaplicar "privacidade desligada" sobre o estado corrente (144).
     const privacidadeAntesRestore = state.privacy;
+    const opId = novoRestoreOpId_();
+    guardarRestorePendente_({ opId: opId, dia: dia, id: id, privacidadeAntesRestore: privacidadeAntesRestore, iniciadoEm: Date.now() });
     const box = $('backupResult'); restoreAguardando_(box, dia);
+    let terminal = false;
     try {
       let r = null;
       try {
-        r = await gasLong('restaurarBackup', dia, id);
+        r = await gasLong('restaurarBackup', dia, id, opId);
       } catch (eRestore) {
-        // Bloqueio/timeout durante a restauração não é falha do restore:
-        // confirma pela recarga verificada, sem erro falso (132).
-        if (!erroDeBloqueioRestore_(eRestore)) throw eRestore;
+        // A resposta pode se perder DEPOIS de o servidor concluir (ex.:
+        // NetworkError/HTTP 0). Nunca declarar erro nem repetir o restore
+        // sem consultar o status persistido da operação (179).
         restoreAguardando_(box, dia);
-        const confirmouBloqueio = await refreshVerificado_(null, function(dados){ return !!(dados && dados.contributions); });
-        reaplicarPrivacidade_(privacidadeAntesRestore);
-        if (!confirmouBloqueio) { if (box) box.innerHTML = '<div class="backup-result">Restauração em andamento… a tela ainda não confirmou. Aguarde alguns instantes e <button type="button" class="soft-btn" onclick="refreshData(true,true,true)">recarregue</button> para conferir.</div>'; return; }
-        toast('Backup restaurado.');
-        await loadBackupTab('');
-        const boxB=$('backupResult'); if(boxB)boxB.innerHTML='<div class="backup-result">Backup restaurado. ('+esc(dia)+')</div>';
+        const st = await consultarStatusRestore_(opId, 40);
+        if (st && (st.estado === 'ok' || st.estado === 'falha')) {
+          terminal = true;
+          await concluirRestore_(st, dia, privacidadeAntesRestore, true);
+          return;
+        }
+        if (!erroTransporteRestore_(eRestore) && st && st.estado !== 'desconhecido') throw eRestore;
+        restoreIncerto_(box);
         return;
       }
-      _settingsCache.auto=null;_settingsCache.autoPromise=null;_settingsCache.notif=null;try{localStorage.removeItem('satoshi-settings-v2')}catch(eStore){}
-      await refreshData(true,true);
+      terminal = true;
+      await concluirRestore_(r, dia, privacidadeAntesRestore, false);
+    } catch (e) {
+      // Qualquer falha inesperada depois do disparo também exige confirmação
+      // pelo status antes de qualquer nova tentativa de restauração.
+      restoreIncerto_(box);
+    }
+    finally {
+      if (terminal) _restoreEmAndamento = false;
       reaplicarPrivacidade_(privacidadeAntesRestore);
-      if (!r || !r.ok) { if (box) box.innerHTML = '<div class="backup-result tax-warn">' + esc((r && r.mensagem) || 'Não foi possível restaurar.') + '</div>'; return; }
-      toast(r.mensagem || 'Backup restaurado.');
-      await loadBackupTab('');
-      const box2=$('backupResult'); if(box2)box2.innerHTML='<div class="backup-result">'+esc(r.mensagem||'Backup restaurado.')+'</div>';
-    } catch (e) { _settingsCache.auto=null;_settingsCache.autoPromise=null;_restoreEmAndamento = false;await refreshData(true,true); reaplicarPrivacidade_(privacidadeAntesRestore); if (box) box.innerHTML = '<div class="backup-result tax-warn">Erro ao restaurar: ' + esc(e.message) + '</div>'; }
-    finally { _restoreEmAndamento = false; reaplicarPrivacidade_(privacidadeAntesRestore); }
+    }
   }
   let _upgradeCache = null;
   async function loadUpgradeTab(){
@@ -9634,7 +9838,7 @@ let _settingsPrefetched = false;
     _refreshPromise=refreshData_(show,longo,gen).then(function(ok){if(gen===_refreshGen)_refreshPromise=null;return ok},function(err){if(gen===_refreshGen)_refreshPromise=null;throw err});
     return _refreshPromise;
   }
-  async function refreshData_(show=true,longo=false,gen=0){let loaded=false;const splash=show&&!window.__revealed;if(splash){$('loading').classList.remove('hidden');progressoReset();}try{const _ocPrev=state.data&&state.data.onchain;const _novoData=await (longo?gasLong('getDashboardData'):gas('getDashboardData'));if(gen&&gen!==_refreshGen)return false;state.data=_novoData;if(_ocPrev)state._onchainPrev=_ocPrev;preservarOnchain_();state.goalBtc=n(state.data.integrationStatus&&state.data.integrationStatus.goalBtc)||0;state.goalsBtc=(state.data.integrationStatus&&state.data.integrationStatus.goalsBtc)||{};populateFilters();if(state.investor!=='all'&&!state.data.contributions.some(t=>t.investor===state.investor))state.investor='all';$('investorFilter').value=state.investor;if(!window.__revealed){document.body.classList.add('first-load');window.__revealed=true;setTimeout(()=>document.body.classList.remove('first-load'),1200)}if(!(state._segurarRenderAaveFx&&aaveFxPendente_()))render();loaded=true;clearTimeout(window.__bootWatchdog);
+  async function refreshData_(show=true,longo=false,gen=0){let loaded=false;const splash=show&&!window.__revealed;if(splash){$('loading').classList.remove('hidden');progressoReset();}try{const _ocPrev=state.data&&state.data.onchain;const _novoData=await (longo?gasLong('getDashboardData'):gas('getDashboardData'));if(gen&&gen!==_refreshGen)return false;state.data=_novoData;if(_ocPrev)state._onchainPrev=_ocPrev;preservarOnchain_();state.goalBtc=n(state.data.integrationStatus&&state.data.integrationStatus.goalBtc)||0;state.goalsBtc=(state.data.integrationStatus&&state.data.integrationStatus.goalsBtc)||{};populateFilters();if(state.investor!=='all'&&!state.data.contributions.some(t=>t.investor===state.investor))state.investor='all';$('investorFilter').value=state.investor;if(!window.__revealed){document.body.classList.add('first-load');window.__revealed=true;setTimeout(()=>document.body.classList.remove('first-load'),1200)}if(!halvingAutoritativo_()&&!_halvingFase2Promise)_halvingFase2Tentativas=0;if(!(state._segurarRenderAaveFx&&aaveFxPendente_()))render();loaded=true;clearTimeout(window.__bootWatchdog);
         if(!window.__deepLinkAuto){window.__deepLinkAuto=true;try{const v=new URLSearchParams(location.search).get('view');if(v==='automacoes')setTimeout(function(){openSettings('auto')},80)}catch(eDeep){}}_onchainLoaded=true;garantirOnchain_();if(!_settingsPrefetched){_settingsPrefetched=true;setTimeout(function(){prefetchSettings(false)},1200)}}catch(error){if(gen&&gen!==_refreshGen)return false;clearTimeout(window.__bootWatchdog);if(_restoreEmAndamento)return false;const message='Falha ao carregar: '+error.message;toast(message,'error');if(window.showBootError)window.showBootError(message)}finally{if(splash&&(!gen||gen===_refreshGen)){if(loaded){progressoFim();setTimeout(function(){$('loading').classList.add('hidden')},240)}else{$('loading').classList.add('hidden')}}}return loaded;}
   function aplicarLedgerResposta_(res){
     if(!state.data||!res)return false;
@@ -9679,7 +9883,7 @@ let _settingsPrefetched = false;
   async function init(){restaurarContexto_();state.theme=localStorage.getItem('satoshi-theme')||'dark';state.privacy=localStorage.getItem('satoshi-privacy')==='true';state.wealthScale='linear';document.body.dataset.theme=state.theme;bindControls();setActive('currencyFilter',state.currency);setActive('periodFilter',state.period);setActive('tradeRangeFilter',state.tradeRange);{const op=$('tradeOpFilter');if(op)op.value=state.tradeOp}syncPeriodLabel();bindExplainers();bindSpecialModal();initPrivacyTitlesObserver();await refreshData()}
 
   // Expõe no escopo global os handlers usados por onclick inline (necessário no iframe do Apps Script).
-  Object.assign(window,{aavePayDateChanged_,goToSection,openTradeModal,editTrade,askDelete,saveTrade,updateTradeCoinDelta,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,syncIrpfDateQuote_,irpfPriceEdited,irpfFxEdited,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,irParaBackup,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearIrpfPm});
+  Object.assign(window,{tentarHalvingDeNovo_,aavePayDateChanged_,aaveRecarregarAviso_,goToSection,openTradeModal,editTrade,askDelete,saveTrade,updateTradeCoinDelta,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,syncIrpfDateQuote_,irpfPriceEdited,irpfFxEdited,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,closeChartFull,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,confirmarRestorePendente_,irParaBackup,loadUpgradeTab,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearIrpfPm});
 
   document.addEventListener('DOMContentLoaded',init);
 </script>

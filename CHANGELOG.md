@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.58 · 15/12/2026 — Lote 176–179
+
+- 176: boot frio sem valores transitórios de DCA/Novidades.
+- 177: período personalizado valida data estrita.
+- 178: parcial Aave confirma na tela (custo BRL e câmbios preservados).
+- 179: restauração confirma pelo status do servidor, sem erro falso de rede.
+
 ## 4.5.57 · 15/12/2026 — Lote 171–173 e 175
 
 - 171: meta com 8 casas, Automática × Salvar meta e ajuste de 1 sat.

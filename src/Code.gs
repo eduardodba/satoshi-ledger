@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.57',
+  VERSION: '4.5.58',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -2481,12 +2481,14 @@ function settleAaveLoanPartial(payload) {
           if (cSupply > c) cSupply = c;
           var qNovo = Math.round((q - qSupply) * 1e8) / 1e8;
           var cNovo = Math.round((c - cSupply) * 100) / 100;
+          // Custo BRL vendido do investidor: uma vez, pelo câmbio de
+          // custo dele (supply e novo já estão misturados em c). As
+          // linhas antigas somavam com variáveis inexistentes
+          // (fxSupplyInv/fxNovoInv) e a parcial com lote supply caía.
+          custoSoldBrlTotal += c * fxCustoInv;
           if (qSupply > 0 && cSupply > 0) {
             rows.push([fromIsoDate_(dateIso), 'BTC', cSupply, cSupply / qSupply, (cSupply / qSupply) * fxCustoInv, qSupply, inv, CONTRIBUTION_ORIGIN.AAVE_PARTIAL + '#supply', fxCustoInv]);
             meta.push({ date: dateIso, amountUsd: cSupply, quantity: qSupply, investor: inv, origin: CONTRIBUTION_ORIGIN.AAVE_PARTIAL });
-            custoSoldBrlTotal += cSupply * fxSupplyInv;
-            custoSoldBrlTotal += cNovo * fxNovoInv;
-            custoSoldBrlTotal += c * fxCustoInv;
           }
           if (qNovo > 0 && cNovo > 0) {
             rows.push([fromIsoDate_(dateIso), 'BTC', cNovo, cNovo / qNovo, (cNovo / qNovo) * fxCustoInv, qNovo, inv, CONTRIBUTION_ORIGIN.AAVE_PARTIAL + '#novo', fxCustoInv]);
@@ -2539,7 +2541,10 @@ function settleAaveLoanPartial(payload) {
       if (l.source === 'supply') { btcPropVend += vendida; custoPropVend += custoVend; }
       else { btcNovoVend += vendida; custoNovoVend += custoVend; }
       if (sobra > 1e-10) {
-        novosLotes.push({ id: l.id, date: l.date, btc: Math.round(sobra * 1e8) / 1e8, usd: Math.round(custoSobra * 100) / 100, price: l.price, investor: l.investor, source: l.source, supplyPairId: l.supplyPairId || '', createdAt: l.createdAt || '' });
+        // Preserva o câmbio carimbado do lote: sem ele, a resposta da
+        // parcial divergia da leitura recarregada (carimbada na leitura)
+        // e a tela nunca confirmava a atualização (178).
+        novosLotes.push({ id: l.id, date: l.date, btc: Math.round(sobra * 1e8) / 1e8, usd: Math.round(custoSobra * 100) / 100, price: l.price, fx: cleanNumber_(l.fx), investor: l.investor, source: l.source, supplyPairId: l.supplyPairId || '', createdAt: l.createdAt || '' });
       }
     });
     var partial = {
@@ -2559,6 +2564,10 @@ function settleAaveLoanPartial(payload) {
     });
     var normalized = normalizeAaveLoan_(updated);
     if (!normalized) throw new Error('Empréstimo inválido após a parcial.');
+    // Carimba o câmbio dos lotes restantes já na resposta, igual à
+    // leitura seguinte: a tela confirma a parcial sem falso alarme.
+    carimbarFxLotesAave_(normalized);
+    if (normalized.__fxCarimbado) delete normalized.__fxCarimbado;
     PropertiesService.getScriptProperties().setProperty(APP.PROPERTIES.AAVE_LOAN, JSON.stringify(aaveLoanBase_(normalized)));
     try { registrarParcialAave_(normalized, partial); } catch (eHistPar) {
       return { success: false, aavePending: true, message: 'Parcial gravada no empréstimo, mas o histórico falhou. O empréstimo foi mantido; tente novamente: ' + eHistPar.message, aaveLoan: normalized };
@@ -5356,14 +5365,23 @@ function getHalvingData(force) {
   var result;
   try {
     result = fetchLiveHalvingData_(now);
+    result.autoritativo = true;
   } catch (liveError) {
     if (cachedBackup) {
       try {
         var keep = JSON.parse(cachedBackup);
-        keep.cached = true;
-        return keep;
+        if (keep && keep.source !== 'deterministic-date') {
+          keep.cached = true;
+          keep.autoritativo = true;
+          return keep;
+        }
       } catch (eKeep) {}
     }
+    // Sem rede: a última projeção AO VIVO persistida é o cache validado —
+    // vence a estimativa fixa e não deixa o determinístico envenenar o
+    // cache (era ele que pintava a janela errada no boot frio seguinte).
+    var ultimoLive = halvingUltimoLive_();
+    if (ultimoLive) return ultimoLive;
     console.warn('Altura do bloco indisponível; usando estimativa determinística: ' + liveError.message);
     result = createHalvingFallback_(now);
   }
@@ -5382,25 +5400,72 @@ function getHalvingData(force) {
  * devolve o cache se existir, senão uma estimativa determinística instantânea.
  * A busca ao vivo fica por conta de getHalvingData(), chamado depois pelo cliente.
  */
+/** Última projeção AO VIVO persistida (cache validado), ou null. */
+function halvingUltimoLive_() {
+  try {
+    var lastLive = PropertiesService.getScriptProperties().getProperty('HALVING_LAST_LIVE');
+    if (lastLive) {
+      var pLive = JSON.parse(lastLive);
+      if (pLive && pLive.targetDate && pLive.source !== 'deterministic-date') {
+        pLive.cached = true;
+        pLive.autoritativo = true;
+        return pLive;
+      }
+    }
+  } catch (eLastLive) {}
+  return null;
+}
+
 function getCachedHalvingData_() {
   var cached = CacheService.getScriptCache().get(APP.CACHE.HALVING);
   if (cached) {
     try {
       var parsed = JSON.parse(cached);
-      parsed.cached = true;
-      return parsed;
+      if (parsed && parsed.source !== 'deterministic-date') {
+        parsed.cached = true;
+        parsed.autoritativo = true;
+        return parsed;
+      }
+      // Cache com estimativa fixa: a projeção ao vivo persistida vence.
+      var liveCache = halvingUltimoLive_();
+      if (liveCache) return liveCache;
+      if (parsed) { parsed.cached = true; parsed.autoritativo = false; return parsed; }
     } catch (cacheError) {}
   }
   // Cache expirado: a última projeção ao vivo persistida vence o fallback
   // determinístico — mesma janela do DCA em cargas consecutivas.
-  try {
-    var lastLive = PropertiesService.getScriptProperties().getProperty('HALVING_LAST_LIVE');
-    if (lastLive) {
-      var pLive = JSON.parse(lastLive);
-      if (pLive && pLive.targetDate) { pLive.cached = true; return pLive; }
-    }
-  } catch (eLastLive) {}
+  var ultimoLive = halvingUltimoLive_();
+  if (ultimoLive) return ultimoLive;
   return createHalvingFallback_(new Date());
+}
+
+/**
+ * Fase 2 do boot frio: busca o halving AO VIVO e remonta os planos do DCA
+ * com ele. O cliente só pinta janela/semana/BTC/PM depois desta resposta
+ * (ou de um cache validado); antes disso a seção fica em skeleton.
+ */
+function refreshHalvingPlan() {
+  exigirDonoWeb_();
+  var halving = getHalvingData(true);
+  var ss = getSpreadsheet_();
+  var market = getMarketSnapshot_();
+  var contributions = readContributions_(ss);
+  var cash = cashCompleto_(ss, contributions, market);
+  var plan;
+  try {
+    plan = buildAccumulationPlan_(market, cash, halving, contributions);
+  } catch (planError) {
+    console.warn('Plano de acúmulo indisponível: ' + planError.message);
+    plan = { active: false, reason: 'error' };
+  }
+  var sellPlan;
+  try {
+    sellPlan = buildSellPlan_(market, halving, contributions);
+  } catch (sellError) {
+    console.warn('Plano de venda indisponível: ' + sellError.message);
+    sellPlan = { active: false, reason: 'error' };
+  }
+  return { halving: halving, accumulationPlan: plan, sellPlan: sellPlan, market: market };
 }
 
 /**
@@ -5514,6 +5579,10 @@ function createHalvingFallback_(now) {
     days: Math.ceil((targetDate.getTime() - now.getTime()) / 86400000),
     targetDate: targetDate.toISOString(),
     source: 'deterministic-date',
+    // Estimativa fixa NÃO é autoritativa: a tela não pinta janela/semana/
+    // BTC/PM do DCA com ela (boot frio mostrava valores transitórios
+    // errados até o halving ao vivo chegar).
+    autoritativo: false,
     blockHeight: null,
     halvingBlock: halvingBlock,
     blocksRemaining: null,
@@ -10756,12 +10825,113 @@ function substituirPropsRestore_(novas, manterCredenciais) {
   return n;
 }
 
-function restaurarBackup(dia, fileId) {
+function sanitizarRestoreOpId_(opId) {
+  var id = String(opId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
+  return id || '';
+}
+
+function chaveStatusRestore_(opId) {
+  return 'BACKUP_RESTORE_STATUS_' + sanitizarRestoreOpId_(opId);
+}
+
+function gravarStatusRestore_(opId, status) {
+  var id = sanitizarRestoreOpId_(opId);
+  if (!id) return;
+  try {
+    var registro = Object.assign({}, status || {}, {
+      opId: id,
+      atualizadoEm: new Date().toISOString()
+    });
+    PropertiesService.getScriptProperties().setProperty(chaveStatusRestore_(id), JSON.stringify(registro));
+  } catch (eStatus) {}
+}
+
+function lerStatusRestore_(opId) {
+  var id = sanitizarRestoreOpId_(opId);
+  if (!id) return null;
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty(chaveStatusRestore_(id));
+    return raw ? JSON.parse(raw) : null;
+  } catch (eStatus) {
+    return null;
+  }
+}
+
+/**
+ * Confirma uma restauração pela operação registrada no servidor. É a fonte
+ * usada quando a resposta do restore se perde no transporte (NetworkError /
+ * HTTP 0): o cliente consulta este status em vez de declarar erro ou repetir
+ * uma operação destrutiva já concluída (179).
+ */
+function statusRestauracao(opId) {
   exigirDonoWeb_();
+  var id = sanitizarRestoreOpId_(opId);
+  var status = lerStatusRestore_(id);
+  if (!status) {
+    return {
+      ok: false,
+      estado: 'desconhecido',
+      opId: id,
+      mensagem: 'Ainda não há confirmação desta restauração no servidor.'
+    };
+  }
+  if (status.estado === 'ok') {
+    try {
+      var aba = getSpreadsheet_().getSheetByName(APP.SHEETS.CONTRIBUTIONS);
+      var linhasAgora = aba ? aba.getLastRow() : 0;
+      status.linhasAportesAgora = linhasAgora;
+      status.conferidoAgora = Number(status.linhasAportesEsperadas || 0) > 0 &&
+        linhasAgora === Number(status.linhasAportesEsperadas);
+    } catch (eConferencia) {
+      status.conferidoAgora = false;
+    }
+  }
+  return status;
+}
+
+function restaurarBackup(dia, fileId, opId) {
+  exigirDonoWeb_();
+  var idOperacao = sanitizarRestoreOpId_(opId);
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    return restaurarBackup_(dia, fileId);
+    gravarStatusRestore_(idOperacao, {
+      estado: 'executando',
+      ok: false,
+      dia: String(dia || '').slice(0, 10),
+      fileId: String(fileId || ''),
+      mensagem: 'Restauração em andamento.'
+    });
+    var resultado = restaurarBackup_(dia, fileId);
+    var statusFinal = {
+      estado: resultado && resultado.ok ? 'ok' : 'falha',
+      ok: !!(resultado && resultado.ok),
+      dia: String(dia || '').slice(0, 10),
+      fileId: String(fileId || ''),
+      mensagem: (resultado && resultado.mensagem) || '',
+      linhasAportes: Number(resultado && resultado.linhasAportes || 0),
+      linhasAportesEsperadas: Number(resultado && resultado.linhasAportesEsperadas || 0),
+      abasRestauradas: Number(resultado && resultado.abasRestauradas || 0),
+      propsAplicadas: Number(resultado && resultado.propsAplicadas || 0)
+    };
+    gravarStatusRestore_(idOperacao, statusFinal);
+    return Object.assign({}, resultado || {}, {
+      opId: idOperacao,
+      estado: statusFinal.estado,
+      linhasAportes: statusFinal.linhasAportes,
+      linhasAportesEsperadas: statusFinal.linhasAportesEsperadas,
+      abasRestauradas: statusFinal.abasRestauradas,
+      propsAplicadas: statusFinal.propsAplicadas
+    });
+  } catch (eRestore) {
+    gravarStatusRestore_(idOperacao, {
+      estado: 'falha',
+      ok: false,
+      dia: String(dia || '').slice(0, 10),
+      fileId: String(fileId || ''),
+      mensagem: eRestore && eRestore.message ? eRestore.message : String(eRestore || 'Falha ao restaurar.')
+    });
+    throw eRestore;
   } finally {
     lock.releaseLock();
   }
@@ -10905,6 +11075,10 @@ function restaurarBackup_(dia, fileId) {
 
   return {
     ok: true,
+    linhasAportes: linhasAportes,
+    linhasAportesEsperadas: aportesBackup.length,
+    abasRestauradas: restauradas.length,
+    propsAplicadas: propsAplicadas,
     mensagem: 'Restaurado de ' + dia + ': ' + restauradas.length + ' aba(s) e ' + propsAplicadas +
       ' propriedade(s) aplicadas' + (Object.keys(props || {}).length > propsAplicadas ? ' (+' + (Object.keys(props || {}).length - propsAplicadas) + ' preservada(s) por identidade/credencial)' : '') + '. Formato reaplicado: sim · históricos reconstruídos: sim' +
       (ignoradas.length ? ' · abas preservadas: ' + ignoradas.join(', ') : '') +
