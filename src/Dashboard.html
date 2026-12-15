@@ -378,6 +378,7 @@
     .auto-status.yellow{color:#f59e0b}
     .auto-status.red{color:var(--red)}
     .auto-run{grid-column:2 / 4;justify-self:end;padding:5px 9px}
+    .auto-warm-toggle{grid-column:2 / 4;justify-self:end;white-space:nowrap;padding:5px 9px}
     .auto-history{margin-top:14px;border-top:1px solid var(--border);padding-top:12px}
     .auto-history h4{font-size:8.5px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
     .auto-hist{display:flex;flex-direction:column}
@@ -410,6 +411,7 @@
       .auto-job{grid-template-columns:10px 1fr}
       .auto-status{grid-column:2;justify-self:start}
       .auto-run{grid-column:2;justify-self:stretch}
+      .auto-warm-toggle{grid-column:2;justify-self:stretch}
       .auto-hrow{grid-template-columns:54px 1fr}
       .auto-badge{grid-column:2;justify-self:start}
     }
@@ -1860,6 +1862,8 @@
   <div class="toast-stack" id="toasts"></div>
 
 <script>
+  window.__bootStart = Date.now();
+  window.__primeiraRevelacaoPendente = true;
   (function () {
     function showBootError(message) {
       var loading = document.getElementById('loading');
@@ -5039,7 +5043,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     // Amplia a variação: base no mínimo, com folga de 8% da amplitude, para a linha
     // não colar no fundo quando o patrimônio varia pouco proporcionalmente.
     const mn=Math.min(...vals),mx=Math.max(...vals),span=(mx-mn)||Math.abs(mx)||1,yMin=mn-span*0.08,yMax=mx+span*0.12;
-    state.charts.spark=new Chart(el,{type:'line',data:{labels:series.map((_,i)=>i),datasets:[{data:vals,borderColor:color,borderWidth:2.2,pointRadius:0,fill:true,tension:.32,backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,120);g.addColorStop(0,up?'rgba(32,201,151,.34)':'rgba(251,100,118,.34)');g.addColorStop(1,'rgba(0,0,0,0)');return g}}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:500},plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false},y:{display:false,min:yMin,max:yMax}},elements:{line:{capBezierPoints:true}}}})}
+    state.charts.spark=new Chart(el,{type:'line',data:{labels:series.map((_,i)=>i),datasets:[{data:vals,borderColor:color,borderWidth:2.2,pointRadius:0,fill:true,tension:.32,backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,120);g.addColorStop(0,up?'rgba(32,201,151,.34)':'rgba(251,100,118,.34)');g.addColorStop(1,'rgba(0,0,0,0)');return g}}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:window.__primeiraRevelacaoPendente?0:500},plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false},y:{display:false,min:yMin,max:yMax}},elements:{line:{capBezierPoints:true}}}})}
   // Caixa TOTAL (USD, normal+especial) acumulado até uma data: é o limite
   // cronológico do aporte, não o sub-saldo normal/especial de hoje.
   function cashAtDate_(date,excludeRow){
@@ -9408,8 +9412,13 @@ let _settingsPrefetched = false;
     const destId = _backupCache.destFolder || auto.id || '';
     const destName = _backupCache.destName || auto.name || 'Backup';
     const defaultActive = destId === auto.id;
+    const _nomesDup = {};
+    backups.forEach(function(b){ _nomesDup[b.nome] = (_nomesDup[b.nome] || 0) + 1; });
     const opts = backups.length ? backups.map(function(b){
-      return '<option value="' + esc(b.id) + '" data-dia="' + esc(b.dia) + '" title="' + esc(b.nome) + '">' + esc(fmtDate(b.dia)) + ' · ' + esc(b.source || b.tipo) + ' · ' + esc(b.nome) + ' (' + Math.round((b.tamanho || 0) / 1024) + ' KB)</option>';
+      const kb = Math.round((b.tamanho || 0) / 1024);
+      const horaSeg = b.horaSeg || b.hora || '';
+      const desamb = _nomesDup[b.nome] > 1 ? ' · #' + esc(b.rotuloId || String(b.id || '').slice(-6)) : '';
+      return '<option value="' + esc(b.id) + '" data-dia="' + esc(b.dia) + '" data-nome="' + esc(b.nome) + '" data-hora="' + esc(horaSeg) + '" data-kb="' + kb + '" title="' + esc(b.nome) + '">' + esc(fmtDate(b.dia)) + (horaSeg ? ' ' + esc(horaSeg) : '') + ' · ' + esc(b.source || b.tipo) + ' · ' + esc(b.nome) + ' (' + kb + ' KB)' + desamb + '</option>';
     }).join('') : '<option value="">Nenhum backup nesta pasta</option>';
     box.innerHTML =
       '<div class="backup-dashboard">' +
@@ -9488,7 +9497,7 @@ let _settingsPrefetched = false;
     const sel = $('backupRestoreSelect');
     if (!sel || !sel.value) { toast('Escolha um backup na lista.','error'); return null; }
     const opt = sel.options[sel.selectedIndex];
-    return { id: sel.value, dia: opt ? opt.getAttribute('data-dia') : '' };
+    return { id: sel.value, dia: opt ? opt.getAttribute('data-dia') : '', nome: opt ? opt.getAttribute('data-nome') : '', hora: opt ? opt.getAttribute('data-hora') : '', kb: opt ? opt.getAttribute('data-kb') : '' };
   }
   function validarBackupSelecionado(){
     const b = _backupSelecionado(); if (!b) return;
@@ -9496,7 +9505,7 @@ let _settingsPrefetched = false;
   }
   function restaurarBackupSelecionado(){
     const b = _backupSelecionado(); if (!b) return;
-    restaurarBackupUI(b.dia, b.id);
+    restaurarBackupUI(b.dia, b.id, b);
   }
   function renderBackupReport(rep){
     rep = rep || {};
@@ -9515,9 +9524,10 @@ let _settingsPrefetched = false;
       if (box) box.innerHTML = (r && r.report) ? renderBackupReport(r.report) : '<div class="backup-result">' + (r && r.html ? r.html : esc(r && r.ok ? 'Backup válido.' : 'Backup reprovado.')) + '</div>';
     } catch (e) { if (box) box.innerHTML = '<div class="backup-result tax-warn">Erro ao validar: ' + esc(e.message) + '</div>'; }
   }
-  function restaurarBackupUI(dia, id){
+  function restaurarBackupUI(dia, id, info){
     $('confirmTitle').textContent='Restaurar backup?';
-    $('confirmText').textContent='Restaurar o backup de ' + dia + '? Os dados atuais serão substituídos. O sistema salva um backup antes.';
+    const _det = info && info.nome ? ('"' + info.nome + '"' + (info.hora ? ' das ' + info.hora : '') + (info.kb ? ' (' + info.kb + ' KB)' : '')) : ('de ' + dia);
+    $('confirmText').textContent='Restaurar o backup ' + _det + '? Confira se é exatamente este arquivo. Os dados atuais serão substituídos. O sistema salva um backup antes.';
     const b=$('confirmDeleteBtn'); b.textContent='Restaurar'; b.disabled=false;
     b.onclick=function(){closeModal('confirmModal');executarRestaurarBackupUI(dia,id)};
     openModal('confirmModal');
@@ -9764,7 +9774,7 @@ let _settingsPrefetched = false;
         '</div>' +
         '<span class="auto-status ' + light + '">' + esc(j.statusText) + '</span>' +
         (j.runNow ? '<button type="button" class="auto-btn auto-run" onclick="runAutomation(\'' + jobId + '\',this)">Executar agora</button>' : '') +
-        (jobId === 'aquecimento' ? '<button type="button" class="auto-btn" onclick="alternarAquecimento(this)">' + (j.disabled ? 'Ligar aquecimento' : 'Desligar aquecimento') + '</button>' : '') +
+        (jobId === 'aquecimento' ? '<button type="button" class="auto-btn auto-warm-toggle" onclick="alternarAquecimento(this)">' + (j.disabled ? 'Ligar aquecimento' : 'Desligar aquecimento') + '</button>' : '') +
       '</div>';
     }
     const gruposHtml = grupos.map(function(g){
@@ -9809,6 +9819,11 @@ let _settingsPrefetched = false;
   }
 
   function runAutomation(jobId, btn){
+    // 184: aquecimento e seguro (sem notificacoes, sem alterar dados):
+    // executa direto. A confirmacao generica aparecia no topo da tela,
+    // fora da area visivel de quem clicou no card, e parecia que o
+    // "Executar agora" nao fazia nada.
+    if (jobId === 'aquecimento') { runAutomationConfirmed(jobId, btn); return; }
     const card = btn ? btn.closest('.auto-job') : null;
     const nome = card ? card.querySelector('.auto-info b').textContent : jobId;
     const el = $('autoNotice');
@@ -9817,32 +9832,41 @@ let _settingsPrefetched = false;
     el.innerHTML = '<span>Executar <b>' + esc(nome) + '</b> agora?</span><span class="auto-confirm-actions">' +
       '<button type="button" class="auto-btn" onclick="runAutomationConfirmed(\'' + jobId + '\',this)">Confirmar</button>' +
       '<button type="button" class="auto-btn" onclick="clearAutoNotice()">Cancelar</button></span>';
+    try { el.scrollIntoView({ block: 'nearest' }); } catch (eScroll) {}
   }
 
   async function runAutomationConfirmed(jobId, confirmBtn){
     const el = $('autoNotice');
-    if (el) { el.className = 'auto-notice ok'; el.textContent = 'Executando…'; }
-    if (confirmBtn) confirmBtn.disabled = true;
+    const btnTxt = confirmBtn ? confirmBtn.textContent : '';
+    if (el) { el.className = 'auto-notice ok'; el.textContent = jobId === 'aquecimento' ? 'Aquecendo… pré-calculando os caches.' : 'Executando…'; try { el.scrollIntoView({ block: 'nearest' }); } catch (eScroll) {} }
+    if (confirmBtn) { confirmBtn.disabled = true; if (jobId === 'aquecimento') confirmBtn.textContent = 'Aquecendo…'; }
     try {
       const r = await gas('runAutomationNow', jobId);
       const ok = !(r && (r.success === false || r.ok === false || r.sent === false || r.logError));
       let msg = (r && (r.message || r.detalhe || r.erro)) || (ok ? 'Executado.' : 'A execução terminou com falha.');
       if (r && r.logError) msg += ' ⚠️ Não consegui registrar no histórico: ' + r.logError;
+      // 184: aquecimento devolve o status fresco na propria resposta;
+      // renderiza direto para o card mudar na hora.
+      if (r && r.status) { _settingsCache.auto = r.status; _settingsCache.autoAt = Date.now(); _settingsCache.autoRendered = true; renderAutomations(r.status); salvarSettingsStore_(); }
       setAutoNotice(msg, r&&r.status==='degradado'?'warn':(ok ? 'ok' : 'error'));
-      await loadAutomations(true);
+      if (!(r && r.status)) await loadAutomations(true);
     } catch (e) {
       setAutoNotice('Falha ao executar: ' + e.message, 'error');
+      if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = btnTxt; }
     }
   }
 
   async function alternarAquecimento(btn){
     const ligar = btn && /Ligar/.test(btn.textContent || '');
-    if(btn)btn.disabled=true;
+    const btnTxt = btn ? btn.textContent : '';
+    if(btn){btn.disabled=true;btn.textContent=ligar?'Ligando e aquecendo…':'Desligando…';}
     try{
       const r=await gas('setAquecimentoAtivo', ligar);
       if(r&&r.status){_settingsCache.auto=r.status;_settingsCache.autoAt=Date.now();_settingsCache.autoRendered=true;renderAutomations(r.status);salvarSettingsStore_();}
-      setAutoNotice(ligar?'Pré-aquecimento ligado.':'Pré-aquecimento desligado. A primeira abertura volta a calcular tudo na hora.','ok');
-    }catch(e){setAutoNotice('Falha ao alternar o aquecimento: '+e.message,'error');if(btn)btn.disabled=false;}
+      const aq = r && r.aquecimento;
+      if (ligar && aq && aq.ok !== true) setAutoNotice('Pré-aquecimento ligado, mas a primeira execução não concluiu: ' + (aq.detalhe || aq.motivo || 'erro') + '. Toque em Executar agora para tentar de novo.','error');
+      else setAutoNotice(ligar?'Pré-aquecimento ligado e executado. Caches prontos para a primeira abertura.':'Pré-aquecimento desligado. A primeira abertura volta a calcular tudo na hora.','ok');
+    }catch(e){setAutoNotice('Falha ao alternar o aquecimento: '+e.message,'error');if(btn){btn.disabled=false;btn.textContent=btnTxt;}}
   }
 
   function reinstalarGatilhos(btn){
@@ -9995,8 +10019,11 @@ let _settingsPrefetched = false;
       document.body.classList.add('resumo-cache');
       const rb=$('resumoBadge');
       if(rb){const d=new Date(r.when||Date.now());rb.textContent='Atualizando… · última leitura '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');rb.classList.remove('hidden');rb.style.cursor='';rb.onclick=null;}
-      $('loading').classList.add('hidden');
-      window.__revealed=true;window.__resumoCachePintado=true;
+      // 185: o resumo pinta ATRÁS do splash. A tela só é revelada quando
+      // os dados reais chegam e patrimônio/gráfico/meta estão prontos —
+      // revelar aqui escondia o splash e mostrava a tela incompleta
+      // (sparkline vazio, "Calculando halving…").
+      window.__resumoCachePintado=true;
       return true;
     }catch(ePintar){return false;}
   }
@@ -10059,9 +10086,16 @@ let _settingsPrefetched = false;
     // final: selo visivel e leitura viva logo atras.
     if(data._precomputado){
       const dPre=new Date(data.generatedAt||Date.now());
-      seloConfirmacao_('Atualizando…'+(data._mercadoAoVivo?' · mercado ao vivo':'')+' · última leitura '+String(dPre.getHours()).padStart(2,'0')+':'+String(dPre.getMinutes()).padStart(2,'0'));
+      const _mktStale = data._mercadoStale || (data.market && data.market.stale);
+      const _mktHora = data.market && data.market.updatedAt ? new Date(data.market.updatedAt) : null;
+      seloConfirmacao_('Atualizando…'+(data._mercadoAoVivo?' · mercado ao vivo':(_mktStale && _mktHora && !isNaN(_mktHora)?' · cotação das '+String(_mktHora.getHours()).padStart(2,'0')+':'+String(_mktHora.getMinutes()).padStart(2,'0'):''))+' · última leitura '+String(dPre.getHours()).padStart(2,'0')+':'+String(dPre.getMinutes()).padStart(2,'0'));
       setTimeout(function(){refreshData(false,true,true,true)},60);
-    } else if(!data._precomputado){seloConfirmacao_(null)}
+    } else if(!data._precomputado){
+      if(data.market && data.market.stale){
+        const _mh = data.market.updatedAt ? new Date(data.market.updatedAt) : null;
+        seloConfirmacao_('Cotação das '+(_mh && !isNaN(_mh)?String(_mh.getHours()).padStart(2,'0')+':'+String(_mh.getMinutes()).padStart(2,'0'):'—')+' · toque para atualizar',true);
+      } else seloConfirmacao_(null);
+    }
     if(window.__pararWatchdog)window.__pararWatchdog();
     if(!window.__deepLinkAuto){window.__deepLinkAuto=true;try{const v=new URLSearchParams(location.search).get('view');if(v==='automacoes')setTimeout(function(){openSettings('auto')},80)}catch(eDeep){}}
     _onchainLoaded=true;garantirOnchain_();
@@ -10100,6 +10134,30 @@ let _settingsPrefetched = false;
     else{seloConfirmacao_('Salvo · toque para confirmar a tela',true)}
     return ok;
   }
+  // 185: a primeira revelação só acontece com a tela pronta — splash
+  // visível por pelo menos ~1s (mesmo em abertura rápida/aquecida),
+  // patrimônio + sparkline desenhados e meta/halving autoritativo.
+  // Se as fontes do halving estiverem fora do ar, revela com o
+  // skeleton coerente do DCA (regra 176), nunca com valores errados.
+  async function aguardarRevelacao_(){
+    const dormir=function(ms){return new Promise(function(r){setTimeout(r,Math.max(0,ms))})};
+    const decorrido=Date.now()-(window.__bootStart||Date.now());
+    if(decorrido<1000)await dormir(1000-decorrido);
+    if(state.data&&!halvingAutoritativo_()){
+      progressoEtapa_(92,'Calculando a janela do halving…',97);
+      garantirHalvingAutoritativo_();
+      const t0=Date.now();
+      while(!halvingAutoritativo_()&&Date.now()-t0<8000){
+        if(!_halvingFase2Promise)break;
+        try{await Promise.race([_halvingFase2Promise,dormir(8000-(Date.now()-t0))])}catch(eHalv){}
+      }
+      if(halvingAutoritativo_())renderCore_();
+    }
+    // Sparkline/meta já no valor final: dois frames para o desenho
+    // assentar antes de o splash sair (sem barra parcial).
+    await new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(r)})});
+    window.__primeiraRevelacaoPendente=false;
+  }
   async function refreshData_(show=true,longo=false,gen=0,forceLive=false){let loaded=false;const splash=show&&!window.__revealed;const primeiraCarga=!window.__revealed||!!window.__resumoCachePintado;if(splash){$('loading').classList.remove('hidden');progressoReset();}try{const _ocPrev=state.data&&state.data.onchain;
     if(primeiraCarga)progressoEtapa_(25,'Buscando seus dados…',55);
     let _lentoTimer=null;
@@ -10109,6 +10167,7 @@ let _settingsPrefetched = false;
     if(_lentoTimer)clearTimeout(_lentoTimer);
     if(gen&&gen!==_refreshGen)return false;
     if(!aplicarDadosDashboard_(_novoData,primeiraCarga))return false;
+    if(splash)await aguardarRevelacao_();
     loaded=true;}catch(error){if(gen&&gen!==_refreshGen)return false;if(window.__pararWatchdog)window.__pararWatchdog();if(_restoreEmAndamento)return false;const message='Falha ao carregar: '+error.message;toast(message,'error');if(window.__resumoCachePintado){const rb=$('resumoBadge');if(rb){rb.textContent='Sem conexão · toque para tentar de novo';rb.style.cursor='pointer';rb.onclick=function(){rb.textContent='Atualizando…';refreshData(true,true,true)};}}else if(window.showBootError)window.showBootError(message)}finally{if(splash&&(!gen||gen===_refreshGen)){if(loaded){progressoFim();setTimeout(function(){$('loading').classList.add('hidden')},160)}else{$('loading').classList.add('hidden')}}}return loaded;}
   function aplicarLedgerResposta_(res){
     if(!state.data||!res)return false;

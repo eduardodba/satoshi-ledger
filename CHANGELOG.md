@@ -19,6 +19,13 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.60 · 15/12/2026 — Lote 184–187
+
+- 184: pré-aquecimento com botão/status e “Executar agora” funcionais.
+- 185: splash sempre visível e revelação só com patrimônio/meta/halving prontos.
+- 186: nomes de backup únicos e lista/confirmação desambiguadas.
+- 187: spot ao vivo de verdade na abertura e confirmação.
+
 ## 4.5.59 · 15/12/2026 — Desempenho 180–183
 
 - 180: abertura e salvamentos mais rápidos; splash progressivo, render em fases, diário enxuto com cache versionado.

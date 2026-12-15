@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.59',
+  VERSION: '4.5.60',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -3217,6 +3217,7 @@ function buildAutomationStatus_(force, internalToken) {
   if (!internalToken || internalToken !== automationStatusToken_()) throw new Error('Acesso restrito.');
   garantirTriggerHalving_();
   garantirTriggerAquecerDashboard_();
+  garantirAquecimentoInicial_();
   garantirTriggerAaveDebt_();
   garantirTriggerMonitor_();
   try { garantirTriggerBackup_(); } catch (eBackupTrigger) { console.warn('Trigger de backup: ' + eBackupTrigger.message); }
@@ -3383,8 +3384,12 @@ function buildAutomationStatus_(force, internalToken) {
       if (spSemLast) {
         light = spSemLast.light; statusText = spSemLast.statusText; missedHours = spSemLast.missedHours;
       } else {
-        var primeiraIdade = j.id === 'monitor' ? jobAgeH : logAgeH;
-        var primeiraLimite = j.id === 'monitor' ? j.warn : j.expected;
+        // 184: job novo (ex.: aquecimento recem-instalado) mede a espera
+        // desde a primeira vez que ELE foi visto, nao desde o inicio do
+        // log geral — senao nasce vermelho "Nunca executou" com o
+        // gatilho ativo e a proxima execucao ainda no futuro.
+        var primeiraIdade = (j.id === 'monitor' || j.id === 'aquecimento') ? jobAgeH : logAgeH;
+        var primeiraLimite = j.id === 'monitor' ? j.warn : (Number(j.expected) || 1) + 0.25;
         if (primeiraIdade < primeiraLimite) {
           light = 'yellow'; statusText = 'Aguardando 1ª execução';
         } else {
@@ -3638,7 +3643,21 @@ function runAutomationNow(jobId) {
   else if (id === 'backup') result = backupDiario();
   else if (id === 'weekly') result = sendWeeklySummary();
   else if (id === 'halving') result = aquecerHalving(true);
-  else if (id === 'aquecimento') result = aquecerDashboard();
+  else if (id === 'aquecimento') {
+    // 184: execucao manual espera a vez no lock, aquece uma vez mesmo
+    // com o gatilho desligado e devolve o status ja atualizado, para a
+    // tela nao depender de uma segunda leitura (que podia mostrar o
+    // status antigo em cache).
+    result = aquecerDashboard(true);
+    result = result || {};
+    result.success = result.ok === true;
+    result.message = result.ok
+      ? 'Pré-aquecimento concluído. Caches atualizados para a primeira abertura.'
+      : (result.motivo === 'ocupado' ? 'O servidor estava ocupado e o aquecimento não concluiu. Toque em Executar agora de novo.' : ('Falha no pré-aquecimento: ' + (result.detalhe || 'erro desconhecido')));
+    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheAq) {}
+    result.status = getAutomationStatus(true);
+    return result;
+  }
   else if (id === 'aaveDebt') result = accrualAaveDebt();
   else throw new Error('Este job não pode ser executado manualmente.');
   try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCache) {}
@@ -5143,7 +5162,7 @@ function getDashboardData(forceLive) {
       // leitura viva logo atras (selo "Atualizando...").
       try {
         var _tm0 = Date.now();
-        var mktVivo = getMarketSnapshot_();
+        var mktVivo = getMarketSnapshot_(true);
         pre.market = mktVivo;
         pre.cash = cashCompleto_(getSpreadsheet_(), pre.contributions, mktVivo);
         try { pre.aaveMarket = getAaveMarket_(mktVivo.btcUsd); } catch (eAaveVivo) {}
@@ -5153,7 +5172,8 @@ function getDashboardData(forceLive) {
         try { pre.accumulationPlan = buildAccumulationPlan_(mktVivo, pre.cash, pre.halving, pre.contributions); } catch (ePlanVivo) {}
         try { pre.sellPlan = buildSellPlan_(mktVivo, pre.halving, pre.contributions); } catch (eSellVivo) {}
         try { pre.aaveLoan = getAaveLoan_(); } catch (eLoanVivo) {}
-        pre._mercadoAoVivo = true;
+        pre._mercadoAoVivo = !!mktVivo.aoVivo;
+        pre._mercadoStale = !!mktVivo.stale;
         pre._perf.mercadoMs = Date.now() - _tm0;
       } catch (eMktVivo) { /* sem rede: vale o mercado do cache, com selo */ }
       return pre;
@@ -5194,7 +5214,7 @@ function getDashboardData_() {
   garantirTriggersDashboard_();
   _mark('triggers');
   var ss = getSpreadsheet_();
-  var market = getMarketSnapshot_();
+  var market = getMarketSnapshot_(true);
   _mark('mercado');
   var aaveMarket = getAaveMarket_(market.btcUsd);
   _mark('aaveMercado');
@@ -5513,11 +5533,18 @@ function dashPayloadCachePut_(payload) {
 function aquecimentoDesligado_() {
   try { return props_().getProperty('DASH_WARM_OFF') === '1'; } catch (e) { return false; }
 }
-function aquecerDashboard() {
-  if (aquecimentoDesligado_()) return { ok: false, desligado: true };
+function aquecerDashboard(manual) {
+  var manual = manual === true;
+  // 184: execucao manual ("Executar agora") aquece uma vez mesmo com o
+  // gatilho desligado, sem religar o agendamento; a agendada respeita o
+  // desligamento.
+  if (!manual && aquecimentoDesligado_()) return { ok: false, desligado: true };
   try { garantirTriggerAquecerDashboard_(); } catch (eTrig) {}
   var lk = LockService.getScriptLock();
-  if (!lk.tryLock(5000)) return { ok: false, motivo: 'ocupado' };
+  // 184: manual espera a vez (ate 30s) em vez de desistir em 5s com
+  // "ocupado" silencioso; agendado mantem a tentativa curta.
+  if (manual) { try { lk.waitLock(30000); } catch (eLock) { return { ok: false, motivo: 'ocupado' }; } }
+  else if (!lk.tryLock(5000)) return { ok: false, motivo: 'ocupado' };
   var t0 = Date.now();
   try {
     // Aquecimento nunca envia notificacao nem altera dados do usuario:
@@ -5538,6 +5565,26 @@ function aquecerDashboard() {
     return { ok: false, status: 'erro', detalhe: e.message, ms: durErro };
   } finally { lk.releaseLock(); }
 }
+// 184: primeira instalacao/abertura de Automacoes aquece na hora, para
+// o status nao nascer "nunca executou" com o gatilho ja ativo. So roda
+// quando ainda nao existe nenhuma execucao registrada; a marca de
+// tentativa evita repetir o aquecimento pesado a cada leitura de
+// status se o servidor estiver ocupado.
+function garantirAquecimentoInicial_() {
+  try {
+    if (aquecimentoDesligado_()) return false;
+    var p = props_();
+    if (p.getProperty('DASH_WARM_STATUS') || Number(p.getProperty('DASH_WARM_AT') || 0) > 0) return false;
+    var tentativa = Number(p.getProperty('DASH_WARM_BOOTSTRAP_AT') || 0);
+    if (tentativa && Date.now() - tentativa < 10 * 60000) return false;
+    p.setProperty('DASH_WARM_BOOTSTRAP_AT', String(Date.now()));
+    var r = aquecerDashboard(true);
+    return !!(r && r.ok);
+  } catch (e) {
+    console.warn('Aquecimento inicial: ' + e.message);
+    return false;
+  }
+}
 // Liga/desliga o aquecimento (aba Automacoes). Desligar apaga o gatilho
 // horario (e um eventual gatilho antigo das 04:30); ligar recria somente
 // o gatilho de 1h. Nenhum outro job e afetado.
@@ -5545,9 +5592,13 @@ function setAquecimentoAtivo(ativo) {
   exigirDonoWeb_();
   var ligar = ativo === true || String(ativo) === 'true';
   var p = props_();
+  var aquecimento = null;
   if (ligar) {
     try { p.deleteProperty('DASH_WARM_OFF'); } catch (e) {}
     garantirTriggerAquecerDashboard_();
+    // 184: ligar ja aquece uma vez, para o status sair de "nunca
+    // executou" na hora em vez de esperar o proximo disparo horario.
+    try { aquecimento = aquecerDashboard(true); } catch (eWarm) { aquecimento = { ok: false, detalhe: eWarm.message }; }
   } else {
     try { p.setProperty('DASH_WARM_OFF', '1'); } catch (e) {}
     try {
@@ -5558,7 +5609,7 @@ function setAquecimentoAtivo(ativo) {
     } catch (eT) {}
   }
   try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eC) {}
-  return { success: true, ativo: ligar, status: getAutomationStatus(true) };
+  return { success: true, ativo: ligar, aquecimento: aquecimento, status: getAutomationStatus(true) };
 }
 function garantirTriggerAquecerDashboard_() {
   if (aquecimentoDesligado_()) return false;
@@ -5675,7 +5726,7 @@ function dedupeByDate_(rows) {
 // MERCADO E ON-CHAIN
 // -----------------------------------------------------------------------------
 
-function getMarketSnapshot_() {
+function getMarketSnapshot_(forcarLive) {
   var cache = CacheService.getScriptCache();
   var cached = cache.get(APP.CACHE.MARKET);
   var stale = null;
@@ -5685,7 +5736,13 @@ function getMarketSnapshot_() {
       var idadeMs = parsedCache && parsedCache.updatedAt ? (Date.now() - new Date(parsedCache.updatedAt).getTime()) : Infinity;
       // Fresco: devolve direto. Vencido: vira reserva resiliente (a
       // entrada vive 1h no cache; o frescor é governado por updatedAt).
-      if (idadeMs <= APP.CACHE.MARKET_SECONDS * 1000) return parsedCache;
+      // 187: forcarLive (abertura/confirmacao) nunca aceita o cache
+      // como "ao vivo" — busca na fonte agora.
+      if (forcarLive !== true && idadeMs <= APP.CACHE.MARKET_SECONDS * 1000) {
+        parsedCache.aoVivo = false;
+        parsedCache.cacheSeg = Math.round(idadeMs / 1000);
+        return parsedCache;
+      }
       if (parsedCache && cleanNumber_(parsedCache.btcUsd) > 0 && cleanNumber_(parsedCache.usdBrl) > 0) stale = parsedCache;
     } catch (eCache) {}
   }
@@ -5744,13 +5801,20 @@ function getMarketSnapshot_() {
   if (!(usdBrl > 0)) throw new Error('Não foi possível obter o câmbio USD/BRL.');
   rememberFx_(usdBrl);
 
+  // 187: "ao vivo" so quando a fonte respondeu NESTA chamada. Se o
+  // valor veio da reserva (cache velho/planilha), o carimbo original
+  // e preservado — renovar updatedAt fazia spot velho parecer novo
+  // para sempre (spot identico por 13+ min sob selo "ao vivo").
+  var aoVivo = source.indexOf('Coinbase') >= 0 && !source.some(function (s) { return s.indexOf('fallback') >= 0; });
   var result = {
     btcUsd: btcUsd,
     btcBrl: btcUsd * usdBrl,
     usdBrl: usdBrl,
     source: source.join(' + ') || 'Fallback',
     fallback: source.some(function (s) { return s.indexOf('fallback') >= 0; }),
-    updatedAt: new Date().toISOString()
+    aoVivo: aoVivo,
+    stale: !aoVivo,
+    updatedAt: aoVivo ? new Date().toISOString() : ((stale && stale.updatedAt) || new Date().toISOString())
   };
   // TTL de 1h só para a reserva resiliente; a renovação continua a
   // cada MARKET_SECONDS pela idade de updatedAt.
@@ -10540,7 +10604,20 @@ function hojeBackup_() {
 }
 
 function agoraBackup_() {
-  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  // 186: segundos no carimbo — dois backups no mesmo minuto nao
+  // nascem com o mesmo nome.
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+}
+
+/** 186: nome unico na pasta (sufixo curto se ja existir). */
+function nomeBackupUnico_(pasta, base) {
+  var nome = base + '.zip';
+  for (var i = 0; i < 5; i++) {
+    var it = pasta.getFilesByName(nome);
+    if (!it.hasNext()) return nome;
+    nome = base + ' · ' + Utilities.getUuid().slice(0, 6) + '.zip';
+  }
+  return nome;
 }
 
 /** Todas as abas em JSON (valores). */
@@ -10927,16 +11004,20 @@ function backupsDaPasta_(pasta) {
     var m = nome.match(/(\d{4}-\d{2}-\d{2})/);
     if (!m) continue;
     var atualizado = f.getLastUpdated();
+    var criado = f.getDateCreated();
     var tipo = /pontual/i.test(nome) ? 'manual' : (/\(antes de restaurar\)/.test(nome) ? 'seguranca' : (/\(anterior /.test(nome) ? 'anterior' : 'automatico'));
     lista.push({
       dia: m[1], nome: nome, id: f.getId(), tamanho: f.getSize(),
       temporario: tipo !== 'automatico' && tipo !== 'manual', tipo: tipo,
       source: tipo === 'manual' ? 'Manual' : (tipo === 'seguranca' ? 'Segurança' : (tipo === 'anterior' ? 'Anterior' : 'Automático')),
       atualizado: atualizado.getTime(),
-      hora: Utilities.formatDate(atualizado, Session.getScriptTimeZone(), 'HH:mm')
+      criado: criado ? criado.getTime() : atualizado.getTime(),
+      hora: Utilities.formatDate(atualizado, Session.getScriptTimeZone(), 'HH:mm'),
+      horaSeg: Utilities.formatDate(atualizado, Session.getScriptTimeZone(), 'HH:mm:ss'),
+      rotuloId: String(f.getId()).slice(-6)
     });
   }
-  lista.sort(function (a, b) { return b.dia.localeCompare(a.dia) || (b.atualizado || 0) - (a.atualizado || 0); });
+  lista.sort(function (a, b) { return b.dia.localeCompare(a.dia) || (b.atualizado || 0) - (a.atualizado || 0) || (b.criado || 0) - (a.criado || 0) || String(a.id).localeCompare(String(b.id)); });
   return lista;
 }
 
@@ -11011,9 +11092,7 @@ function makeBackupPontual(folderId, label) {
     var validacao = validarConteudoBackup_(zip);
     if (!validacao.ok) throw new Error('Backup incompleto: ' + validacao.erro);
     var carimbo = agoraBackup_().replace(/:/g, '-').replace(/\s+/g, ' ');
-    var nome = 'Backup pontual · ' + carimbo + '.zip';
-    var existente = pasta.getFilesByName(nome);
-    if (existente.hasNext()) nome = 'Backup pontual · ' + carimbo + ' · ' + Utilities.getUuid().slice(0, 6) + '.zip';
+    var nome = nomeBackupUnico_(pasta, 'Backup pontual · ' + carimbo);
     var file = pasta.createFile(zip.setName(nome));
     try { props_().setProperty('BACKUP_MANUAL_FOLDER', pasta.getId()); } catch (eProp) {}
     return { ok: true, message: 'Backup pontual criado em "' + pasta.getName() + '".', id: file.getId(), nome: nome, folderId: pasta.getId(), folderUrl: pasta.getUrl() };
@@ -11217,8 +11296,9 @@ function backupSegurancaUpgrade_() {
   var erros = [];
   for (var i = 0; i < pastas.length; i++) {
     try {
-      var f = pastas[i].createFile(zip.setName(nome));
-      return { ok: true, arquivo: nome, id: f.getId(), pasta: pastas[i].getName() };
+      var nomeUnico = nomeBackupUnico_(pastas[i], nome.replace(/\.zip$/, ''));
+      var f = pastas[i].createFile(zip.setName(nomeUnico));
+      return { ok: true, arquivo: nomeUnico, id: f.getId(), pasta: pastas[i].getName() };
     } catch (eF) { erros.push(pastas[i].getName() + ': ' + eF.message); }
   }
   return { ok: false, erro: erros.join(' | ') || 'nenhuma pasta gravável' };
@@ -11587,8 +11667,10 @@ function restaurarBackup_(dia, fileId) {
     if (!alvo) return { ok: false, mensagem: 'O arquivo de backup indicado não foi encontrado. Nada foi alterado.' };
   }
   if (!alvo) {
+    // 186: com nomes duplicados legados, vale o arquivo atualizado
+    // mais recentemente — nunca o primeiro que o Drive devolver.
     var it = pasta.getFilesByName(BACKUP.PREFIXO + dia + '.zip');
-    if (it.hasNext()) alvo = it.next();
+    while (it.hasNext()) { var fN = it.next(); if (!alvo || fN.getLastUpdated().getTime() > alvo.getLastUpdated().getTime()) alvo = fN; }
   }
   if (!alvo) {
     var todos = pasta.getFiles(), candidato = null, candidatoAnterior = false;
@@ -11619,7 +11701,7 @@ function restaurarBackup_(dia, fileId) {
     var zipSeguranca = zipDoDia_(ss);
     var checkSeguranca = validarConteudoBackup_(zipSeguranca);
     if (!checkSeguranca.ok) return { ok: false, mensagem: 'Backup de segurança inválido (' + checkSeguranca.erro + '); nada foi alterado.' };
-    pasta.createFile(zipSeguranca.setName(BACKUP.PREFIXO + carimbo + ' (antes de restaurar).zip'));
+    pasta.createFile(zipSeguranca.setName(nomeBackupUnico_(pasta, BACKUP.PREFIXO + carimbo + ' (antes de restaurar)')));
   } catch (e) {
     return { ok: false, mensagem: 'Não foi possível criar o backup de segurança; nada foi alterado. ' + e.message };
   }
@@ -11739,7 +11821,7 @@ function validarBackup(dia, fileId) {
   }
   if (!arquivo) {
     var it = pastaBackup_().getFilesByName(BACKUP.PREFIXO + dia + '.zip');
-    if (it.hasNext()) arquivo = it.next();
+    while (it.hasNext()) { var fNV = it.next(); if (!arquivo || fNV.getLastUpdated().getTime() > arquivo.getLastUpdated().getTime()) arquivo = fNV; }
     if (!arquivo) {
       var todosV = pastaBackup_().getFiles(), candV = null, antV = false;
       while (todosV.hasNext()) {
