@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 4.6.29 · **Atualizado em:** 16/12/2026
+**Versão alvo:** 4.6.30 · **Atualizado em:** 16/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação
@@ -65,6 +65,7 @@
 - [ ] **Backup/restore** — gerar, restaurar em cópia descartável e conferir valores.
 - [ ] **Backup: última execução (595)** — backup que falha e depois conclui com sucesso fica Ativo, sem selo de falhas intermitentes; falha nova no mesmo dia não gera segundo aviso (teto de 1/dia).
 - [ ] **Monitor: recaída após recuperação (596)** — job que falha, recupera e recai com a mesma falha avisa na hora; falha contínua sem recuperação só repete se mudar ou após 3 dias.
+- [ ] **Monitor agendado sem [TESTE] (614)** — com job com problema, o ciclo horário envia um único aviso real (sem "[TESTE]") e não repete na hora seguinte; o botão de teste continua enviando com "[TESTE]".
 - [ ] **Segurança isolada por usuário (597) (599) (600) (601)** — em dois dashboards SLCore do mesmo pin, o "Somente eu" de um nunca aparece no outro; status de automações também é de cada um.
 - [ ] **Meta** — editar e conferir acumulado/faltante; após compra/venda/Aave, centro/arco/faltante/percentual batem no mesmo instante.
 - [ ] **Ajuste de BTC** — posição, PM e custo coerentes.

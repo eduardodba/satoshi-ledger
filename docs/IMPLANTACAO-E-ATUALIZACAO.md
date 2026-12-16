@@ -1,72 +1,155 @@
 # Implantação e atualização — Satoshi Ledger
 
-O Satoshi Ledger roda **na conta Google de cada usuário**: a planilha
-(onde ficam os dados), o projeto Apps Script (o "loader", uma portinha
-de poucas linhas) e o dashboard publicado. O código principal vive na
-biblioteca **SLCore**, publicada pelo mantenedor em versão numerada
-(pin). Cada dashboard aponta para um pin; atualizar é trocar o número
-do pin — nenhum dado sai da conta do usuário.
+## Como o sistema é montado (arquitetura)
+
+O Satoshi Ledger não é um site de terceiros guardando os seus dados. Ele roda
+**na sua conta Google**, em três peças que ficam no seu Drive:
+
+1. **A planilha** — é onde os seus dados vivem (aportes, movimentações,
+   caixa, histórico fiscal). É a fonte da verdade: nenhum outro lugar guarda
+   cópia dos seus números.
+2. **O projeto Apps Script (o "loader")** — uma portinha de poucas linhas,
+   no seu Drive, que publica o dashboard e chama o código principal.
+3. **O dashboard publicado** — a página que você abre no navegador, servida
+   pelo seu próprio projeto, com acesso **Somente eu**.
+
+O código principal não fica copiado no seu projeto: ele vive na biblioteca
+**SLCore**, publicada pelo mantenedor em versões numeradas chamadas **pins**
+(ex.: pin 37 = versão 4.6.30). O seu loader aponta para um pin, e é o Google
+que executa exatamente aquela versão da biblioteca — não existe outro caminho
+que o código possa escolher escondido.
+
+```mermaid
+flowchart LR
+    subgraph SUA["Sua conta Google (seu Drive)"]
+        P["Planilha<br/>seus dados"]
+        L["Loader Apps Script<br/>dashboard publicado"]
+    end
+    subgraph MANT["Conta do mantenedor"]
+        B["Biblioteca SLCore<br/>versões numeradas (pins)"]
+        A["SL Atualizador<br/>troca o pin, com backup"]
+    end
+    subgraph PUB["Público (GitHub)"]
+        M["upgrade-manifest.json<br/>versão aprovada + impressão digital"]
+        C["Código-fonte src/"]
+    end
+    L -->|lê e grava| P
+    L -->|executa o pin| B
+    L -->|confere se há versão nova| M
+    A -->|backup, troca o pin, confere| L
+    M -->|aponta para| B
+```
+
+O que cada lado enxerga:
+
+- **Você** vê tudo: planilha, projeto, dashboard, backups.
+- **O mantenedor** publica a biblioteca e o manifesto. Ele não recebe a sua
+  planilha, os seus dados nem o seu token, e não sabe quantas pessoas usam o
+  dashboard — não há contagem de usuários.
+- **O público** vê o código-fonte e o manifesto no GitHub. Nenhum dado de
+  usuário vai para lá.
+
+## Como a atualização funciona
+
+Atualizar é **trocar o número do pin** no seu loader. Seus dados não são
+tocados, o endereço do dashboard não muda e o acesso continua **Somente eu**.
+
+O fluxo, passo a passo:
+
+1. O dashboard confere o `upgrade-manifest.json` público no GitHub, que diz
+   qual é a versão aprovada, qual pin ela usa e a impressão digital
+   (SHA-256) do código aprovado.
+2. Havendo versão nova, o **SL Atualizador** entra em cena. Ele roda **como
+   você** (na sua conta, com três permissões mínimas), faz um **backup**
+   antes da troca e só troca o pin se a impressão digital conferir.
+3. Depois da troca, ele confere se o dashboard responde na versão nova. Se
+   algo falhar, ele **volta sozinho** à versão anterior e explica a causa.
+4. O botão **Desfazer** continua disponível para voltar à versão anterior
+   quando você quiser.
+
+Há dois jeitos de disparar esse fluxo, controlados pelo interruptor
+**Atualização automática** em **Configurações → Atualizações**:
+
+- **Ligado:** quando há versão nova aprovada, o dashboard se atualiza
+  sozinho de madrugada — backup, troca de pin, conferência e volta
+  automática se algo falhar — sem você precisar clicar em nada.
+- **Desligado:** nada atualiza sozinho. Quando houver versão nova, abra
+  **Configurações → Atualizações** e clique em **Atualizar agora**.
 
 ## Usuário novo (do zero)
 
 1. Faça uma cópia da planilha modelo para o seu Google Drive
-   (Arquivo → Fazer uma cópia). A cópia já nasce com o loader
-   vinculado à biblioteca oficial.
+   (Arquivo → Fazer uma cópia). A cópia já nasce com o loader vinculado à
+   biblioteca oficial.
 2. Abra **Extensões → Apps Script** e publique o dashboard:
-   **Implantar → Nova implantação → App da Web**, executar como
-   **Eu**, acesso **Somente eu**.
-3. Abra a URL da implantação e autorize o acesso pedido (só a sua
-   planilha e os serviços que o próprio dashboard usa).
+   **Implantar → Nova implantação → App da Web**, executar como **Eu**,
+   acesso **Somente eu**.
+3. Abra a URL da implantação e autorize o acesso pedido (só a sua planilha
+   e os serviços que o próprio dashboard usa).
 4. Pronto: o dashboard abre com os seus dados. Para conferir que está
-   restrito, abra **Configurações → Segurança**: Dashboard e Planilha
-   devem mostrar **Somente eu / Restrito**.
+   restrito, abra **Configurações → Segurança**: Dashboard e Planilha devem
+   mostrar **Somente eu / Restrito**.
 
 ## Usuário de versão antiga (modelo clássico → SLCore)
 
-Quem instalou antes do modelo SLCore tem o código inteiro dentro do
-próprio projeto ("modelo clássico"). A migração é feita pelo próprio
-dashboard, sem reinstalar nada:
+Quem instalou antes do modelo SLCore tem o código inteiro dentro do próprio
+projeto ("modelo clássico"). A migração é feita pelo próprio dashboard, sem
+reinstalar nada:
+
+> Se a sua versão não tem a aba **Configurações → Atualizações** (versões
+> muito antigas), faça primeiro a atualização manual do `ATUALIZAR.md`
+> (backup → substituir os arquivos → publicar nova versão). Com a versão
+> nova aberta, volte aqui e siga os passos abaixo para migrar.
 
 1. Abra o dashboard e vá em **Configurações → Atualizações**.
 2. Ligue o interruptor **Atualização automática** e clique em
-   **Migrar para o SLCore** (na mesma versão, o texto deixa claro que
-   é migração, não uma atualização nova).
-3. Na janela do atualizador, autorize o **SL Atualizador** uma única
-   vez. Se ele pedir, ative a **Apps Script API** na tela indicada
-   (é um interruptor único, na sua conta).
-4. Aguarde **"Atualizado com sucesso."** O endereço do dashboard não
-   muda, o acesso continua **Somente eu** e os dados não são tocados.
+   **Migrar para o SLCore** (na mesma versão, o texto deixa claro que é
+   migração, não uma atualização nova).
+3. Na janela do atualizador, autorize o **SL Atualizador** uma única vez.
+   Se ele pedir, ative a **Apps Script API** na tela indicada (é um
+   interruptor único, na sua conta). No caminho manual, essa API nunca é
+   necessária.
+4. Aguarde **"Atualizado com sucesso."** O endereço do dashboard não muda, o
+   acesso continua **Somente eu** e os dados não são tocados.
 5. Confira em **Configurações → Segurança** (Somente eu) e em
    **Sobre → Código que está rodando** (selo "confere").
 
-Se algo falhar no meio, o atualizador volta sozinho à versão
-anterior e explica a causa. Depois de uma atualização, o botão
-**Desfazer** (na mesma sessão) volta ao modelo anterior.
-
-## Atualizações futuras
-
-Com o interruptor ligado, o dashboard avisa quando há versão nova
-aprovada no manifesto público (`upgrade-manifest.json`). Um clique em
-**Atualizar agora** abre o atualizador, que confere a impressão
-digital (SHA-256) do código aprovado e troca só o pin da biblioteca.
-Nada é atualizado em silêncio: sempre há a sua confirmação.
+Se algo falhar no meio, o atualizador volta sozinho à versão anterior e
+explica a causa. Depois de uma atualização, o botão **Desfazer** volta ao
+modelo anterior.
 
 ## Conferir o código que está rodando
 
-O selo em **Sobre → Código que está rodando** é uma conveniência
-calculada pelo próprio dashboard. A fonte da verdade é o editor do
-seu projeto: em **Bibliotecas**, o Google mostra o ID e a versão da
-biblioteca vinculada — é exatamente essa versão que executa. Compare
-ID, pin e impressão digital com o `upgrade-manifest.json` público
-deste repositório. Divergiu? Não atualize e avise o mantenedor.
+O selo em **Sobre → Código que está rodando** é uma conveniência calculada
+pelo próprio dashboard. A fonte da verdade é o editor do seu projeto: em
+**Bibliotecas**, o Google mostra o ID e a versão da biblioteca vinculada — é
+exatamente essa versão que executa. Compare ID, pin e impressão digital com
+o `upgrade-manifest.json` público deste repositório. Divergiu? Não atualize
+e avise o mantenedor.
+
+## A rotação da biblioteca (limite de versões)
+
+Cada pin é uma versão numerada da biblioteca SLCore, e o Google permite no
+máximo 200 versões por biblioteca. Versões já publicadas nunca param de
+funcionar — o limite só impede criar a versão 201. Por isso, ao chegar
+perto do limite (aos 190 pins), o mantenedor cria uma **biblioteca nova**,
+publica nela e troca o `libraryId` do manifesto, registrando a biblioteca
+anterior no campo `libraryIdAnterior`.
+
+Para você, nada muda: o endereço do dashboard e o do atualizador continuam
+os mesmos, e na próxima atualização o seu loader passa a apontar para a
+biblioteca nova automaticamente. Quem estiver em versão antiga continua
+funcionando na biblioteca anterior até atualizar.
 
 ## Segurança
 
-- Dashboard e planilha devem ficar **Somente eu**. A aba Segurança lê
-  o acesso real (Apps Script API + Drive) e avisa se algo abrir.
-- O atualizador roda **como você** (USER_ACCESSING), com três
-  permissões mínimas (`script.projects`, `script.deployments`,
+- Dashboard e planilha devem ficar **Somente eu**. A aba Segurança lê o
+  acesso real (Apps Script API + Drive) e avisa se algo abrir.
+- O atualizador roda **como você** (USER_ACCESSING), com três permissões
+  mínimas (`script.projects`, `script.deployments`,
   `script.external_request`). O mantenedor não recebe seu token, sua
   planilha nem seus dados.
-- A biblioteca é somente leitura para os usuários e não guarda dados
-  de ninguém: ela só contém código.
+- A biblioteca é somente leitura para os usuários e não guarda dados de
+  ninguém: ela só contém código.
+- Atualizar nunca abre o seu acesso: o acesso é conferido antes e depois de
+  cada troca de pin, e o backup feito antes da troca permite voltar atrás.

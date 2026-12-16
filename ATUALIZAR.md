@@ -102,6 +102,11 @@ servindo o código antigo — é o erro mais comum de “atualizei e não mudou 
 - Abra o dashboard no celular uma vez e confira a navegação/anchor.
 - Abra **Configurações → Backup e restauração → Ver backups / restaurar**, selecione um backup e use **Validar** (sem restaurar).
 - Se o Google pedir autorização por escopo novo, aceite; é o seu próprio projeto.
+- **Se você veio de uma versão sem o botão de atualizar:** depois de
+  conferir a versão nova, abra **Configurações → Atualizações** e clique em
+  **Migrar para o SLCore**. É essa segunda etapa que liga a atualização
+  automática; sem ela, você continua no modelo clássico e cada atualização
+  futura volta a ser manual.
 
 ---
 
@@ -117,7 +122,8 @@ servindo o código antigo — é o erro mais comum de “atualizei e não mudou 
 | Quero voltar atrás | — | restaure a cópia da planilha ou um backup do zip |
 
 > **Não** é necessário ativar a Apps Script API para a atualização manual.
-> Essa API só era usada pelo antigo botão Upgrade, removido na 4.5.0.
+> Na **migração para o SLCore**, se o atualizador pedir, ative a Apps Script
+> API na tela indicada (é um interruptor único, na sua conta).
 
 ---
 

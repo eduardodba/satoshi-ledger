@@ -1,0 +1,9 @@
+{
+  "libraryHash": "<recalcular>",
+  "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
+  "libraryVersion": 37,
+  "loaderFingerprint": "be5defa44d82e298d27953d3ae6850a8e7e329db80d789e84ee181ce8aeb30b6",
+  "notes": "O aviso de automação com problema não repete mais de hora em hora. Ele chega uma vez e só volta a avisar se a falha mudar ou depois de alguns dias.",
+  "publishedAt": "",
+  "version": "4.6.30"
+}

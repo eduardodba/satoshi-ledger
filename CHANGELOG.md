@@ -1,3 +1,7 @@
+## 4.6.30 — Aviso de automação sem repetição de hora em hora
+
+- Correção importante: o aviso de automação com problema não repete mais de hora em hora. Ele chega uma vez e só volta a avisar se a falha mudar ou depois de alguns dias.
+
 ## 4.6.29 — Atualização sem página branca e aba Atualizações rápida
 
 - Correção importante: ao terminar de atualizar, a tela de conclusão mostra a logo do Satoshi Ledger, "Versão atualizada" e o botão "Recarregar o dashboard" — o painel recarrega sozinho só depois de confirmar que a versão nova já está no ar. Se a confirmação demorar ou a recarga automática não sair, a tela fica estável com o botão, sem cair em página branca.

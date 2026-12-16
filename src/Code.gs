@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.29',
+  VERSION: '4.6.30',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -4362,6 +4362,14 @@ function buildAutomationStatus_(force, internalToken) {
  * como desativado e não gera alerta. Envia no máximo 1 aviso por job a cada 24h.
  */
 function monitorAutomacoes(forcarTeste) {
+  // 614: o gatilho horario chama esta funcao com o objeto de evento
+  // do Apps Script (truthy). Sem normalizar, toda execucao agendada
+  // rodava como TESTE: assunto "[TESTE]", dedup 24h/72h (582/595)
+  // ignorado e AUTO_ALERT_SENT nunca gravado — e-mail de hora em
+  // hora enquanto houvesse job com problema. So o literal true
+  // (botao de teste) entra em modo teste. Mesmo padrao do lote 184
+  // em aquecerDashboard.
+  forcarTeste = forcarTeste === true;
   var started = Date.now();
   try { garantirTriggerMonitor_(); } catch (eTrigMon) {}
   try { props_().setProperty('MONITOR_LAST_STARTED_AT', new Date().toISOString()); } catch (eHeart) {}
@@ -4425,6 +4433,9 @@ function podeAvisarBackup595_(rec, agoraMs) {
 }
 
 function monitorAutomacoes_(forcarTeste) {
+  // 614: defesa em profundidade — quem chama direto com o objeto
+  // de evento do gatilho tambem cai em modo real; so true e teste.
+  forcarTeste = forcarTeste === true;
   try {
     if (!notifBool_(APP.PROPERTIES.NOTIFY_AUTOMACAO, NOTIF_DEFAULTS.automacao)) return { ok: true, skipped: true, disabled: true, message: 'Aviso de falha em automação desligado.' };
     var canais = avisoCanais_('automacao');
@@ -6917,6 +6928,12 @@ function getLastKnownFx_() {
 
 /** Trigger de 15 em 15 min: mantém o cache do halving fresco para a janela do DCA. */
 function aquecerHalving(manual) {
+  // 614 (auditoria de handlers): mesmo padrao do monitor — o
+  // gatilho de 15 min passa o objeto de evento; sem normalizar,
+  // `manual` truthy furava o throttle do log de execucao (registrava
+  // a cada disparo em vez de no maximo 1x/55min quando ok). Sem
+  // efeito em avisos ao usuario, mas a classe do defeito fecha aqui.
+  manual = manual === true;
   var started = Date.now();
   var status = 'ok', detalhe = 'Estimativa ao vivo atualizada.';
   try {
