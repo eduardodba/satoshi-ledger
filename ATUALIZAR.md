@@ -36,8 +36,8 @@ implantação, migração e recuperação:
 
 1. **Backup:** `Arquivo → Fazer uma cópia` na planilha.
 2. **Baixe o código mais recente** do diretório **`main`** (não de uma release antiga):
-   - arquivos: https://github.com/eduardodba/satoshi-ledger-guia/tree/main/src
-   - zip: https://github.com/eduardodba/satoshi-ledger-guia/archive/refs/heads/main.zip
+   - arquivos: https://github.com/eduardodba/satoshi-ledger/tree/main/src
+   - zip: https://github.com/eduardodba/satoshi-ledger/archive/refs/heads/main.zip
 3. No Apps Script, **substitua os 5 arquivos e o manifesto** da tabela abaixo.
 4. Rode **₿ Satoshi Ledger → Configurar / atualizar projeto**.
 5. **Publique uma nova versão** do web app (`Implantar → Gerenciar implantações`).

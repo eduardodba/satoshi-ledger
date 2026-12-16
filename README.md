@@ -381,10 +381,10 @@ reserva se algo impedir o automático. Use o guia **[ATUALIZAR.md](ATUALIZAR.md)
 e, para os detalhes de implantação, migração e recuperação,
 **[docs/IMPLANTACAO-E-ATUALIZACAO.md](docs/IMPLANTACAO-E-ATUALIZACAO.md)**.
 
-> **Fonte oficial e sempre atual:** [`main/src`](https://github.com/eduardodba/satoshi-ledger-guia/tree/main/src)
+> **Fonte oficial e sempre atual:** [`main/src`](https://github.com/eduardodba/satoshi-ledger/tree/main/src)
 > — não use uma release antiga.
 >
-> Baixe o zip atual: [main.zip](https://github.com/eduardodba/satoshi-ledger-guia/archive/refs/heads/main.zip).
+> Baixe o zip atual: [main.zip](https://github.com/eduardodba/satoshi-ledger/archive/refs/heads/main.zip).
 
 ## Novidades
 
