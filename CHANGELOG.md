@@ -1,3 +1,14 @@
+## 4.6.20
+
+- Nas Movimentações, o ajuste de BTC agora mostra só a etiqueta "Ajuste BTC", sem a sublegenda embaixo — a observação continua guardada e editável ao abrir o ajuste.
+- No card da dívida estimada do empréstimo Aave, saiu o pontinho solto depois de "USDT".
+- Correção importante: um erro de digitação no código da tela de rentabilidade mensal impedia o dashboard de carregar direito em alguns casos; foi corrigido e agora a suíte de testes compila todo o código para esse tipo de erro não passar de novo.
+- O formulário de nova movimentação e a tela de Movimentações agora usam a mesma letra e os mesmos tamanhos do restante do dashboard.
+
+- Correção crítica na migração para o modelo novo: a conferência final comparava a impressão digital do código com um valor calculado de outra forma e reprovava a migração mesmo com tudo certo. Agora a impressão digital é calculada exatamente do mesmo jeito dos dois lados, e a migração conclui.
+- A janela de atualização agora usa a mesma letra do dashboard, nos mesmos tamanhos e pesos das Configurações.
+- O botão "Ver histórico completo" da rentabilidade mensal agora só alterna o histórico — ele não abre mais o gráfico em tela cheia junto.
+
 ## 4.6.18
 
 - Os botões da tela Sobre ("Código que está rodando") mostram o texto completo em uma linha só, sem reticências: a fonte é dimensionada pela largura da grade (menor no celular, maior no computador) para o rótulo mais longo caber inteiro, dois botões por linha; em telas muito estreitas eles empilham um por linha para continuar legíveis.

@@ -368,6 +368,19 @@
     #settingsModal .settings-pane p,#settingsModal .settings-pane li,#settingsModal .nt-info em,#settingsModal .auto-info em,#settingsModal .auto-hrow .what em,#settingsModal .auto-last-name em,#settingsModal .auto-last-desc,#settingsModal .backup-card p,#settingsModal .upgrade-state-text p,#settingsModal .upd-note,#settingsModal .upd-notes-list li,#settingsModal .form-help,#settingsModal .auto-summary,#settingsModal .backup-result,#settingsModal .backup-validation-light,#settingsModal .backup-report-row,#settingsModal .upgrade-note,#settingsModal .upgrade-notes{font-size:var(--cfg-corpo);line-height:1.55}
     #settingsModal .sec-meta,#settingsModal .nt-status,#settingsModal .auto-hint,#settingsModal .auto-notice,#settingsModal .auto-empty,#settingsModal .backup-hint,#settingsModal .backup-warning,#settingsModal .backup-item small,#settingsModal .backup-report-head small,#settingsModal .backup-report-detail,#settingsModal .empty{font-size:var(--cfg-meta);line-height:1.5}
     #settingsModal .settings-pane button,#settingsModal .settings-pane .primary-btn,#settingsModal .settings-pane .soft-btn,#settingsModal .settings-pane .auto-btn,#settingsModal .upd-update-btn,#settingsModal .upd-check-btn{font-family:inherit;font-size:var(--cfg-botao);font-weight:750}
+    /* 559: formulario Nova movimentacao e tela Movimentacoes na mesma escala tipografica do dashboard (padrao 549/Configuracoes) */
+    #tradeModal,#activity{--cfg-titulo:12px;--cfg-corpo:10.5px;--cfg-rotulo:8.5px;--cfg-meta:9.5px;--cfg-botao:10.5px;--cfg-campo:11px}
+    #tradeModal .modal-box{font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:var(--cfg-corpo);line-height:1.55}
+    #tradeModal .modal-head h3{font-size:var(--cfg-titulo);font-weight:780;letter-spacing:-.1px;line-height:1.35}
+    #tradeModal .field label{font-size:var(--cfg-rotulo);font-weight:800;letter-spacing:.8px}
+    #tradeModal .field input,#tradeModal .field select,#tradeModal .field textarea{font-family:inherit;font-size:var(--cfg-campo)}
+    #tradeModal .form-help{font-size:var(--cfg-meta);line-height:1.5}
+    #tradeModal .modal-actions button,#tradeModal .primary-btn,#tradeModal .soft-btn{font-family:inherit;font-size:var(--cfg-botao);font-weight:750}
+    #activity .data-table{font-size:var(--cfg-corpo)}
+    #activity .data-table th{font-size:var(--cfg-rotulo);font-weight:800;letter-spacing:.8px}
+    #activity .data-table .fx-cell,#activity .data-table .fx-head{font-size:var(--cfg-meta)}
+    #activity .trade-badge{font-size:var(--cfg-rotulo);font-weight:800;letter-spacing:.8px}
+    #activity .table-toolbar button,#activity .seg-btn{font-family:inherit;font-size:var(--cfg-botao);font-weight:750}
     #settingsModal .settings-pane input,#settingsModal .settings-pane select,#settingsModal .settings-pane textarea{font-family:inherit;font-size:var(--cfg-campo)}
     #settingsModal .nt-test,#settingsModal .backup-field .mini-btn,#settingsModal .nt-tag,#settingsModal .backup-tag,#settingsModal .sec-badge,#settingsModal .upgrade-pill,#settingsModal .upgrade-badge,#settingsModal .auto-status,#settingsModal .auto-badge,#settingsModal .nt-ch2{font-family:inherit;font-size:var(--cfg-rotulo);font-weight:800}
     #settingsModal .upd-meta b,#settingsModal .backup-item b,#settingsModal .auto-hrow .what b,#settingsModal .auto-last-name b,#settingsModal .backup-report-row b,#settingsModal .backup-field b{font-size:var(--cfg-titulo);font-weight:780}
@@ -3925,7 +3938,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
             '</div></div>'+
         '<div class="av-c"><div class="av-lb">Dívida estimada '+q('Dívida real calibrada por você + juros acumulados pela coleta horária da taxa pública USDT da Aave. Coleta: '+coletaTxt+'. Conferida: '+conferidaTxt+'.')+'</div>'+
           '<div class="av-v">'+aaveQty_(c.debt,2)+'</div>'+
-          '<div class="av-slot"><div class="av-pre"></div><div class="av-split av-debt"><div class="av-sub av-line"><span class="av-lbl">USDT <span class="av-sep">·</span></span><span class="av-line-val"><b>'+directMoney(c.debt,'USD')+'</b></span></div>'+
+          '<div class="av-slot"><div class="av-pre"></div><div class="av-split av-debt"><div class="av-sub av-line"><span class="av-lbl">USDT</span><span class="av-line-val"><b>'+directMoney(c.debt,'USD')+'</b></span></div>'+
             '<div class="av-sub av-line"><span class="av-lbl">juros</span><span class="av-line-val"><b>'+money(c.juros,cur)+'</b></span></div>'+
             
             (stale?'<div class="av-sub" style="margin-top:5px;color:var(--red)">estimativa desatualizada'+(horasSem<999?' há '+Math.round(horasSem)+'h':'')+' — aguardando coleta</div>':'')+
@@ -6843,29 +6856,35 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const bg='rgba('+rgb+','+(semDados?0.05:(0.08+a*0.42)).toFixed(2)+')';
       const bd='rgba('+rgb+','+(semDados?0.14:(0.18+a*0.35)).toFixed(2)+')';
       const sel205=state.monthlySelected205===m.month;
-      return '<div class="heat-cell'+(sel205?' sel205':'')+'" role="button" tabindex="0" aria-pressed="'+(sel205?'true':'false')+'" aria-label="'+monthName(m.month)+'" onclick="selectMonthly205_(\''+m.month+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();selectMonthly205_(\''+m.month+'\')}" style="background:'+bg+';border-color:'+bd+'" title="'+monthName(m.month)+(semDados?' · Sem preço histórico neste mês — retorno indisponível':'')+'">'+
+      return '<div class="heat-cell'+(sel205?' sel205':'')+'" role="button" tabindex="0" aria-pressed="'+(sel205?'true':'false')+'" aria-label="'+monthName(m.month)+'" onclick="event.stopPropagation();selectMonthly205_(\''+m.month+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();selectMonthly205_(\''+m.month+'\')}" style="background:'+bg+';border-color:'+bd+'" title="'+monthName(m.month)+(semDados?' · Sem preço histórico neste mês — retorno indisponível':'')+'">'+
         '<span class="hm">'+monthName(m.month)+'</span>'+
         '<span class="hv '+(semDados?'sem-preco':(up?'positive':'negative'))+'">'+(semDados?'sem preço':pct(retOf(m)))+'</span></div>';
     }).join('');
 
     el.innerHTML=
-      '<article class="card heat-card zoomable" data-chart-kind="monthly" tabindex="0" role="button" aria-label="Expandir rentabilidade mês a mês" onclick="openChartFull(\'monthly\')" title="Clique ou Enter para expandir">'+
+      '<article class="card heat-card zoomable" data-chart-kind="monthly" tabindex="0" role="button" aria-label="Expandir rentabilidade mês a mês" onclick="expandirCard555_(event,\'monthly\')" title="Clique ou Enter para expandir">'+
         '<div class="heat-head">'+
           '<div><div class="heat-title">Rentabilidade mês a mês</div>'+
           '<div class="heat-sub">'+(state.period==='all'?'Variação do preço do BTC · cor e intensidade mostram o tamanho do retorno':'Variação do preço do BTC no período selecionado · meses fora do período ficam ocultos')+'</div></div>'+
           '<div class="heat-acts">'+
-            '<button type="button" onclick="explicaMensal()" title="Como é calculado" aria-label="Como é calculado">?</button>'+
+            '<button type="button" onclick="event.stopPropagation();explicaMensal()" title="Como é calculado" aria-label="Como é calculado">?</button>'+
             ''+
           '</div>'+
         '</div>'+
         '<div class="heat">'+cells+'</div>'+
-        (rev.length>12?'<div class="heat-more"><button type="button" class="heat-more-btn" aria-expanded="'+(state.monthlyFull?'true':'false')+'" onclick="toggleMonthlyFull()">'+(state.monthlyFull?'Mostrar só os últimos 12 meses':(state.period==='all'?'Ver histórico completo':'Mostrar todos os meses do período'))+'</button></div>':'')+
+        (rev.length>12?'<div class="heat-more"><button type="button" class="heat-more-btn" aria-expanded="'+(state.monthlyFull?'true':'false')+'" onclick="event.stopPropagation();toggleMonthlyFull()">'+(state.monthlyFull?'Mostrar só os últimos 12 meses':(state.period==='all'?'Ver histórico completo':'Mostrar todos os meses do período'))+'</button></div>':'')+
         /* 521: sem rodape no card Rentabilidade (fluxo/caixa especial fora) */
       '</article>';
     applyPrivacyTitles();
   }
 
   function selectMonthly205_(month){state.monthlySelected205=String(month||'');renderMonthly();}
+  // 555: controles internos do card (botao de historico, "?", meses)
+  // nunca abrem o zoom — o clique deles nao sobe para o card.
+  function expandirCard555_(evt,kind){
+    if(evt&&evt.target&&evt.target.closest&&evt.target.closest('button,a,input,select,textarea,.heat-cell,[data-no-expand]'))return;
+    openChartFull(kind);
+  }
   function toggleMonthlyFull(){
     state.monthlyFull=!state.monthlyFull;
     salvarContexto_();
@@ -8534,7 +8553,7 @@ function filterTradeRange(rows){
       }
       if(coin){
         const delta=n(t.quantity),pos=delta>=0;
-        return`<tr class="trade-row-click" onclick="tradeRowClick(event,${t.row})" title="Clique para editar"><td>${fmtDate(t.date)}</td><td class="private priv-id">${esc(t.investor)}</td><td><span class="trade-badge adjust">Ajuste BTC</span>${t.note?'<span class="trade-note">'+esc(t.note)+'</span>':''}</td><td class="align-right">—</td><td class="align-right">—</td><td class="align-right fx-cell">—</td><td class="align-right private ${pos?'positive':'negative'}">${pos?'+':''}${delta.toFixed(8)}</td><td class="align-right">—</td><td>${acoes(t,true)}</td></tr>`;
+        return`<tr class="trade-row-click" onclick="tradeRowClick(event,${t.row})" title="Clique para editar"><td>${fmtDate(t.date)}</td><td class="private priv-id">${esc(t.investor)}</td><td><span class="trade-badge adjust">Ajuste BTC</span></td><td class="align-right">—</td><td class="align-right">—</td><td class="align-right fx-cell">—</td><td class="align-right private ${pos?'positive':'negative'}">${pos?'+':''}${delta.toFixed(8)}</td><td class="align-right">—</td><td>${acoes(t,true)}</td></tr>`;
       }
       if(adj){
         const pos=n(t.amountUsd)>=0;
@@ -8564,7 +8583,7 @@ function filterTradeRange(rows){
       if(coin){
         const delta=n(t.quantity),pos=delta>=0;
         return`<div class="mv-row"><div class="mv-top"><span class="mv-date">${fmtDate(t.date)}</span><span class="trade-badge adjust">Ajuste BTC</span><span class="mv-var ${pos?'positive':'negative'}">${pos?'+':'−'}${qtdCurta(delta)} BTC</span></div>
-          <div class="mv-sub"><span><span class="priv-id">${esc(t.investor)}</span> <i>·</i> sem valor</span><span class="mv-acts">${acoes(t,true)}</span></div>${t.note?'<div class="trade-note">'+esc(t.note)+'</div>':''}</div>`;
+          <div class="mv-sub"><span><span class="priv-id">${esc(t.investor)}</span> <i>·</i> sem valor</span><span class="mv-acts">${acoes(t,true)}</span></div></div>`;
       }
       if(adj){
         const pos=n(t.amountUsd)>=0;
@@ -10253,6 +10272,12 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.20',d:'16/12',t:'Migração que conclui de verdade',b:[
+      'A conferência final da migração para o modelo novo agora compara a impressão digital do código do mesmo jeito dos dois lados — ela não reprova mais uma migração que estava certa.',
+      'A janela de atualização usa a mesma letra do dashboard, e o botão de histórico completo da rentabilidade não abre mais o gráfico em tela cheia junto.',
+      'Nas Movimentações, o ajuste de BTC agora mostra só a etiqueta "Ajuste BTC", sem a sublegenda embaixo.',
+      'No card da dívida estimada do empréstimo Aave, saiu o pontinho solto depois de "USDT".',
+      'O formulário de nova movimentação e a tela de Movimentações usam a mesma letra e os mesmos tamanhos do restante do dashboard.']},
     {v:'4.6.18',d:'16/12',t:'Botões do Sobre com o texto completo',b:[
       'Os botões da tela Sobre agora mostram o texto inteiro em uma linha só, sem cortar com reticências — a letra se ajusta ao espaço, no computador e no celular.']},
     {v:'4.6.17',d:'16/12',t:'Atualização sem desistir no meio da conferência',b:[
@@ -13317,7 +13342,7 @@ let _settingsPrefetched = false;
   async function init(){restaurarContexto_();state.theme=localStorage.getItem('satoshi-theme')||'dark';state.privacy=localStorage.getItem('satoshi-privacy')==='true';document.body.classList.toggle('privacy',state.privacy);state.wealthScale='linear';document.body.dataset.theme=state.theme;bindControls();setActive('currencyFilter',state.currency);setActive('periodFilter',state.period);setActive('tradeRangeFilter',state.tradeRange);{const op=$('tradeOpFilter');if(op)op.value=state.tradeOp}syncPeriodLabel();bindExplainers();bindSpecialModal();initPrivacyTitlesObserver();pintarResumoCache_();await refreshData();verificarOpLedgerPendente_();verificarCompartilhamento_()}
 
   // Expõe no escopo global os handlers usados por onclick inline (necessário no iframe do Apps Script).
-  Object.assign(window,{buscarHistoricoAave_,tentarHalvingDeNovo_,aavePayDateChanged_,aaveRecarregarAviso_,goToSection,openTradeModal,editTrade,askDelete,saveTrade,updateTradeCoinDelta,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,syncIrpfDateQuote_,irpfPriceEdited,irpfFxEdited,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,expandirClique538_,closeChartFull,togglePriceOps,togglePriceSeries,selectMonthly205_,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadSharingStatus,desativarMonitoramentoUI,reativarMonitoramentoUI,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,alternarAquecimento,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,confirmarRestorePendente_,irParaBackup,loadUpgradeTab,loadUpdatesTab213_,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearIrpfPm});
+  Object.assign(window,{buscarHistoricoAave_,tentarHalvingDeNovo_,aavePayDateChanged_,aaveRecarregarAviso_,goToSection,openTradeModal,editTrade,askDelete,saveTrade,updateTradeCoinDelta,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,syncIrpfDateQuote_,irpfPriceEdited,irpfFxEdited,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,expandirClique538_,expandirCard555_,closeChartFull,togglePriceOps,togglePriceSeries,selectMonthly205_,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadSharingStatus,desativarMonitoramentoUI,reativarMonitoramentoUI,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,alternarAquecimento,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,confirmarRestorePendente_,irParaBackup,loadUpgradeTab,loadUpdatesTab213_,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearIrpfPm});
 
   document.addEventListener('DOMContentLoaded',init);
 </script>
