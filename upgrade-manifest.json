@@ -1,9 +1,9 @@
 {
-  "version": "4.6.14",
-  "libraryVersion": 21,
+  "version": "4.6.16",
+  "libraryVersion": 23,
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
   "loaderFingerprint": "f9817cc1741e8cd7d4e9530803369c1821dd98341c2975539deb9c21fd0b45d5",
-  "libraryHash": "95f01880c386274a8219efeaa61c6a9c5efc0a838d6d74916a1095b4de0be3f2",
-  "notes": "4.6.14: consolidado 528-542 sobre a 4.6.08 (atualizador sem travamento, resumo mensal na bolinha, maior operacao registrada)",
+  "libraryHash": "c5a27845f2a7368188e0fe054bb20177bf564744002628d1142211b069b79f47",
+  "notes": "4.6.16: consolidado 546-547 sobre a 4.6.15 (regua compacta permanente, botao Excluir ciclo sem sobrepor a data)",
   "publishedAt": ""
 }
