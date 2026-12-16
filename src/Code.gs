@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.63',
+  VERSION: '4.5.94',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -311,7 +311,15 @@ function getSpreadsheet_() {
   throw new Error('Planilha não encontrada. Abra o dashboard uma vez para registrar a planilha.');
 }
 
-function doGet() {
+function doGet(e) {
+  // 199: probe anônimo do alerta de compartilhamento. Devolve só um
+  // marcador público (nenhum dado): se o deployment estiver em
+  // ANYONE_ANONYMOUS, o marcador responde sem login; em MYSELF/ANYONE
+  // o Google exige login e o marcador nunca aparece.
+  if (e && e.parameter && String(e.parameter.satoshiProbe || '') === '199') {
+    return ContentService.createTextOutput('SATOSHI_LEDGER_PROBE_OK')
+      .setMimeType(ContentService.MimeType.TEXT);
+  }
   exigirDonoWeb_();
   return HtmlService.createHtmlOutputFromFile('Dashboard')
     .setTitle('Satoshi Ledger')
@@ -925,8 +933,11 @@ function avisoCanais_(tipo) {
 function tipoLigado_(tipo) {
   var P = APP.PROPERTIES;
   var mapa = { dca: P.NOTIFY_DCA, weekly: P.NOTIFY_WEEKLY, monthly: P.NOTIFY_MONTHLY, aportes: P.NOTIFY_APORTES, aave: P.NOTIFY_AAVE, automacao: P.NOTIFY_AUTOMACAO };
-  var prop = mapa[String(tipo || '').toLowerCase()];
-  return prop ? notifBool_(prop, true) : true;
+  var t = String(tipo || '').toLowerCase();
+  var prop = mapa[t];
+  // 204: sem prop salva vale o padrão do tipo (weekly/aportes/aave
+  // nascem desligados) — o default true ligava o que o painel dizia off.
+  return prop ? notifBool_(prop, NOTIF_DEFAULTS[t] !== undefined ? NOTIF_DEFAULTS[t] : true) : true;
 }
 
 function notifLigada_(tipo) {
@@ -1013,6 +1024,9 @@ function getNotificationSettings() {
       hasToken: Boolean(token)
     },
     email: { enabled: notifBool_(P.NOTIFY_EMAIL, d.email) },
+    // 221: estado persistido do toggle "Alertas de nova versão"
+    // (Notificações → Alertas no dashboard).
+    upgradeAlerts: upgradeAlertasAtivos_(),
     channels: {
       dca: canaisAvisoBrutos_('dca'),
       weekly: canaisAvisoBrutos_('weekly'),
@@ -1353,6 +1367,7 @@ function normalizeAaveLoan_(raw) {
     var price = cleanNumber_(item && item.price);
     if (!(usd > 0) && btc > 0 && price > 0) usd = btc * price;
     if (!(price > 0) && btc > 0 && usd > 0) price = usd / btc;
+    if (btc > 0 && usd > 0) { var trioNorm209 = trioAave209_(btc, usd, price); usd = trioNorm209.usd; price = trioNorm209.price; }
     if (!(btc > 0) || !(usd > 0)) return;
     var date = String((item && item.date) || '').slice(0, 10);
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) date = '';
@@ -1567,7 +1582,7 @@ function criarParSupplyAave_(ss, lot) {
   var price = cleanNumber_(lot.price);
   var pmData = cleanNumber_(posData.averagePrice);
   if (!lot.keepPrice && !(pmData > 0)) throw new Error('Sem PM na data do saldo existente.');
-  if (!lot.keepPrice && pmData > 0) { price = pmData; lot.price = pmData; lot.usd = Math.round(btc * pmData * 100) / 100; }
+  if (!lot.keepPrice && pmData > 0) { var trioPar209 = trioAave209_(btc, btc * pmData, pmData); price = trioPar209.price; lot.price = trioPar209.price; lot.usd = trioPar209.usd; }
   if (!(price > 0)) price = cleanNumber_(lot.usd) > 0 ? cleanNumber_(lot.usd) / btc : 0;
   if (!(price > 0)) throw new Error('Sem PM na data do saldo existente.');
   // Só a quantidade importa para validar o saldo; não busca mercado aqui.
@@ -1669,6 +1684,37 @@ function reduzirParSupplyAave_(ss, pairId, btcVendido) {
   if (removidas.length) ajustarFiscalAposRemoverLinhas_(removidas);
 }
 
+// 211: sincroniza o par de supply com a quantidade RESTANTE do lote
+// (alvo). A parcial vende pro-rata e reduz o lote, mas o par no ledger
+// continuava com a quantidade original: remover o aporte depois
+// devolvia à carteira também a parcela já vendida. Alvo 0 apaga o par.
+function sincronizarParSupplyAave_(ss, pairId, btcAlvo) {
+  if (!pairId) return;
+  btcAlvo = Math.round(cleanNumber_(btcAlvo) * 1e8) / 1e8;
+  var sheet = ss.getSheetByName(APP.SHEETS.CONTRIBUTIONS);
+  if (!sheet) return;
+  var rows = readContributions_(ss).filter(function (c) { return c.originRaw && c.originRaw.indexOf('#' + pairId) >= 0; });
+  if (!rows.length) return;
+  if (btcAlvo < 1e-10) { removerParSupplyAave_(ss, pairId); return; }
+  rows.forEach(function (c) {
+    var alvo = c.isSupplyOut ? -btcAlvo : btcAlvo;
+    if (Math.abs(cleanNumber_(c.quantity) - alvo) > 1e-10) sheet.getRange(c.row, 6).setValue(alvo);
+  });
+}
+
+// 211: após uma parcial, cada par de supply passa a refletir o lote
+// restante (original menos o vendido pro-rata). Idempotente por alvo:
+// o retry da parcial sincroniza de novo sem reduzir duas vezes.
+function sincronizarParesEmprestimo211_(ss, loanAntes, loanDepois) {
+  var depoisPorId = {};
+  ((loanDepois && loanDepois.lots) || []).forEach(function (l) { if (l && l.id) depoisPorId[String(l.id)] = l; });
+  ((loanAntes && loanAntes.lots) || []).forEach(function (l) {
+    if (!l || l.source !== 'supply' || !l.supplyPairId) return;
+    var resto = depoisPorId[String(l.id || '')];
+    sincronizarParSupplyAave_(ss, l.supplyPairId, resto ? cleanNumber_(resto.btc) : 0);
+  });
+}
+
 function removerParSupplyAave_(ss, pairId) {
   if (!pairId) return 0;
   var sheet = ss.getSheetByName(APP.SHEETS.CONTRIBUTIONS);
@@ -1686,6 +1732,30 @@ function removerParesDoEmprestimoAave_(ss, loan) {
   (loan && loan.lots ? loan.lots : []).forEach(function (lot) {
     if (lot && lot.source === 'supply' && lot.supplyPairId) removerParSupplyAave_(ss, lot.supplyPairId);
   });
+}
+
+// 207: custo de lote mínimo (1 sat × cotação ≈ US$0,0009) arredondava
+// para US$0,00 e o lote era recusado/descartado. Centavos continuam a
+// regra; só o sub-centavo positivo guarda a precisão completa.
+function usdSubCentavo207_(usd, btc, price) {
+  var r = Math.round(cleanNumber_(usd) * 100) / 100;
+  if (r > 0) return r;
+  var full = cleanNumber_(btc) * cleanNumber_(price);
+  return full > 0 ? full : r;
+}
+
+// 209: trio do lote consistente (usd = btc × price exato). Custo em
+// centavos manda: a cotação é rederivada do custo arredondado. No
+// sub-centavo (< US$0,005) a cotação manda e o custo guarda a
+// precisão completa — nunca um trio em que btc×price ≠ usd.
+function trioAave209_(btc, usd, price) {
+  btc = cleanNumber_(btc); usd = cleanNumber_(usd); price = cleanNumber_(price);
+  if (!(btc > 0)) return { usd: usd, price: price };
+  if (!(usd > 0) && price > 0) usd = btc * price;
+  if (!(price > 0) && usd > 0) price = usd / btc;
+  if (usd >= 0.005) { usd = Math.round(usd * 100) / 100; price = usd / btc; }
+  else if (price > 0) { usd = btc * price; }
+  return { usd: usd, price: price };
 }
 
 function saveAaveLoan_(payload) {
@@ -1708,7 +1778,8 @@ function saveAaveLoan_(payload) {
       // USD/BTC quando o cliente não mandou uma cotação válida.
       if (!(price > 0) && btcBruto > 0 && usdBruto > 0) price = usdBruto / btcBruto;
       var btc = Math.round(btcBruto * 1e8) / 1e8;
-      var usd = Math.round(usdBruto * 100) / 100;
+      var trioSave209 = trioAave209_(btc, usdBruto, price);
+      var usd = trioSave209.usd; price = trioSave209.price;
       if (!(btc > 0) || !(usd > 0) || btc > AAVE_LIMITS.MAX_BTC || usd > AAVE_LIMITS.MAX_USD) {
         throw new Error('Lote ' + (index + 1) + ': informe BTC e valor em US$ válidos.');
       }
@@ -1725,7 +1796,7 @@ function saveAaveLoan_(payload) {
       var supplyInalterado = !!(exPre && exPre.source === 'supply' && String(exPre.date || '') === date && String(exPre.investor || '') === String((item && item.investor) || payload.investor || exPre.investor || '') && Math.abs(cleanNumber_(exPre.btc) - btc) <= 1e-8);
       if (source === 'supply' && supplyInalterado && cleanNumber_(exPre.price) > 0) {
         price = cleanNumber_(exPre.price);
-        if (btc > 0) usd = Math.round(btc * price * 100) / 100;
+        if (btc > 0) { var trioSup209 = trioAave209_(btc, btc * price, price); usd = trioSup209.usd; price = trioSup209.price; }
       }
       if (source === 'supply' && !(price > 0)) throw new Error('Lote ' + (index + 1) + ': PM do investidor não encontrado para o saldo existente.');
       var investor = canonicalInvestor_(String((item && item.investor) || payload.investor || ''), readContributions_(ss).map(function (c) { return c.investor; }).concat(lots.map(function (x) { return x.investor; })));
@@ -1966,6 +2037,54 @@ function saveAaveLoan_(payload) {
 }
 
 /** Remove o acompanhamento (não mexe em aportes já registrados). */
+// 207: remove UM aporte de forma atômica — desfaz o par de supply (o
+// BTC volta às movimentações) e tira o lote do empréstimo na mesma
+// operação, inclusive com liquidação parcial registrada (a parcial é
+// histórica e não é tocada). Se a gravação do empréstimo falhar depois
+// de remover o par, o par é recriado: nada fica órfão para o usuário
+// restaurar manualmente.
+function removerAporteAave(lotId) {
+  exigirDonoWeb_();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    if (props_().getProperty('AAVE_SETTLEMENT_PENDING') || props_().getProperty('AAVE_PARTIAL_PENDING')) throw new Error('Há uma liquidação Aave pendente. Cancele ou conclua antes de remover o aporte.');
+    var loanRem = getAaveLoan_(true);
+    if (!loanRem || !(loanRem.lots || []).length) throw new Error('Empréstimo não encontrado.');
+    var idRem = String(lotId || '');
+    var lotRem = null;
+    (loanRem.lots || []).forEach(function (l) { if (l && String(l.id || '') === idRem) lotRem = l; });
+    if (!lotRem) throw new Error('Aporte não encontrado. Recarregue a página.');
+    var ssRem = getSpreadsheet_();
+    var restantesRem = (loanRem.lots || []).filter(function (l) { return l && String(l.id || '') !== idRem; });
+    var parRemovido = false;
+    // 211: com parcial registrada, parte do lote já foi vendida
+    // pro-rata. Sincroniza o par para a quantidade RESTANTE do lote
+    // antes de remover — a carteira recebe só o que ainda é dela,
+    // nunca a parcela vendida de volta.
+    var btcDevolvido211 = lotRem.source === 'supply' ? cleanNumber_(lotRem.btc) : 0;
+    try {
+      if (lotRem.source === 'supply' && lotRem.supplyPairId) {
+        sincronizarParSupplyAave_(ssRem, lotRem.supplyPairId, btcDevolvido211);
+        removerParSupplyAave_(ssRem, lotRem.supplyPairId); parRemovido = true;
+      }
+      if (!restantesRem.length) {
+        props_().deleteProperty(APP.PROPERTIES.AAVE_LOAN);
+      } else {
+        var novoLoanRem = normalizeAaveLoan_(Object.assign({}, loanRem, { lots: restantesRem, updatedAt: new Date().toISOString() }));
+        if (!novoLoanRem) throw new Error('Aportes restantes inválidos.');
+        props_().setProperty(APP.PROPERTIES.AAVE_LOAN, JSON.stringify(aaveLoanBase_(novoLoanRem)));
+      }
+    } catch (eRem) {
+      if (parRemovido) { try { lotRem.keepPrice = true; criarParSupplyAave_(ssRem, lotRem); } catch (eReRem) { throw new Error(eRem.message + ' Atenção: não consegui recriar o par de supply: ' + eReRem.message); } }
+      throw eRem;
+    }
+    if (parRemovido && lotRem.date) { try { rebuildHistoriesFrom_(ssRem, lotRem.date); } catch (eRbRem) { console.warn('Rebuild remover aporte: ' + eRbRem.message); } }
+    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheRem) {}
+    return comLedgerAtual_(ssRem, { success: true, message: 'Aporte removido do empréstimo.' + (btcDevolvido211 > 0 ? ' ' + btcDevolvido211.toFixed(8) + ' BTC (restante do lote) voltou às movimentações.' : ''), btcDevolvido: btcDevolvido211, aaveLoan: getAaveLoan_(true), aaveHistory: lerHistoricoAave_(), aavePending: false });
+  } finally { lock.releaseLock(); }
+}
+
 function clearAaveLoan() {
   exigirDonoWeb_();
   var lock = LockService.getScriptLock();
@@ -2282,6 +2401,39 @@ function settleAaveLoan(payload) {
     });
     validateLedgerBalances_(candidate);
 
+    // 209: quitação atômica. Snapshot do que a mutação toca (linhas do
+    // ledger, marcações fiscais, histórico Aave e o empréstimo) ANTES de
+    // gravar; qualquer falha depois da gravação desfaz tudo na mesma
+    // operação (rollback), em vez de deixar empréstimo ativo + linhas de
+    // liquidação convivendo (equity contada duas vezes). O marcador
+    // pendente só sobrevive se o próprio rollback falhar — aí o retry
+    // conclui pelo caminho pendente e a tela não soma a equity.
+    var histSheet209 = ss.getSheetByName(APP.SHEETS.AAVE_HISTORY);
+    var snap209 = {
+      loanRaw: props.getProperty(APP.PROPERTIES.AAVE_LOAN),
+      irpfFlag: lerIrpfFlag_(),
+      histLastRow: histSheet209 ? histSheet209.getLastRow() : 0,
+      irpfAntes: irpfTemDados_()
+    };
+    var rollback209_ = function () {
+      var errosRb = [];
+      try {
+        var valsRb = sheet.getRange(targetRow, 1, rows.length, FX_COLUMN).getValues();
+        var todasSettle = valsRb.every(function (r) { return !r[0] || normalizeOrigin_(r[7]) === CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT; });
+        if (!todasSettle) throw new Error('linhas da liquidação não conferem para rollback');
+        for (var rb = rows.length - 1; rb >= 0; rb--) { if (valsRb[rb][0]) sheet.deleteRow(targetRow + rb); }
+      } catch (eRbLinhas) { errosRb.push('linhas: ' + eRbLinhas.message); }
+      try { salvarIrpfFlag_(snap209.irpfFlag); } catch (eRbFlag) { errosRb.push('fiscal: ' + eRbFlag.message); }
+      try {
+        if (histSheet209) { var lrRb = histSheet209.getLastRow(); for (var rh = lrRb; rh > snap209.histLastRow; rh--) histSheet209.deleteRow(rh); }
+      } catch (eRbHist) { errosRb.push('histórico: ' + eRbHist.message); }
+      try { rebuildHistoriesFrom_(ss, earliest); } catch (eRbRebuild) { errosRb.push('rebuild: ' + eRbRebuild.message); }
+      try { if (snap209.irpfAntes || irpfTemDados_()) rebuildIrpfSheet_(ss); } catch (eRbIrpf) { errosRb.push('IRPF: ' + eRbIrpf.message); }
+      try { if (snap209.loanRaw) props.setProperty(APP.PROPERTIES.AAVE_LOAN, snap209.loanRaw); } catch (eRbLoan) { errosRb.push('empréstimo: ' + eRbLoan.message); }
+      if (!errosRb.length) { try { props.deleteProperty('AAVE_SETTLEMENT_PENDING'); } catch (eRbPend) {} }
+      return errosRb;
+    };
+
     // Marca a tentativa antes de gravar. Se falhar no meio, o retry sabe que
     // estas vendas são desta liquidação e completa IRPF/rebuild/remoção.
     var lotsBtcPend = meta.filter(function (m) { return m.quantity > 0; }).reduce(function (s2, m) { return s2 + m.quantity; }, 0);
@@ -2292,6 +2444,7 @@ function settleAaveLoan(payload) {
       irpf: !!(payload.irpf === true || String(payload.irpf) === 'true'), lotsBtc: lotsBtcPend, lotsUsd: lotsUsdPend, rowsHash: rowsHashPend
     }));
 
+    try {
     // Gravação atômica: todas as linhas de uma vez.
     sheet.getRange(targetRow, 1, rows.length, FX_COLUMN).setValues(rows);
     try { var seqBase = Date.now(); for (var rSeq = 0; rSeq < rows.length; rSeq++) sheet.getRange(targetRow + rSeq, CREATED_COLUMN).setValue(new Date(seqBase + rSeq)); } catch (eSeq) {}
@@ -2313,24 +2466,23 @@ function settleAaveLoan(payload) {
       salvarIrpfFlag_(marcadas);
     }
 
-    // Só remove empréstimo/marcador DEPOIS de rebuild e IRPF concluírem.
-    try { rebuildHistoriesFrom_(ss, earliest); } catch (eRb2) {
-      return { success: false, message: 'Liquidação gravada, mas o rebuild falhou. Tente novamente: ' + eRb2.message };
-    }
-    try { if (irpfAntes || irpfTemDados_()) rebuildIrpfSheet_(ss); } catch (eIrpf2) {
-      return { success: false, message: 'Liquidação gravada, mas o IRPF falhou. Tente novamente: ' + eIrpf2.message };
-    }
+    // 209: rebuild, IRPF e histórico fazem parte da mesma operação —
+    // falha em qualquer um cai no rollback abaixo (nada fica gravado).
+    rebuildHistoriesFrom_(ss, earliest);
+    if (irpfAntes || irpfTemDados_()) rebuildIrpfSheet_(ss);
     try { reconcileCash_(ss, market); } catch (eCashRec) { console.warn('Reconciliação de caixa: ' + eCashRec.message); }
-    // Grava o ciclo ANTES de apagar o empréstimo. Se falhar, o empréstimo
-    // continua ativo e a operação pode ser retomada; o ciclo não é perdido em
-    // silêncio. A chave é determinística para o retry não duplicar.
-    try {
-      registrarCicloAave_(loan, { dateIso: dateIso, price: price, debt: debt, fx: fxNow, saleQty: saleQty, proceeds: proceeds, shortfall: shortfallUsd });
-    } catch (eHist) {
-      return { success: false, message: 'Liquidação gravada, mas o histórico Aave falhou. O empréstimo foi mantido; tente novamente: ' + eHist.message };
-    }
+    // Grava o ciclo ANTES de apagar o empréstimo (a chave é
+    // determinística para o retry não duplicar).
+    registrarCicloAave_(loan, { dateIso: dateIso, price: price, debt: debt, fx: fxNow, saleQty: saleQty, proceeds: proceeds, shortfall: shortfallUsd });
     props.deleteProperty(APP.PROPERTIES.AAVE_LOAN);
     props.deleteProperty('AAVE_SETTLEMENT_PENDING');
+    } catch (eMut209) {
+      var errosRollback209 = rollback209_();
+      if (errosRollback209.length) {
+        return { success: false, aavePending: true, message: 'A liquidação falhou (' + eMut209.message + ') e o rollback não concluiu (' + errosRollback209.join(' | ') + '). O marcador pendente foi mantido: tente novamente para concluir sem duplicar.' };
+      }
+      throw new Error('Liquidação não concluída: ' + eMut209.message + ' Nada foi alterado (rollback concluído); tente novamente.');
+    }
     try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheS) {}
     return comLedgerAtual_(ss, {
       success: true,
@@ -2472,27 +2624,94 @@ function excluirCicloAaveEncerrado(payload) {
     var earliest = String(alvo.abertoEm || alvo.liquidadoEm || '');
     var tolUsd = function (v) { return Math.max(0.05, Math.abs(v) * 0.001); };
     var totaisSeg = segmento.filter(function (h) { return String(h.tipo || '') !== 'Parcial'; });
+    // 211: escopo por CICLO (blocos contíguos de linhas), nunca por
+    // investidor+data soltos. Dois ciclos do mesmo investidor
+    // liquidados no mesmo dia — ou um empréstimo ativo com par de
+    // supply na mesma data — misturavam as linhas e o validador
+    // divergia, bloqueando a exclusão do ciclo certo. Parcial e
+    // liquidação gravam blocos contíguos (compras…venda); cada bloco
+    // é consumido uma única vez, na ordem dos ciclos.
+    function blocos211_(origin211) {
+      var linhas211 = contribs.filter(function (c) { return c.origin === origin211; }).sort(function (a, b) { return Number(a.row) - Number(b.row); });
+      var blocos = [], atual211 = null, prev211 = null;
+      linhas211.forEach(function (c) {
+        var novaCompra211 = prev211 && cleanNumber_(prev211.amountUsd) < 0 && cleanNumber_(c.amountUsd) > 0;
+        if (!atual211 || Number(c.row) !== atual211.fim + 1 || String(c.date || '') !== atual211.date || novaCompra211) {
+          atual211 = { ini: Number(c.row), fim: Number(c.row), date: String(c.date || ''), rows: [], usado: false };
+          blocos.push(atual211);
+        }
+        atual211.fim = Number(c.row); atual211.rows.push(c); prev211 = c;
+      });
+      return blocos;
+    }
+    function somasBloco211_(bloco211, inv211) {
+      var vendaUsd211 = 0, vendaQ211 = 0, compraQ211 = 0;
+      bloco211.rows.forEach(function (c) {
+        if (String(c.investor || 'Principal') !== inv211) return;
+        if (cleanNumber_(c.amountUsd) < 0) vendaUsd211 += Math.abs(cleanNumber_(c.amountUsd));
+        if (cleanNumber_(c.quantity) < 0) vendaQ211 += Math.abs(cleanNumber_(c.quantity));
+        if (cleanNumber_(c.quantity) > 0) compraQ211 += cleanNumber_(c.quantity);
+      });
+      return { vendaUsd: vendaUsd211, vendaQ: vendaQ211, compraQ: compraQ211 };
+    }
+    var blocosParc211 = blocos211_(CONTRIBUTION_ORIGIN.AAVE_PARTIAL);
+    var blocosTotal211 = blocos211_(CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT);
+    var segs211 = {};
+    hist.forEach(function (h) { var k211 = String(h._seg || ''); (segs211[k211] = segs211[k211] || []).push(h); });
+    var ordemSegs211 = Object.keys(segs211).map(function (k211) {
+      var tot211 = segs211[k211].filter(function (h) { return String(h.tipo || '') !== 'Parcial'; })[0];
+      return { seg: k211, tot: tot211, rows: segs211[k211] };
+    }).filter(function (x) { return x.tot; }).sort(function (a, b) { return String(a.tot.liquidadoEm || '').localeCompare(String(b.tot.liquidadoEm || '')) || (Number(a.tot.row) || 0) - (Number(b.tot.row) || 0); });
+    var assign211 = {}, prevFim211 = 0;
+    ordemSegs211.forEach(function (sg211) {
+      var totais211 = sg211.rows.filter(function (h) { return String(h.tipo || '') !== 'Parcial'; });
+      var parcSeg211 = [];
+      totais211.forEach(function (t211) {
+        var inv211 = String(t211.investor || 'Principal');
+        sg211.rows.filter(function (h) { return String(h.tipo || '') === 'Parcial' && String(h.investor || 'Principal') === inv211; })
+          .sort(function (a, b) { return String(a.liquidadoEm || '').localeCompare(String(b.liquidadoEm || '')) || (Number(a.row) || 0) - (Number(b.row) || 0); })
+          .forEach(function (h211) {
+            var b211 = blocosParc211.filter(function (b) {
+              if (b.usado || b.date !== String(h211.liquidadoEm || '')) return false;
+              var s211 = somasBloco211_(b, inv211);
+              return Math.abs(s211.vendaUsd - cleanNumber_(h211.valorPago)) <= tolUsd(cleanNumber_(h211.valorPago)) && Math.abs(s211.compraQ - cleanNumber_(h211.btcVendido)) <= 1e-6;
+            })[0];
+            if (b211) { b211.usado = true; parcSeg211.push({ inv: inv211, bloco: b211, h: h211 }); }
+          });
+      });
+      var blocoTot211 = null, t0_211 = totais211[0];
+      blocosTotal211.forEach(function (b) {
+        if (blocoTot211 || b.usado || !t0_211 || b.date !== String(t0_211.liquidadoEm || '')) return;
+        var ok211 = totais211.every(function (t211) {
+          var inv211 = String(t211.investor || 'Principal');
+          var espCompra211 = Math.max(0, cleanNumber_(t211.btcTotal) - sg211.rows.filter(function (h) { return String(h.tipo || '') === 'Parcial' && String(h.investor || 'Principal') === inv211; }).reduce(function (a, h) { return a + cleanNumber_(h.btcVendido); }, 0));
+          var s211 = somasBloco211_(b, inv211);
+          return Math.abs(s211.vendaQ - cleanNumber_(t211.btcVendido)) <= 1e-6 && Math.abs(s211.compraQ - espCompra211) <= 1e-6;
+        });
+        if (ok211) blocoTot211 = b;
+      });
+      if (blocoTot211) blocoTot211.usado = true;
+      assign211[sg211.seg] = { parc: parcSeg211, total: blocoTot211, prevFim: prevFim211 };
+      if (blocoTot211) prevFim211 = blocoTot211.fim;
+    });
+    var assignAlvo211 = assign211[seg] || { parc: [], total: null, prevFim: 0 };
     totaisSeg.forEach(function (t) {
       var inv = String(t.investor || 'Principal');
       var parciais = segmento.filter(function (h) { return String(h.tipo || '') === 'Parcial' && String(h.investor || 'Principal') === inv; });
-      // Linhas das parciais: origem Aave parcial, investidor e datas das parciais.
-      var datasParc = {};
-      parciais.forEach(function (h) { datasParc[String(h.liquidadoEm || '')] = true; if (String(h.liquidadoEm || '') < earliest) earliest = String(h.liquidadoEm || ''); });
-      var linhasParc = contribs.filter(function (c) {
-        return c.origin === CONTRIBUTION_ORIGIN.AAVE_PARTIAL && String(c.investor || 'Principal') === inv && datasParc[String(c.date || '')];
-      });
+      parciais.forEach(function (h) { if (String(h.liquidadoEm || '') < earliest) earliest = String(h.liquidadoEm || ''); });
+      var parcCasadas211 = assignAlvo211.parc.filter(function (p) { return p.inv === inv; });
+      var linhasParc = [];
+      parcCasadas211.forEach(function (p) { p.bloco.rows.forEach(function (c) { if (String(c.investor || 'Principal') === inv) linhasParc.push(c); }); });
       var somaVendaParc = linhasParc.filter(function (c) { return cleanNumber_(c.amountUsd) < 0; }).reduce(function (a, c) { return a + Math.abs(cleanNumber_(c.amountUsd)); }, 0);
       var somaCompraParcQ = linhasParc.filter(function (c) { return cleanNumber_(c.quantity) > 0; }).reduce(function (a, c) { return a + cleanNumber_(c.quantity); }, 0);
       var esperadoVendaParc = parciais.reduce(function (a, h) { return a + cleanNumber_(h.valorPago); }, 0);
       var esperadoCompraParcQ = parciais.reduce(function (a, h) { return a + cleanNumber_(h.btcVendido); }, 0);
-      if (parciais.length && (Math.abs(somaVendaParc - esperadoVendaParc) > tolUsd(esperadoVendaParc) || Math.abs(somaCompraParcQ - esperadoCompraParcQ) > 1e-6)) {
+      if (parciais.length && (parcCasadas211.length !== parciais.length || Math.abs(somaVendaParc - esperadoVendaParc) > tolUsd(esperadoVendaParc) || Math.abs(somaCompraParcQ - esperadoCompraParcQ) > 1e-6)) {
         throw new Error('As linhas das parciais de ' + inv + ' não fecham com o histórico (vendas ' + somaVendaParc.toFixed(2) + ' × ' + esperadoVendaParc.toFixed(2) + '; compras ' + somaCompraParcQ.toFixed(8) + ' × ' + esperadoCompraParcQ.toFixed(8) + ' BTC). Nada foi excluído; confira as Movimentações ou restaure um backup.');
       }
       linhasParc.forEach(function (c) { remover[c.row] = true; });
-      // Linhas da liquidação total: origem Liquidação Aave na data do Total.
-      var linhasTotal = contribs.filter(function (c) {
-        return c.origin === CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT && String(c.investor || 'Principal') === inv && String(c.date || '') === String(t.liquidadoEm || '');
-      });
+      // Linhas da liquidação total: o bloco casado com ESTE ciclo.
+      var linhasTotal = assignAlvo211.total ? assignAlvo211.total.rows.filter(function (c) { return String(c.investor || 'Principal') === inv; }) : [];
       var vendaTotalQ = linhasTotal.filter(function (c) { return cleanNumber_(c.quantity) < 0; }).reduce(function (a, c) { return a + Math.abs(cleanNumber_(c.quantity)); }, 0);
       var compraTotalQ = linhasTotal.filter(function (c) { return cleanNumber_(c.quantity) > 0; }).reduce(function (a, c) { return a + cleanNumber_(c.quantity); }, 0);
       var esperadoCompraTotalQ = Math.max(0, cleanNumber_(t.btcTotal) - esperadoCompraParcQ);
@@ -2500,7 +2719,10 @@ function excluirCicloAaveEncerrado(payload) {
         throw new Error('As linhas da liquidação total de ' + inv + ' não fecham com o histórico (venda ' + vendaTotalQ.toFixed(8) + ' × ' + cleanNumber_(t.btcVendido).toFixed(8) + '; retorno ' + compraTotalQ.toFixed(8) + ' × ' + esperadoCompraTotalQ.toFixed(8) + ' BTC). Nada foi excluído; confira as Movimentações ou restaure um backup.');
       }
       linhasTotal.forEach(function (c) { remover[c.row] = true; });
-      // Pares de supply do colateral de saldo existente deste ciclo.
+      // Pares de supply deste ciclo: janela de linhas entre o bloco de
+      // liquidação do ciclo anterior e o bloco deste ciclo — pares de
+      // outro ciclo ou de empréstimo ativo ficam fora, mesmo com a
+      // mesma data.
       var proprio = cleanNumber_(t.btcProprio);
       if (proprio > 1e-10) {
         var gruposPar = {};
@@ -2515,16 +2737,34 @@ function excluirCicloAaveEncerrado(payload) {
           var outP = rowsP.filter(function (c) { return c.isSupplyOut; })[0];
           return { pid: pid, rows: rowsP, out: outP };
         }).filter(function (par) {
-          return par.out && String(par.out.investor || 'Principal') === inv && String(par.out.date || '') >= String(t.abertoEm || '') && String(par.out.date || '') <= String(t.liquidadoEm || '');
-        }).sort(function (a, b) { return String(a.out.date).localeCompare(String(b.out.date)) || a.out.row - b.out.row; });
+          return par.out && String(par.out.investor || 'Principal') === inv && Number(par.out.row) > assignAlvo211.prevFim && assignAlvo211.total && Number(par.out.row) < assignAlvo211.total.ini;
+        }).sort(function (a, b) { return Number(a.out.row) - Number(b.out.row); });
+        // 209: as vendas (parciais + final) reduzem/apagam o par de
+        // supply na proporção do saldo existente vendido. O par
+        // esperado é o RESTANTE — ciclo com o supply todo vendido tem
+        // 0 pares e isso é válido, não divergência.
+        var vendidoTotal209 = esperadoCompraParcQ + cleanNumber_(t.btcVendido);
+        var shareSupply209 = cleanNumber_(t.btcTotal) > 0 ? proprio / cleanNumber_(t.btcTotal) : 0;
+        var restantePar209 = Math.max(0, proprio - vendidoTotal209 * shareSupply209);
+        // 224 (D1): o par só é sincronizado nas PARCIAIS (a venda final
+        // não sincroniza o par — ele sai junto na exclusão do ciclo).
+        // O par esperado é proprio − supply vendido nas parciais; a
+        // fórmula antiga subtraía também a venda final e divergia do
+        // par real em todo ciclo com parcial + saldo existente.
+        var parcPropVendido224 = parciais.reduce(function (a, h) { return a + cleanNumber_(h.btcProprio); }, 0);
+        var esperadoPar224 = Math.max(0, proprio - parcPropVendido224);
+        // 211: ciclo liquidado ANTES da sincronização do par nas
+        // parciais mantém o par na quantidade ORIGINAL do supply;
+        // ciclo novo tem o par no restante. Os dois são coerentes
+        // (todas as linhas do ciclo saem juntas) — aceitar qualquer
+        // um dos dois, nunca um terceiro valor.
         var somaPar = 0, escolhidos = [];
         pares.forEach(function (par) {
-          if (somaPar >= proprio - 1e-10) return;
           somaPar += Math.abs(cleanNumber_(par.out.quantity));
           escolhidos.push(par);
         });
-        if (Math.abs(somaPar - proprio) > 1e-8) {
-          throw new Error('Os pares de supply de ' + inv + ' somam ' + somaPar.toFixed(8) + ' BTC e o colateral de saldo existente do ciclo é ' + proprio.toFixed(8) + ' BTC. Nada foi excluído; confira as Movimentações ou restaure um backup.');
+        if (Math.abs(somaPar - esperadoPar224) > 1e-6 && Math.abs(somaPar - restantePar209) > 1e-6 && Math.abs(somaPar - proprio) > 1e-6) {
+          throw new Error('Os pares de supply restantes de ' + inv + ' somam ' + somaPar.toFixed(8) + ' BTC e o saldo existente ainda não vendido do ciclo é ' + esperadoPar224.toFixed(8) + ' BTC (colateral de saldo existente ' + proprio.toFixed(8) + ' BTC). Nada foi excluído; confira as Movimentações ou restaure um backup.');
         }
         escolhidos.forEach(function (par) { paresRemover.push(par.pid); par.rows.forEach(function (c) { remover[c.row] = true; }); });
       }
@@ -2629,6 +2869,9 @@ function settleAaveLoanPartial(payload) {
       }
       try {
         registrarParcialAave_(loan, jaExiste);
+        // 211: retry também sincroniza os pares (alvo = lote restante,
+        // idempotente — não reduz de novo o que já foi reduzido).
+        sincronizarParesEmprestimo211_(ss, loan, loan);
         if (jaExiste.register) {
           rebuildHistoriesFrom_(ss, jaExiste.date);
           if (jaExiste.irpf || irpfTemDados_()) rebuildIrpfSheet_(ss);
@@ -2818,6 +3061,11 @@ function settleAaveLoanPartial(payload) {
     props_().setProperty(APP.PROPERTIES.AAVE_LOAN, JSON.stringify(aaveLoanBase_(normalized)));
     try { registrarParcialAave_(normalized, partial); } catch (eHistPar) {
       return { success: false, aavePending: true, message: 'Parcial gravada no empréstimo, mas o histórico falhou. O empréstimo foi mantido; tente novamente: ' + eHistPar.message, aaveLoan: normalized };
+    }
+    // 211: o par de supply acompanha o lote restante já nesta operação
+    // (antes só o lote encolhia e o par devolvia o vendido na remoção).
+    try { sincronizarParesEmprestimo211_(ss, loan, normalized); } catch (eSyncPar211) {
+      return { success: false, aavePending: true, message: 'Parcial gravada, mas a sincronização do par de supply falhou. Tente novamente: ' + eSyncPar211.message, aaveLoan: normalized };
     }
     if (register) {
       try { rebuildHistoriesFrom_(ss, dateIso); } catch (eRbP) {
@@ -3752,6 +4000,23 @@ function buildAutomationStatus_(force, internalToken) {
         }
       } catch (eWarm) {}
     }
+    // 204: heartbeat genérico — JOB_LAST_STARTED_<id> mais novo que o
+    // último registro prova execução mesmo se o registro falhou
+    // (LOG_FALHA_<id> marca degradado em vez de "Não executou").
+    try {
+      var hb204 = props.getProperty('JOB_LAST_STARTED_' + j.id);
+      var hbFalha204 = props.getProperty('LOG_FALHA_' + j.id);
+      if (hb204 && (!last || new Date(hb204).getTime() > new Date(last.when).getTime())) {
+        last = {
+          when: hb204,
+          whenLabel: Utilities.formatDate(new Date(hb204), getTimeZone_(), 'dd/MM HH:mm'),
+          tipo: 'job', job: j.id,
+          status: hbFalha204 ? 'degradado' : 'ok',
+          detalhe: hbFalha204 ? 'Executou, mas o registro falhou (' + hbFalha204 + ').' : 'Execução registrada pelo heartbeat.',
+          duracaoMs: 0
+        };
+      }
+    } catch (eHb204) {}
     if (j.id === 'backup') {
       // Reconcilia com a evidência do Drive: backup Automático recente na
       // pasta é execução real mesmo se a linha da aba Execuções se perdeu
@@ -5639,6 +5904,7 @@ function getDashboardData(forceLive) {
         pre._mercadoStale = !!mktVivo.stale;
         pre._perf.mercadoMs = Date.now() - _tm0;
       } catch (eMktVivo) { /* sem rede: vale o mercado do cache, com selo */ }
+      pre.version = APP.VERSION; // 228 (D5): rodape nunca mostra versao anterior
       return pre;
     }
   }
@@ -5821,7 +6087,7 @@ function readContributions_(ss) {
       priceUsd: cleanNumber_(row[3]),
       priceBrl: cleanNumber_(row[4]),
       quantity: cleanNumber_(row[5]),
-      investor: origin === CONTRIBUTION_ORIGIN.ADJUSTMENT ? '' : String(row[6] || 'Principal').trim(),
+      investor: origin === CONTRIBUTION_ORIGIN.ADJUSTMENT ? '' : String(row[6] || 'Principal').trim().replace(/\s+/g, ' '),
       origin: origin,
       originRaw: originRaw,
       usdBrl: cleanNumber_(row[8]),
@@ -5930,6 +6196,18 @@ function bumpDadosVersao_() {
 function dadosVersao_() {
   try { return props_().getProperty('DATA_VERSION') || '0'; } catch (e) { return '0'; }
 }
+// 224 (D2): guarda de versão do dataset. A tela captura a versão dos
+// dados ao abrir o formulário; se outra gravação ou uma restauração de
+// backup trocar o dataset nesse meio-tempo, salvar com a versão velha
+// aplicaria o alvo/valores da tela antiga sobre dados novos (a bateria
+// viu a edição do ajuste "trocar o dataset"). Bloqueia sem gravar.
+function conferirVersaoDataset224_(baseDataVersion) {
+  var base = String(baseDataVersion || '');
+  if (!base) return; // cliente antigo sem a guarda: comportamento anterior
+  if (base !== dadosVersao_()) {
+    throw new Error('Os dados mudaram desde que esta tela foi aberta (outra gravação ou uma restauração de backup). Nada foi gravado: recarregue a página e tente novamente.');
+  }
+}
 // Perf (183): o salvamento nao reconstrói o diario na hora (era parte
 // dos 10-18s reais): marca o trecho sujo e a proxima leitura completa
 // (confirmacao em segundo plano / abertura) reconstrói uma vez. Os
@@ -5973,7 +6251,11 @@ function processarPendenciasPerf_(ss) {
       }
       try { p.deleteProperty('NOTIF_QUEUE'); } catch (eQ) {}
     }
-    bumpDadosVersao_();
+    // 234: pendência derivada (rebuild do diário/notificações) NÃO é
+    // escrita do usuário — bumpDadosVersao_ aqui invalidava o modal
+    // aberto entre o ack rápido e a leitura de confirmação, e a
+    // segunda edição na mesma sessão caía na guarda 224. A versão
+    // do diário (bumpDiarioVersao_) já invalida o cache derivado.
   } finally { lk.releaseLock(); }
 }
 // Perf (183): payload precomputado do dashboard (cache resumo servidor).
@@ -5989,7 +6271,9 @@ function dashCacheKey_() {
   var p = {};
   try { p = props_().getProperties() || {}; } catch (e) {}
   var chaves = ['DATA_VERSION', 'DAILY_VERSION', 'IRPF_PM', 'IRPF_PM_MAP', 'IRPF_OVERRIDES', 'IRPF_HIDDEN', 'IRPF_HIDDEN_MAP', 'IRPF_EXTRA', 'IRPF_FLAG', 'GOAL_BTC', 'GOALS_BTC', 'CASH_SPECIAL', 'AAVE_LOAN', 'AAVE_SETTLEMENT_PENDING', 'AAVE_PARTIAL_PENDING', 'SELL_TARGET_BTC', 'SELL_TARGET_ISO', 'DCA_WEEKLY_FIXED'];
-  var texto = chaves.map(function (k) { return k + '=' + (p[k] || ''); }).join('|') + '|HOJE=' + toIsoDate_(new Date());
+  // 228 (D5): a versao do codigo entra na chave — payload precomputado
+  // gerado pelo codigo antigo nunca pinta o rodape com a versao anterior.
+  var texto = chaves.map(function (k) { return k + '=' + (p[k] || ''); }).join('|') + '|HOJE=' + toIsoDate_(new Date()) + '|APP=' + APP.VERSION;
   var h = 5381;
   for (var i = 0; i < texto.length; i++) h = ((h << 5) + h + texto.charCodeAt(i)) >>> 0;
   return 'DASH_PAYLOAD_V2_' + h.toString(16) + '_' + texto.length;
@@ -6332,23 +6616,25 @@ function rememberFx_(fx) {
   } catch (e) {}
 }
 
-/** Recupera o último câmbio conhecido: Script Property, senão histórico diário, senão 5.5. */
+/** Recupera o último câmbio conhecido: Script Property (fonte viva), senão o Diário com idade ≤10 dias; fora disso 0. */
 function getLastKnownFx_() {
   var stored = cleanNumber_(props_().getProperty(APP.PROPERTIES.LAST_FX));
   if (stored > 0) return stored;
   try {
-    var ss = getSpreadsheet_();
-    var sheet = ss.getSheetByName(APP.SHEETS.DAILY);
-    if (sheet && sheet.getLastRow() >= 2) {
-      var values = sheet.getRange(2, 2, sheet.getLastRow() - 1, 2).getValues();
-      for (var i = values.length - 1; i >= 0; i--) {
-        var usd = cleanNumber_(values[i][0]);
-        var brl = cleanNumber_(values[i][1]);
-        if (usd > 0 && brl > 0) return brl / usd;
-      }
+    // 204: lê data + FX gravado (col. G) via readDailyHistory_ e exige
+    // idade ≤10 dias — a razão saldoR$/saldoUS$ de qualquer idade
+    // (meses) não é câmbio de hoje.
+    var hojeFx = toIsoDate_(new Date());
+    var diarioFx = readDailyHistory_(getSpreadsheet_());
+    for (var i = diarioFx.length - 1; i >= 0; i--) {
+      var rowFx = diarioFx[i];
+      if (!rowFx.date || rowFx.date > hojeFx) continue;
+      var idadeDias = Math.round((fromIsoDate_(hojeFx).getTime() - fromIsoDate_(rowFx.date).getTime()) / 86400000);
+      if (idadeDias > 10) return 0;
+      if (cleanNumber_(rowFx.fx) > 0) return cleanNumber_(rowFx.fx);
     }
   } catch (e) {}
-  return 5.5;
+  return 0;
 }
 
 /** Trigger de 15 em 15 min: mantém o cache do halving fresco para a janela do DCA. */
@@ -6963,6 +7249,8 @@ function reserveSpecialCash(payload) {
       // centavo digitado (arredondar em centavos de USD derivava R$).
       specialUsd = cur === 'BRL' ? (fx > 0 ? caixaAlvoBrlDelta_(0, amount, fx) : 0) : amount;
     } else {
+      // 204: pct ausente/vazio não é 0 — zerar a reserva exige "0" explícito.
+      if (payload.pct === undefined || payload.pct === null || String(payload.pct).trim() === '') throw new Error('Porcentagem inválida.');
       var pct = cleanNumber_(payload.pct);
       if (!(pct >= 0) || pct > 100) throw new Error('Porcentagem inválida.');
       specialUsd = totalUsd * (pct / 100);
@@ -7244,13 +7532,19 @@ function fetchJsonAll_(urls) {
       }
     };
   });
-  var responses = UrlFetchApp.fetchAll(requests);
+  // 204: timeout/erro de rede do fetchAll vira {ok:false} por URL —
+  // lançar aqui tornava inalcançáveis os fallbacks de quem chama
+  // (cache vencido, aba Moedas, último câmbio).
+  var responses;
+  try { responses = UrlFetchApp.fetchAll(requests); }
+  catch (eFetchAll) { return urls.map(function () { return { ok: false, error: 'Rede: ' + (eFetchAll && eFetchAll.message ? eFetchAll.message : eFetchAll) }; }); }
   return responses.map(function (response) {
-    var status = response.getResponseCode();
-    var body = response.getContentText();
-    if (status < 200 || status >= 300) return { ok: false, error: 'HTTP ' + status };
-    try { return { ok: true, data: JSON.parse(body) }; }
-    catch (e) { return { ok: false, error: 'JSON inválido' }; }
+    try {
+      var status = response.getResponseCode();
+      var body = response.getContentText();
+      if (status < 200 || status >= 300) return { ok: false, error: 'HTTP ' + status };
+      return { ok: true, data: JSON.parse(body) };
+    } catch (e) { return { ok: false, error: 'Resposta inválida' }; }
   });
 }
 
@@ -7328,7 +7622,7 @@ function calculatePosition_(contributions, currentPrice) {
       totalWithdrawnUsd: round2_(_sum('totalWithdrawnUsd')), realizedPnlUsd: round2_(_sum('realizedPnlUsd')),
       marketValueUsd: _value, unrealizedPnlUsd: round2_(_value - _cost), totalPnlUsd: round2_(round2_(_sum('realizedPnlUsd')) + round2_(_value - _cost)),
       netInvestedUsd: round2_(round2_(_sum('grossInvestedUsd')) - round2_(_sum('totalWithdrawnUsd'))), aportadoNovo: round2_(_sum('newMoneyInvestedUsd')),
-      averagePrice: _qty > 0 ? _cost / _qty : 0, averagePriceBrl: _qty > 0 ? round2_(_sum('costBasisBrl')) / _qty : 0,
+      averagePrice: _qty > 0 ? _parts.reduce(function (a, x) { return a + (Number(x.averagePrice) || 0) * (Number(x.quantityBtc) || 0); }, 0) / _qty : 0, averagePriceBrl: _qty > 0 ? _parts.reduce(function (a, x) { return a + (Number(x.averagePriceBrl) || 0) * (Number(x.quantityBtc) || 0); }, 0) / _qty : 0,
       unrealizedPnlPct: _cost > 0 ? round2_(_value - _cost) / _cost * 100 : 0, firstContributionDate: _first
     };
   }
@@ -7338,6 +7632,10 @@ function calculatePosition_(contributions, currentPrice) {
   var quantity = 0;
   var costBasis = 0;
   var costBasisBrl = 0;
+  // 204: custo exato (sem round2_ por linha) só para o PM — compra
+  // sub-centavo em US$ zerava o custo em centavos e o PM virava 0.
+  var costBasisExato = 0;
+  var costBasisBrlExato = 0;
   var grossInvested = 0;
   var newMoneyInvestedUsd = 0;
   var totalWithdrawn = 0;
@@ -7438,10 +7736,14 @@ function calculatePosition_(contributions, currentPrice) {
       var deltaMoeda = Number(item.quantity) || 0;
       var pmAntes = quantity > 0 ? costBasis / quantity : 0;
       var pmAntesBrl = quantity > 0 ? costBasisBrl / quantity : 0;
+      var pmAntesExato = quantity > 0 ? costBasisExato / quantity : 0;
+      var pmAntesBrlExato = quantity > 0 ? costBasisBrlExato / quantity : 0;
       var qAntesMoeda = quantity;
       quantity = Math.max(0, quantity + deltaMoeda);
       costBasis = round2_(pmAntes * quantity);
       costBasisBrl = round2_(pmAntesBrl * quantity);
+      costBasisExato = pmAntesExato * quantity;
+      costBasisBrlExato = pmAntesBrlExato * quantity;
       if (item.isSupplyOut && deltaMoeda < 0) {
         var qSupply = Math.min(Math.abs(deltaMoeda), qAntesMoeda);
         supplyCredit += round2_(pmAntes * qSupply);
@@ -7462,6 +7764,8 @@ function calculatePosition_(contributions, currentPrice) {
       quantity += qty;
       costBasis += round2_(amount);
       costBasisBrl += fx ? round2_(amount * fx) : 0;
+      costBasisExato += amount;
+      costBasisBrlExato += fx ? amount * fx : 0;
       var grossAdd = round2_(amount);
       if (normalizeOrigin_(item.origin) === CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT) {
         if (settleSaleSeen) { settleQty = 0; settleCost = 0; settleCostBrl = 0; settleSaleSeen = false; }
@@ -7490,6 +7794,8 @@ function calculatePosition_(contributions, currentPrice) {
     } else if (qty < 0 || amount < 0) {
       var soldQty = Math.min(Math.abs(qty), Math.max(0, quantity));
       var proceeds = round2_(Math.abs(amount));
+      var averageCostExato = quantity > 0 ? costBasisExato / quantity : 0;
+      var averageCostBrlExato = quantity > 0 ? costBasisBrlExato / quantity : 0;
       var averageCost = quantity > 0 ? costBasis / quantity : 0;
       var averageCostBrl = quantity > 0 ? costBasisBrl / quantity : 0;
       var removedCost = round2_(averageCost * soldQty);
@@ -7518,19 +7824,27 @@ function calculatePosition_(contributions, currentPrice) {
       quantity = Math.max(0, quantity - soldQty);
       costBasis = Math.max(0, round2_(costBasis - removedCost));
       costBasisBrl = Math.max(0, round2_(costBasisBrl - removedCostBrl));
+      costBasisExato = Math.max(0, costBasisExato - averageCostExato * soldQty);
+      costBasisBrlExato = Math.max(0, costBasisBrlExato - averageCostBrlExato * soldQty);
     }
   });
 
   costBasis = round2_(costBasis); costBasisBrl = round2_(costBasisBrl);
   grossInvested = round2_(grossInvested); newMoneyInvestedUsd = round2_(newMoneyInvestedUsd); totalWithdrawn = round2_(totalWithdrawn);
+  // 201: a quantidade final é a replay em satoshis inteiros do gravado
+  // (a mesma do ajuste, posicaoSatsLedger_). A soma em float do loop
+  // divergia 1 sat da soma por linha — o cabeçalho mostrava
+  // 0,92931107 e o formulário do ajuste 0,92931108 para a mesma
+  // posição. Custo/PM seguem do loop (a diferença é sub-centavo).
+  if (typeof posicaoSatsLedger_ === 'function') quantity = posicaoSatsLedger_(contributions) / 1e8;
   var marketValue = round2_(quantity * currentPrice);
   var unrealizedPnl = round2_(marketValue - costBasis);
   return {
     quantityBtc: quantity,
     costBasisUsd: costBasis,
     costBasisBrl: costBasisBrl,
-    averagePrice: quantity > 0 ? costBasis / quantity : 0,
-    averagePriceBrl: quantity > 0 ? costBasisBrl / quantity : 0,
+    averagePrice: quantity > 0 ? costBasisExato / quantity : 0,
+    averagePriceBrl: quantity > 0 ? costBasisBrlExato / quantity : 0,
     marketValueUsd: marketValue,
     grossInvestedUsd: grossInvested,
     newMoneyInvestedUsd: newMoneyInvestedUsd,
@@ -7920,7 +8234,7 @@ function cotacaoDolarDoDiaInfo_(iso, lado) {
   var cache = CacheService.getScriptCache();
   var chave = 'fx_info_' + lado + '_' + iso;
   var salvo = cache.get(chave);
-  if (salvo) { try { var j = JSON.parse(salvo); if (j && Number(j.fx) > 0) return j; } catch (eJ) {} }
+  if (salvo) { try { var j = JSON.parse(salvo); if (j && Number(j.fx) > 0) { if (j.provisorio === undefined) { var hj235 = toIsoDate_(new Date()); j.provisorio = iso === hj235 && String(j.fxDate || '') !== iso; j.confirmado = !j.provisorio; } return j; } } catch (eJ) {} }
   // A PTAX não publica boletim em fim de semana e o período terminando em
   // sábado/domingo pode voltar vazio: a busca termina no dia útil anterior
   // (fallback explícito), nunca no câmbio de hoje.
@@ -7936,9 +8250,16 @@ function cotacaoDolarDoDiaInfo_(iso, lado) {
   var fxDate = '';
   Object.keys(serie).sort().forEach(function (d) { if (d <= alvoIso && serie[d] && Number(serie[d][lado]) > 0) fxDate = d; });
   var par = fxDate ? serie[fxDate] : null;
-  var info = { fx: par ? Number(par[lado]) : 0, fxDate: fxDate, approx: !!fxDate && fxDate !== iso, lado: lado, fxCompra: par ? Number(par.compra) : 0, fxVenda: par ? Number(par.venda) : 0 };
-  // Só guarda se veio de fonte histórica real; nunca cacheia fallback de hoje.
-  if (info.fx > 0) cache.put(chave, JSON.stringify(info), 21600);
+  // 235: câmbio de HOJE sem o boletim de fechamento de hoje é
+  // PROVISÓRIO (último boletim publicado). Data passada com o último
+  // dia útil é a PTAX confirmada daquela data (fim de semana).
+  var hojeIso235 = toIsoDate_(new Date());
+  var provisorio235 = !!fxDate && iso === hojeIso235 && fxDate !== iso;
+  var info = { fx: par ? Number(par[lado]) : 0, fxDate: fxDate, approx: !!fxDate && fxDate !== iso, provisorio: provisorio235, confirmado: !!fxDate && !provisorio235, lado: lado, fxCompra: par ? Number(par.compra) : 0, fxVenda: par ? Number(par.venda) : 0 };
+  // Só guarda se veio de fonte histórica real; nunca cacheia fallback
+  // de hoje. Provisório cacheia só 5 min: cachear 6h escondia o
+  // fechamento publicado depois (235).
+  if (info.fx > 0) cache.put(chave, JSON.stringify(info), provisorio235 ? 300 : 21600);
   return info;
 }
 
@@ -8030,7 +8351,7 @@ function getTradeDateQuote(dateIso, tipo) {
     price: preco && preco.ok ? cleanNumber_(preco.price) : 0,
     priceDate: preco && preco.date ? preco.date : iso,
     source: preco && preco.source ? preco.source : '',
-    fx: info.fx, fxDate: info.fxDate, approx: info.approx, date: iso,
+    fx: info.fx, fxDate: info.fxDate, approx: info.approx, provisorio: !!info.provisorio, confirmado: !!info.confirmado, date: iso,
     lado: info.lado, fxCompra: info.fxCompra, fxVenda: info.fxVenda
   };
 }
@@ -8040,7 +8361,7 @@ function getFxForDate(date, tipo) {
   var iso = String(date || '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) throw new Error('Data inválida para buscar o câmbio.');
   var info = cotacaoDolarDoDiaInfo_(iso, ladoPtaxOperacao_(tipo));
-  return { ok: info.fx > 0, date: iso, fx: info.fx, fxDate: info.fxDate, approx: info.approx, source: info.fx > 0 ? 'ptax' : '', lado: info.lado, fxCompra: info.fxCompra, fxVenda: info.fxVenda };
+  return { ok: info.fx > 0, date: iso, fx: info.fx, fxDate: info.fxDate, approx: info.approx, provisorio: !!info.provisorio, confirmado: !!info.confirmado, source: info.fx > 0 ? 'ptax' : '', lado: info.lado, fxCompra: info.fxCompra, fxVenda: info.fxVenda };
 }
 
 /** Garante a coluna "Dólar R$" na aba Aportes. */
@@ -8551,9 +8872,12 @@ function buildMonthlyAnalytics_(daily, contributions) {
     // Fluxo mensal considera apenas dinheiro NOVO. Ajustes de caixa e aportes
     // pagos com o caixa (capital reciclado, já contabilizado na venda que abasteceu
     // o caixa) NÃO são fluxo novo e ficam de fora do Modified Dietz / aporte-resgate.
+    // 204: Caixa/Especial só excluem COMPRAS (capital reciclado); venda
+    // comum legada com essa origem continua sendo venda no fluxo.
     var flows = contributions.filter(function (item) {
       var o = normalizeOrigin_(item.origin);
-      return item.date.slice(0, 7) === month && !item.isAdjustment && o !== CONTRIBUTION_ORIGIN.CASH && o !== CONTRIBUTION_ORIGIN.CASH_SPECIAL && o !== CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT && o !== CONTRIBUTION_ORIGIN.AAVE_PARTIAL;
+      var caixaCompra = (o === CONTRIBUTION_ORIGIN.CASH || o === CONTRIBUTION_ORIGIN.CASH_SPECIAL) && cleanNumber_(item.amountUsd) > 0;
+      return item.date.slice(0, 7) === month && !item.isAdjustment && !item.isCoinAdjustment && !caixaCompra && o !== CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT && o !== CONTRIBUTION_ORIGIN.AAVE_PARTIAL;
     });
     var netFlowExternal = flows.reduce(function (sum, item) { return sum + item.amountUsd; }, 0);
     // Receita de venda Aave (parcial/total) entra no fluxo líquido do mês
@@ -8564,11 +8888,12 @@ function buildMonthlyAnalytics_(daily, contributions) {
     }).reduce(function (sum, item) { return sum + cleanNumber_(item.amountUsd); }, 0);
     var netFlow = netFlowExternal + aaveSellFlow;
     var specialFlow = contributions.filter(function (item) {
-      return item.date.slice(0, 7) === month && !item.isAdjustment && normalizeOrigin_(item.origin) === CONTRIBUTION_ORIGIN.CASH_SPECIAL;
+      return item.date.slice(0, 7) === month && !item.isAdjustment && !item.isCoinAdjustment && normalizeOrigin_(item.origin) === CONTRIBUTION_ORIGIN.CASH_SPECIAL && cleanNumber_(item.amountUsd) > 0;
     }).reduce(function (sum, item) { return sum + item.amountUsd; }, 0);
     var initialFlows = contributions.filter(function (item) {
       var o = normalizeOrigin_(item.origin);
-      return item.date <= first.date && !item.isAdjustment && o !== CONTRIBUTION_ORIGIN.CASH && o !== CONTRIBUTION_ORIGIN.CASH_SPECIAL && o !== CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT && o !== CONTRIBUTION_ORIGIN.AAVE_PARTIAL;
+      var caixaCompraI = (o === CONTRIBUTION_ORIGIN.CASH || o === CONTRIBUTION_ORIGIN.CASH_SPECIAL) && cleanNumber_(item.amountUsd) > 0;
+      return item.date <= first.date && !item.isAdjustment && !item.isCoinAdjustment && !caixaCompraI && o !== CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT && o !== CONTRIBUTION_ORIGIN.AAVE_PARTIAL;
     }).reduce(function (sum, item) { return sum + item.amountUsd; }, 0);
     var firstFx = first.balanceUsd > 0 ? first.balanceBrl / first.balanceUsd : 0;
     var startUsd = previousEndUsd === null ? Math.max(0, first.balanceUsd - initialFlows) : previousEndUsd;
@@ -8596,7 +8921,9 @@ function buildMonthlyAnalytics_(daily, contributions) {
       endBrl: last.balanceBrl,
       netFlowUsd: netFlow,
       specialFlowUsd: specialFlow,
-      aaveSalesUsd: contributions.filter(function (item) { var o = normalizeOrigin_(item.origin); return String(item.date).slice(0,7) === month && item.irpf && (o === CONTRIBUTION_ORIGIN.AAVE_PARTIAL || o === CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT) && cleanNumber_(item.amountUsd) < 0; }).reduce(function (s,item){return s+Math.abs(cleanNumber_(item.amountUsd));},0),
+      // 204: nomes explícitos — fiscal (só Aave marcada) × fluxo (toda Aave).
+      aaveSalesFiscalUsd: contributions.filter(function (item) { var o = normalizeOrigin_(item.origin); return String(item.date).slice(0,7) === month && item.irpf && (o === CONTRIBUTION_ORIGIN.AAVE_PARTIAL || o === CONTRIBUTION_ORIGIN.AAVE_SETTLEMENT) && cleanNumber_(item.amountUsd) < 0; }).reduce(function (s,item){return s+Math.abs(cleanNumber_(item.amountUsd));},0),
+      aaveSalesFluxoUsd: Math.abs(aaveSellFlow),
       ret: ret,
       retBrl: retBrl,
       modifiedDietz: dietz,
@@ -8666,7 +8993,17 @@ function normalizeLegacyPayload_(payload) {
     fx: payload.fx !== undefined ? payload.fx : (payload.dolar !== undefined ? payload.dolar : payload.cambio),
     // Preserva a decisão do formulário: manual vence a busca automática da data.
     fxSource: payload.fxSource,
-    fxManual: payload.fxManual
+    fxManual: payload.fxManual,
+    // 234: campos de edição não podem cair na normalização — sem
+    // preserveQuantity o servidor recalculava a quantidade de
+    // valor÷cotação na troca de data (BRL e USD), divergindo da
+    // prévia e da regra 211.
+    preserveQuantity: payload.preserveQuantity,
+    semAlteracao: payload.semAlteracao,
+    clampToBalance: payload.clampToBalance,
+    fxBulletin: payload.fxBulletin,
+    fxProvisional: payload.fxProvisional,
+    baseDataVersion: payload.baseDataVersion
   };
 }
 
@@ -8718,6 +9055,7 @@ function saveContribution_(payload, rowNumber) {
         }
       } catch (eReq) { if (eReq && /já foi concluída/.test(eReq.message)) throw eReq; }
     }
+    conferirVersaoDataset224_(payload.baseDataVersion);
     var ss = getSpreadsheet_();
     var sheet = ss.getSheetByName(APP.SHEETS.CONTRIBUTIONS);
     if (!sheet) throw new Error('Aba "Aportes" não encontrada. Execute setupProject().');
@@ -8753,15 +9091,21 @@ function saveContribution_(payload, rowNumber) {
     var fxFonteSave = String(payload.fxSource || '');
     var fxManualSave = payload.fxManual === true || fxFonteSave === 'manual';
     if (retroativoFx) {
-      // Fonte única: só grava câmbio confirmado (PTAX exibida, manual,
-      // salvo da linha ou histórico). Spot/'today' de formulário antigo
-      // não grava — entra a PTAX exata da data.
-      var fxConfirmadoRetro = fxManualSave || fxFonteSave === 'date' || fxFonteSave === 'history' || fxFonteSave === 'saved';
-      // Retroativo exige câmbio confirmado > 0 NO PAYLOAD (149):
-      // vazio/não confirmado é erro — o servidor não busca substituto
-      // silencioso (nem PTAX nova, nem câmbio de hoje).
-      if (!(fxConfirmadoRetro && dolarInformado > 0)) throw new Error('Câmbio da data ' + dataBr_(payload.date) + ' vazio/indisponível. Informe o câmbio manualmente para salvar.');
-      dolarDia = fxSalvamento_(dolarInformado, 0, fxManualSave || fxFonteSave === 'saved');
+      // 235: só grava câmbio CONFIRMADO (PTAX da data, manual ou salvo
+      // da linha). O fallback do histórico diário ('history') é
+      // provisório: o servidor tenta de novo a PTAX confirmada
+      // (PTAX+BCE); sem confirmação, nada grava.
+      var fxConfirmadoRetro = fxManualSave || fxFonteSave === 'date' || fxFonteSave === 'saved';
+      if (fxConfirmadoRetro && dolarInformado > 0) {
+        dolarDia = fxSalvamento_(dolarInformado, 0, fxManualSave || fxFonteSave === 'saved');
+      } else {
+        var fxRetry235 = cotacaoDolarDoDiaInfo_(String(payload.date), ladoSave);
+        if (cleanNumber_(fxRetry235.fx) > 0 && fxRetry235.provisorio !== true) {
+          dolarDia = fxSalvamento_(cleanNumber_(fxRetry235.fx), 0, false);
+        } else {
+          throw new Error('Câmbio provisório da data ' + dataBr_(payload.date) + ': a PTAX confirmada ainda não foi obtida. Aguarde a confirmação ou informe o câmbio manualmente para salvar. Nada foi salvo.');
+        }
+      }
     } else {
       // Hoje grava a PTAX do servidor (mesma fonte das datas passadas):
       // o spot que a prévia antiga semeava na abertura nunca vira o
@@ -8780,18 +9124,33 @@ function saveContribution_(payload, rowNumber) {
         // 189: o câmbio confirmado exibido na prévia é o gravado —
         // rebuscar a PTAX aqui podia trocar o boletim entre prévia e
         // salvamento e divergir a validação de caixa prévia×servidor.
-        dolarDia = fxSalvamento_(dolarInformado, 0, false);
-        fxProvisionalSave = String(payload.fxBulletin || '') !== '' && String(payload.fxBulletin) !== hojeIsoFx;
+        // 235: provisório (boletim anterior ao fechamento de hoje ou
+        // histórico diário) NÃO grava: tenta a PTAX confirmada de
+        // novo; sem o fechamento publicado, bloqueia.
+        var provHoje235 = fxFonteSave === 'history' || payload.fxProvisional === true || (String(payload.fxBulletin || '') !== '' && String(payload.fxBulletin) !== hojeIsoFx);
+        if (provHoje235) {
+          var fxRetryHoje235 = cotacaoDolarDoDiaInfo_(hojeIsoFx, ladoSave);
+          if (cleanNumber_(fxRetryHoje235.fx) > 0 && fxRetryHoje235.provisorio !== true && String(fxRetryHoje235.fxDate || '') === hojeIsoFx) {
+            dolarDia = fxSalvamento_(cleanNumber_(fxRetryHoje235.fx), 0, false);
+            fxProvisionalSave = false;
+          } else {
+            throw new Error('Câmbio provisório: a PTAX de fechamento de hoje ainda não foi publicada. Aguarde a publicação ou informe o câmbio manualmente para salvar. Nada foi salvo.');
+          }
+        } else {
+          dolarDia = fxSalvamento_(dolarInformado, 0, false);
+          fxProvisionalSave = false;
+        }
       } else {
         // Perf (182): a PTAX de hoje só é buscada quando ela realmente
         // decide o câmbio gravado (manual/salvo não pagam a busca).
         fxInfoSave = cotacaoDolarDoDiaInfo_(hojeIsoFx, ladoSave);
-        dolarDia = fxSalvamento_(cleanNumber_(fxInfoSave.fx), cleanNumber_(fxInfoSave.fx));
-        fxProvisionalSave = cleanNumber_(fxInfoSave.fx) > 0 && String(fxInfoSave.fxDate || '') !== hojeIsoFx;
-        if (!(dolarDia > 0) && dolarInformado > 0 && (fxFonteSave === 'date' || fxFonteSave === 'history')) {
-          dolarDia = fxSalvamento_(dolarInformado, 0);
-          fxProvisionalSave = true;
+        // 235: sem o fechamento de hoje publicado, nada grava com o
+        // boletim anterior como se fosse final.
+        if (cleanNumber_(fxInfoSave.fx) > 0 && fxInfoSave.provisorio === true) {
+          throw new Error('Câmbio provisório: a PTAX de fechamento de hoje ainda não foi publicada. Aguarde a publicação ou informe o câmbio manualmente para salvar. Nada foi salvo.');
         }
+        dolarDia = fxSalvamento_(cleanNumber_(fxInfoSave.fx), cleanNumber_(fxInfoSave.fx));
+        fxProvisionalSave = false;
       }
       if (!(dolarDia > 0)) throw new Error('Informe o câmbio R$/US$ da data. Nada foi salvo.');
     }
@@ -8847,6 +9206,7 @@ function saveContribution_(payload, rowNumber) {
     // derivam quantidade levemente acima do saldo e a venda era
     // rejeitada como insuficiente. Dentro da margem de arredondamento,
     // grava a quantidade do saldo na data e deriva o preço dela.
+    var clampAplicado204 = false;
     if (sign < 0 && payload.clampToBalance === true) {
       var saldoDataClamp = 0;
       ledger.slice().sort(cmpCronologico_(ledger)).forEach(function (item) {
@@ -8862,6 +9222,7 @@ function saveContribution_(payload, rowNumber) {
       var qtdPedidaClamp = Math.abs(quantity);
       var epsClamp = Math.max(1e-8, (0.02 + Math.max(0, saldoDataClamp) * 0.01) / (priceUsd > 0 ? priceUsd : 1));
       if (saldoDataClamp > 0 && qtdPedidaClamp > saldoDataClamp && qtdPedidaClamp - saldoDataClamp <= epsClamp) {
+        clampAplicado204 = true;
         quantity = -saldoDataClamp;
         priceUsd = Math.abs(amountUsd) / saldoDataClamp;
         priceBrl = priceUsd * dolarDia;
@@ -8873,10 +9234,19 @@ function saveContribution_(payload, rowNumber) {
     // mudariam a quantidade). Preserva a quantidade da linha antiga e
     // deriva o preço dela; sem nenhuma alteração, preserva também
     // preço e valor gravados (no-op exato). (130/131)
+    var preservadoSemAlteracao204 = false;
+    var preservadoQtd204 = false;
     if (rowNumber && cleanNumber_(payload.preserveQuantity) > 0) {
       var oldItemPres = ledger.filter(function (item) { return item.row === rowNumber; })[0];
       var qtyAntiga = oldItemPres ? Math.abs(cleanNumber_(oldItemPres.quantity)) : 0;
-      if (qtyAntiga > 0 && Math.abs(qtyAntiga - cleanNumber_(payload.preserveQuantity)) < 1e-9) {
+      // 233 (M1/B1): a quantidade GRAVADA manda sempre na edição
+      // (regra 211). A igualdade exata de 1e-9 falhava com float
+      // legado/sub-sat lido da planilha e a quantidade caía para
+      // valor÷cotação exibida (arredondada em 2 casas) — prévia e
+      // gravado divergiam. Com preserveQuantity enviado, preserva a
+      // quantidade da linha antiga; o preço é derivado dela.
+      if (qtyAntiga > 0) {
+        preservadoQtd204 = true;
         var fxAntigoPres = cleanNumber_(oldItemPres.usdBrl) > 0 ? cleanNumber_(oldItemPres.usdBrl) : (cleanNumber_(oldItemPres.priceUsd) > 0 && cleanNumber_(oldItemPres.priceBrl) > 0 ? cleanNumber_(oldItemPres.priceBrl) / cleanNumber_(oldItemPres.priceUsd) : 0);
         var precoAntigoMoeda = currency === 'BRL' ? cleanNumber_(oldItemPres.priceBrl) : cleanNumber_(oldItemPres.priceUsd);
         var valorAntigoMoeda = currency === 'BRL' ? Math.abs(cleanNumber_(oldItemPres.amountUsd)) * fxAntigoPres : Math.abs(cleanNumber_(oldItemPres.amountUsd));
@@ -8888,6 +9258,7 @@ function saveContribution_(payload, rowNumber) {
           Math.abs(enteredAmount - valorAntigoMoeda) < 0.0051 &&
           fxAntigoPres > 0 && Math.abs(dolarDia - fxAntigoPres) < 0.00021;
         if (semAlteracaoPres) {
+          preservadoSemAlteracao204 = true;
           quantity = cleanNumber_(oldItemPres.quantity);
           amountUsd = cleanNumber_(oldItemPres.amountUsd);
           priceUsd = cleanNumber_(oldItemPres.priceUsd);
@@ -8899,6 +9270,25 @@ function saveContribution_(payload, rowNumber) {
           priceBrl = priceUsd * dolarDia;
         }
       }
+    }
+
+    // 204: quantidade DERIVADA (valor÷cotação) quantizada em satoshis
+    // inteiros, com o preço rederivado do valor (o valor é o fato
+    // monetário). Sem isso, 1,8 sat gravado em float virava 2 sats no
+    // replay em sats inteiros. Preservada/clamp não quantizam.
+    if (!preservadoQtd204 && !clampAplicado204) {
+      var qtySats204 = Math.round(Math.abs(quantity) * 1e8);
+      if (qtySats204 >= 1) {
+        quantity = sign * qtySats204 / 1e8;
+        priceUsd = Math.abs(amountUsd) / (qtySats204 / 1e8);
+        priceBrl = priceUsd * dolarDia;
+      }
+    }
+    // 204: quantidade abaixo de 1 satoshi gravaria 0,00000000 BTC e a
+    // posição em satoshis inteiros leria zero. Bloqueia (exceto o no-op
+    // exato de linha legada sub-sat, que preserva o já gravado).
+    if (!preservadoSemAlteracao204 && Math.round(Math.abs(quantity) * 1e8) < 1) {
+      throw new Error('Quantidade abaixo de 1 satoshi (' + Math.abs(quantity).toFixed(10) + ' BTC): o mínimo registrável é 0,00000001 BTC. Aumente o valor ou ajuste a cotação. Nada foi gravado.');
     }
 
     var retryNovo = false, retrySpecialDone = false;
@@ -9010,21 +9400,22 @@ function saveContribution_(payload, rowNumber) {
 
     // Aporte pago com o caixa (normal ou especial) não pode exceder o caixa total.
     if (origin === CONTRIBUTION_ORIGIN.CASH || origin === CONTRIBUTION_ORIGIN.CASH_SPECIAL) {
-      var cashBase = retryNovo ? ledger.filter(function (item) { return item.row !== rowNumber; }) : ledger;
-      // Estado ANTES da alteração, incluindo a linha editada. O `ledger` filtrado
-      // servia para o "depois", mas não para o disponível: ao editar um Especial,
-      // o valor antigo volta para a reserva e precisa entrar na conta.
-      var before = calculateCash_(cashBase, market);
-      var special = getSpecialCashUsd_(cleanNumber_(before.balanceUsd));
-      var specialDisponivel = special + oldSpecial;
-      var normalDisponivel = Math.max(0, cleanNumber_(before.balanceUsd) - special - oldSpecial + oldCaixa);
+      // 204: base CANDIDATA (sem a linha antiga) — editar uma venda
+      // para compra Caixa não pode gastar os proceeds da própria venda
+      // editada nem invadir a reserva especial. Disponível derivado de
+      // caixaCentavos_ (mesma base r6 do cliente, fronteira de centavo).
+      var before = calculateCash_(ledger.filter(function (item) { return item.row !== rowNumber; }), market);
+      var specialBase = Math.min(getSpecialCashUsd_(cleanNumber_(before.balanceUsd)) + oldSpecial, Math.max(0, cleanNumber_(before.balanceUsd)));
+      var centavosDisp = caixaCentavos_(before.balanceUsd, specialBase);
+      var specialDisponivel = centavosDisp.specialExato;
+      var normalDisponivel = Math.max(0, centavosDisp.normalExato);
       // Mensagem cita o disponível do caixa da ORIGEM (normal ou
       // especial), o pedido e a moeda da movimentação (B02+B38).
       var dispOrigemMsg = useSpecial ? specialDisponivel : normalDisponivel;
       var nomeCaixaMsg = useSpecial ? 'Caixa especial insuficiente' : 'Caixa normal insuficiente';
       var cashAfter = calculateCash_(candidateLedger, market);
       if (cashAfter.balanceUsd < -1e-6) {
-        throw new Error(nomeCaixaMsg + ': disponível líquido ' + caixaMsgMoney_(dispOrigemMsg, currency, dolarDia) + ', pedido ' + caixaMsgMoney_(Math.abs(amountUsd), currency, dolarDia) + ' (faltam ' + caixaMsgMoney_(Math.max(0, Math.abs(amountUsd) - dispOrigemMsg), currency, dolarDia) + ').');
+        throw new Error(nomeCaixaMsg + ': disponível líquido ' + caixaMsgMoney_(dispOrigemMsg, currency, dolarDia) + ', pedido ' + caixaMsgMoney_(Math.abs(amountUsd), currency, dolarDia) + ' (faltam ' + caixaMsgMoney_(Math.abs(cleanNumber_(cashAfter.balanceUsd)), currency, dolarDia) + ').');
       }
       if (useSpecial) {
         if (caixaPedidoExcede_(Math.abs(amountUsd), specialDisponivel, currency, dolarDia)) {
@@ -9194,7 +9585,7 @@ function saveContribution_(payload, rowNumber) {
   }
 }
 
-function deleteContribution(row, expected, opId) {
+function deleteContribution(row, expected, opId, baseDataVersion) {
   exigirSemPendenteAave_();
   exigirDonoWeb_();
   row = Number(row);
@@ -9215,6 +9606,7 @@ function deleteContribution(row, expected, opId) {
         return { success: true, jaConcluida: true, message: opDelAnterior.message || 'Movimentação excluída.', generatedAt: new Date().toISOString(), dataVersion: dadosVersao_() };
       }
     }
+    conferirVersaoDataset224_(baseDataVersion);
     var ss = getSpreadsheet_();
     var sheet = ss.getSheetByName(APP.SHEETS.CONTRIBUTIONS);
     if (!sheet || row > sheet.getLastRow()) throw new Error('Registro não encontrado.');
@@ -9908,6 +10300,23 @@ function reconcileCash_(ss, market) {
  * Grava uma linha com Origem 'Ajuste BTC', Aporte $ = 0 e Qtd = diferença.
  * Não mexe no caixa, não conta como compra/venda e não altera o custo investido.
  */
+/**
+ * 204: snapshot de mercado SEM rede (só cache são). O ajuste de moedas
+ * não depende de spot/câmbio — quantidade e PM vêm do ledger — e uma
+ * falha de rede dentro do lock abortava o ajuste inteiro.
+ */
+function mercadoCacheApenas_() {
+  try {
+    var cached = CacheService.getScriptCache().get(APP.CACHE.MARKET);
+    if (cached) {
+      var parsed = JSON.parse(cached);
+      var btc = cleanNumber_(parsed && parsed.btcUsd), fx = cleanNumber_(parsed && parsed.usdBrl);
+      if (btc > 1000 && btc < 10000000 && fx > 1 && fx < 20) return { btcUsd: btc, usdBrl: fx, btcBrl: btc * fx };
+    }
+  } catch (eCacheCoin) {}
+  return { btcUsd: 0, usdBrl: 0, btcBrl: 0 };
+}
+
 function adjustCoin(payload) {
   exigirDonoWeb_();
   exigirSemPendenteAave_();
@@ -9920,7 +10329,7 @@ function adjustCoin(payload) {
     if (stOk.hash && stOk.hash !== hashAjuste) throw new Error('Esta solicitação já foi concluída com outros valores. Recarregue a página e tente novamente.');
     var ssOk = getSpreadsheet_();
     var invOk = String(stOk.investor || payload.investor || 'Principal');
-    var posOk = calculatePosition_(readContributions_(ssOk).filter(function (t) { return t.investor === invOk; }), getMarketSnapshot_().btcUsd);
+    var posOk = calculatePosition_(readContributions_(ssOk).filter(function (t) { return t.investor === invOk; }), mercadoCacheApenas_().btcUsd);
     return comLedgerAtual_(ssOk, { success: true, jaConcluida: true, message: stOk.message || 'Quantidade ajustada.', position: { quantityBtc: posicaoSatsLedger_(readContributions_(ssOk).filter(function (t) { return t.investor === invOk; })) / 1e8, averagePrice: posOk.averagePrice, costBasisUsd: posOk.costBasisUsd }, deltaBtc: cleanNumber_(stOk.deltaBtc) });
   };
   var travaAjuste = aguardarLockLedger_(opAjuste, hashAjuste, 'ajuste');
@@ -9934,12 +10343,15 @@ function adjustCoin(payload) {
         return responderAjusteConcluido_(opAjusteAnterior);
       }
     }
+    conferirVersaoDataset224_(payload.baseDataVersion);
     var ss = getSpreadsheet_();
     var sheet = ss.getSheetByName(APP.SHEETS.CONTRIBUTIONS);
     if (!sheet) throw new Error('Aba "Aportes" não encontrada. Execute setupProject().');
 
-    var market = getMarketSnapshot_();
-    var fx = market.usdBrl || getExchangeRate_();
+    // 204: sem rede — spot/câmbio são só informativos na linha do
+    // ajuste (preencherFxFaltantes_ completa a PTAX depois).
+    var market = mercadoCacheApenas_();
+    var fx = market.usdBrl || 0;
     var investorReq = String(payload.investor || 'all').trim() || 'all';
     var todasAportes = readContributions_(ss);
 
@@ -10061,8 +10473,14 @@ function adjustCoin(payload) {
     }]);
     validateLedgerBalances_(candidato);
 
-    var priceUsd = market.btcUsd || 0;
-    var priceBrl = priceUsd ? priceUsd * fx : 0;
+    // 224 (D3): a linha gravada carrega o custo do ajuste (valor =
+    // delta de custo, cotação = PM mantido) — antes gravava valor 0 e
+    // cotação do spot em cache (0 com cache frio), divergindo da
+    // prévia "custo ±US$ X". O cálculo da posição ignora o valor em
+    // ajuste de moedas (recalcula pelo PM), então gravar o custo não
+    // muda nenhum total; só torna a linha fiel à prévia.
+    var priceUsd = 0;
+    var priceBrl = 0;
     if (String(sheet.getRange(1, NOTE_COLUMN).getValue() || '').trim() !== 'Observação') {
       sheet.getRange(1, NOTE_COLUMN).setValue('Observação').setFontWeight('bold');
     }
@@ -10070,9 +10488,13 @@ function adjustCoin(payload) {
       sheet.getRange(1, CURRENCY_COLUMN).setValue('Moeda').setFontWeight('bold');
     }
     var pmAntes = atual.averagePrice;
-    var custoAntes = atual.costBasisUsd;
-    var custoDepois = pmAntes * (qtdAtual + deltaBtc);
-    var deltaCusto = custoDepois - custoAntes;
+    // 224 (D3): delta de custo EXATO (PM × delta), igual à prévia do
+    // cliente. Usar o custo arredondado em centavos como base fazia a
+    // prévia e o gravado divergirem por centavos.
+    var deltaCusto = pmAntes * deltaBtc;
+    priceUsd = pmAntes;
+    if (!(fx > 0)) fx = cleanNumber_(props_().getProperty(APP.PROPERTIES.LAST_FX)) || 0;
+    priceBrl = priceUsd && fx > 0 ? priceUsd * fx : 0;
     var efeito = 'PM mantido em ' + formatMoney_(pmAntes, 'USD') + '; custo ' + (deltaCusto >= 0 ? '+' : '-') + formatMoney_(Math.abs(deltaCusto), 'USD');
     var motivo = sanitizeText_(payload.note || '', 180);
     if (!motivo && linhaAntiga) motivo = sanitizeText_(String(linhaAntiga.note || '').split(' · PM mantido')[0], 180);
@@ -10088,7 +10510,7 @@ function adjustCoin(payload) {
     sheet.getRange(targetRow, 1, 1, CREATED_COLUMN).setValues([[
       fromIsoDate_(dataAjuste),
       'BTC',
-      0,
+      round2_(deltaCusto),
       priceUsd,
       priceBrl,
       deltaBtc,
@@ -10326,8 +10748,10 @@ function setIrpfOverride(payload) {
   var atual = mapa[String(row)] || {};
   // O sinal vem da linha do ledger: venda ajustada continua venda.
   var sinalFiscal = (cleanNumber_(cAve.quantity) < 0 || cleanNumber_(cAve.amountUsd) < 0) ? -1 : 1;
+  // 204: data do ajuste fiscal validada (existente e não futura).
+  if (payload.date !== undefined && payload.date !== null && String(payload.date) !== '' && !aaveDataPassada_(String(payload.date).slice(0, 10))) throw new Error('Data fiscal inválida, inexistente ou futura. Use hoje ou uma data passada.');
   var prox = {
-    date: payload.date ? String(payload.date) : atual.date,
+    date: payload.date ? String(payload.date).slice(0, 10) : atual.date,
     amountUsd: payload.amountUsd !== undefined && payload.amountUsd !== '' ? sinalFiscal * Math.abs(payloadNumber_(payload.amountUsd, 'Valor fiscal')) : (atual.amountUsd !== undefined && atual.amountUsd !== null ? sinalFiscal * Math.abs(cleanNumber_(atual.amountUsd)) : atual.amountUsd),
     priceUsd: payload.priceUsd !== undefined && payload.priceUsd !== '' ? payloadNumber_(payload.priceUsd, 'Cotação fiscal') : atual.priceUsd,
     quantity: payload.quantity !== undefined && payload.quantity !== '' ? sinalFiscal * Math.abs(payloadNumber_(payload.quantity, 'Quantidade fiscal')) : (atual.quantity !== undefined && atual.quantity !== null ? sinalFiscal * Math.abs(cleanNumber_(atual.quantity)) : atual.quantity),
@@ -10335,6 +10759,9 @@ function setIrpfOverride(payload) {
   };
   if (prox.priceUsd !== undefined && prox.priceUsd !== null && !(cleanNumber_(prox.priceUsd) > 0)) throw new Error('Informe a cotação do BTC.');
   if (prox.quantity !== undefined && prox.quantity !== null && !(Math.abs(cleanNumber_(prox.quantity)) > 0)) throw new Error('Informe a quantidade ' + (sinalFiscal < 0 ? 'vendida' : 'comprada') + '.');
+  // 204: quantidade fiscal em satoshis inteiros (mínimo 1 sat).
+  if (prox.quantity !== undefined && prox.quantity !== null && (Math.round(Math.abs(cleanNumber_(prox.quantity)) * 1e8) < 1 || Math.abs(Math.abs(cleanNumber_(prox.quantity)) * 1e8 - Math.round(Math.abs(cleanNumber_(prox.quantity)) * 1e8)) > 1e-4)) throw new Error('A quantidade fiscal deve ser múltiplo de 1 satoshi (no máximo 8 casas decimais; mínimo 0,00000001 BTC).');
+  if (prox.quantity !== undefined && prox.quantity !== null) prox.quantity = sinalFiscal * Math.round(Math.abs(cleanNumber_(prox.quantity)) * 1e8) / 1e8;
   // Sanidade (defesa em profundidade): quantidade/valor absurdos de um
   // parse errado (ex.: 100000 BTC) nunca são gravados no ajuste fiscal.
   var qtdSan = Math.abs(cleanNumber_(prox.quantity)), precoSan = cleanNumber_(prox.priceUsd);
@@ -10373,6 +10800,8 @@ function saveIrpfExtra_(payload) {
   payload = payload || {};
   var data = String(payload.date || '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw new Error('Informe uma data válida.');
+  // 204: data fiscal existente e não futura (antes 2099/31-02 salvavam).
+  if (!aaveDataPassada_(data)) throw new Error('Data fiscal inválida, inexistente ou futura. Use hoje ou uma data passada.');
   var requestId = String(payload.requestId || '').slice(0, 100);
   var requestHash = JSON.stringify({id:payload.id||'',date:data,price:payload.priceUsd||'',qty:payload.quantity||'',note:payload.note||'',investor:payload.investor||'',fx:payload.fx||'',fxSource:payload.fxSource||''});
   var reqCache = CacheService.getScriptCache();
@@ -10399,6 +10828,9 @@ function saveIrpfExtra_(payload) {
   // Quantidade com sinal: venda fiscal (negativa) é válida no caderno;
   // exigir > 0 fazia salvar venda fiscal falhar sem explicação útil.
   if (!(Math.abs(qtd) > 0)) throw new Error('Informe a quantidade ' + (qtd < 0 ? 'vendida' : 'comprada') + '.');
+  // 204: quantidade fiscal em satoshis inteiros (mínimo 1 sat).
+  if (Math.round(Math.abs(qtd) * 1e8) < 1 || Math.abs(Math.abs(qtd) * 1e8 - Math.round(Math.abs(qtd) * 1e8)) > 1e-4) throw new Error('A quantidade fiscal deve ser múltiplo de 1 satoshi (no máximo 8 casas decimais; mínimo 0,00000001 BTC).');
+  qtd = (qtd < 0 ? -1 : 1) * Math.round(Math.abs(qtd) * 1e8) / 1e8;
   // Sanidade (defesa em profundidade): quantidade/valor absurdos de um
   // parse errado (ex.: 100000 BTC) nunca são gravados no caderno fiscal.
   if (Math.abs(qtd) > 1000 || Math.abs(preco * qtd) > 100000000) throw new Error('Quantidade fiscal incomum (' + Math.abs(qtd) + ' BTC). Confira a quantidade — sanidade: nada foi salvo.');
@@ -11435,9 +11867,18 @@ function toIsoDate_(value) {
   if (value instanceof Date) date = value;
   else {
     var str = String(value || '').trim();
-    if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+    // 204: sem rollover silencioso — componentes construídos precisam
+    // conferir (31/02 e 2026-02-31 retornam '').
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+      var iso = str.slice(0, 10), pIso = iso.split('-').map(Number);
+      var dIso = new Date(pIso[0], pIso[1] - 1, pIso[2]);
+      return (dIso.getFullYear() === pIso[0] && dIso.getMonth() === pIso[1] - 1 && dIso.getDate() === pIso[2]) ? iso : '';
+    }
     var parts = str.split('/');
-    if (parts.length === 3) date = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+    if (parts.length === 3) {
+      date = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+      if (date.getFullYear() !== Number(parts[2]) || date.getMonth() !== Number(parts[1]) - 1 || date.getDate() !== Number(parts[0])) return '';
+    }
     else if (parts.length === 2) date = new Date(2000 + Number(parts[1]), Number(parts[0]) - 1, 1);
     else date = new Date(str);
   }
@@ -11462,7 +11903,9 @@ function sanitizeText_(value, maxLength) {
   var str = String(value || '').replace(/[<>]/g, '').trim();
   // Evita injeção de fórmula no Sheets (=, +, -, @ no início).
   if (/^[=+\-@]/.test(str)) str = "'" + str;
-  return str.slice(0, maxLength || 100);
+  // 204: corte por code points (não parte surrogate de emoji) e sem
+  // espaço final após o corte.
+  return Array.from(str).slice(0, maxLength || 100).join('').replace(/\s+$/, '');
 }
 
 function escapeHtml_(value) {
@@ -12121,7 +12564,7 @@ function parseChangelogNovidades_(md, limite) {
     var item = linha.match(/^\s*-\s+(.+?)\s*$/);
     if (item) {
       var texto = limparLinhaChangelog_(item[1]);
-      if (texto && atual.b.length < 6) atual.b.push(texto.slice(0, 240));
+      if (texto && atual.b.length < 6) atual.b.push(texto.length > 240 ? texto.slice(0, 239).replace(/\s+\S*$/, '') + '…' : texto);
     }
   }
   if (atual && entradas.length < max) entradas.push(atual);
@@ -12139,7 +12582,7 @@ function parseChangelogNovidades_(md, limite) {
 function novidadesRecentes(force) {
   exigirDonoWeb_();
   var cache = CacheService.getScriptCache();
-  var chave = 'novidades_changelog_v2';
+  var chave = 'novidades_changelog_v3_228';
   if (!force) {
     try {
       var emCache = cache.get(chave);
@@ -12155,46 +12598,144 @@ function novidadesRecentes(force) {
   var md = publicRaw_(UPGRADE.REPO + 'CHANGELOG.md');
   var entries = parseChangelogNovidades_(md, 10);
   if (!entries.length) throw new Error('CHANGELOG público sem entradas legíveis.');
+  // 228 (D4): GitHub atras da versao instalada (ex.: versao de teste a
+  // frente do publico) nao pode deixar Novidades indisponivel: entra uma
+  // entrada da versao instalada no topo e a lista carrega como fallback.
+  var fonteNov228 = 'github';
+  if (compararVersoes_(entries[0].v, APP.VERSION) < 0) {
+    fonteNov228 = 'fallback';
+    entries = [{ v: APP.VERSION, d: '', t: 'Versão instalada neste dashboard', b: ['Você está usando esta versão. As novidades abaixo são das versões anteriores.'] }].concat(entries).slice(0, 10);
+  }
   var resultado = {
     ok: true,
     current: APP.VERSION,
     latest: entries[0].v,
     updateAvailable: compararVersoes_(entries[0].v, APP.VERSION) > 0,
     entries: entries,
-    source: 'github',
+    source: fonteNov228,
     checkedAt: new Date().toISOString()
   };
   try { cache.put(chave, JSON.stringify(resultado), 1800); } catch (ePut) {}
   return resultado;
 }
 
-/** Só consulta: versão atual x última do repositório público. */
-function verificarUpgrade() {
+/** Só consulta: versão atual x última do repositório público.
+ * 218: cache curto (10 min) — aberturas repetidas da aba Atualizações
+ * não refazem as buscas no GitHub; a checagem automática roda em
+ * segundo plano no cliente, nunca no caminho da abertura. */
+/**
+ * 230: rollback da última atualização hospedada, lido fresco do
+ * atualizador (sem cache em nenhuma camada). Só existe no caminho
+ * biblioteca+loader (SL_CTX com deploymentId); no standalone
+ * clássico devolve hasRollback=false. Falha vira false, nunca erro.
+ */
+function rollbackUpgrade230_() {
+  var vazio230 = { hasRollback: false, rollbackVersion: '', updaterUrl: '' };
+  try {
+    if (typeof SL_CTX === 'undefined' || !SL_CTX || !SL_CTX.deploymentId || !SL_CTX.scriptId) return vazio230;
+    if (typeof UPGRADE_HOSTED_URL_ === 'undefined' || !UPGRADE_HOSTED_URL_) return vazio230;
+    var url230 = UPGRADE_HOSTED_URL_ + '?mode=rollbackInfo&scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId) + '&t=' + Date.now();
+    var resp230 = UrlFetchApp.fetch(url230, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
+    var j230 = JSON.parse(resp230.getContentText());
+    if (!j230 || !j230.ok) return vazio230;
+    return {
+      hasRollback: !!j230.hasRollback,
+      rollbackVersion: String(j230.rollbackVersion || ''),
+      updaterUrl: UPGRADE_HOSTED_URL_ + '?scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId)
+    };
+  } catch (e230) { return vazio230; }
+}
+
+function verificarUpgrade(force) {
   exigirDonoWeb_();
   var atual = APP.VERSION;
+  var chave218 = 'upgrade_check_218_' + atual;
+  if (force === true) { try { CacheService.getScriptCache().remove(chave218); } catch (eForce219) {} }
+  else {
+    try {
+      var hit218 = CacheService.getScriptCache().get(chave218);
+      if (hit218) {
+        // 221: o estado dos alertas é lido fresco mesmo no cache —
+        // desligar/ligar o toggle reflete na hora, sem esperar o TTL.
+        // 230: o rollback também é fresco mesmo no cache — logo após
+        // o update, a aba precisa mostrar o Desfazer sem esperar TTL.
+        var cached218 = JSON.parse(hit218);
+        cached218.alertasAtivos = upgradeAlertasAtivos_();
+        var rbCache230 = rollbackUpgrade230_();
+        cached218.hasRollback = rbCache230.hasRollback;
+        cached218.rollbackVersion = rbCache230.rollbackVersion;
+        cached218.updaterUrl = rbCache230.updaterUrl;
+        return cached218;
+      }
+    } catch (eCache218) {}
+  }
   var src = publicRaw_(UPGRADE.SRC + 'Code.gs');
   var latest = versionDe_(src);
   if (!latest) throw new Error('Não consegui ler a versão no Code.gs público.');
-  return {
+  var rb230 = rollbackUpgrade230_();
+  var resultado218 = {
     ok: true,
     current: atual,
     latest: latest,
     updateAvailable: compararVersoes_(latest, atual) > 0,
     ahead: compararVersoes_(atual, latest) > 0,
+    alertasAtivos: upgradeAlertasAtivos_(),
+    hasRollback: rb230.hasRollback,
+    rollbackVersion: rb230.rollbackVersion,
+    updaterUrl: rb230.updaterUrl,
     notes: changelogRecente_(latest),
     repo: 'https://github.com/eduardodba/satoshi-ledger-guia',
     checkedAt: new Date().toISOString()
   };
+  try { CacheService.getScriptCache().put(chave218, JSON.stringify(resultado218), 600); } catch (ePut218) {}
+  return resultado218;
 }
 
-function scriptApi_(method, path, payload) {
-  var resp = UrlFetchApp.fetch('https://script.googleapis.com/v1/' + path, {
+var UPGRADE_ALERTS_PROP_ = 'UPGRADE_ALERTS_DISABLED';
+
+/** Alertas de nova versão ativos? (preferência persistida do dono) */
+function upgradeAlertasAtivos_() {
+  try { return props_().getProperty(UPGRADE_ALERTS_PROP_) !== '1'; } catch (e) { return true; }
+}
+
+/**
+ * Liga/desliga os alertas de nova versão (faixa no topo do
+ * dashboard), espelhando setSharingMonitor: a preferência persiste
+ * nas propriedades do projeto e vale em qualquer abertura. Desligar
+ * só esconde a faixa — a aba Configurações → Atualizações continua
+ * mostrando e aplicando a atualização normalmente. Sem token de
+ * confirmação: diferente do monitoramento de compartilhamento,
+ * aqui não há risco de exposição envolvido.
+ */
+function setUpgradeAlerts(enabled) {
+  exigirDonoWeb_();
+  var props = props_();
+  if (enabled === true) {
+    props.deleteProperty(UPGRADE_ALERTS_PROP_);
+  } else {
+    props.setProperty(UPGRADE_ALERTS_PROP_, '1');
+  }
+  // O verificarUpgrade cacheia o estado dos alertas junto do
+  // resultado; invalida para a próxima leitura já vir atualizada.
+  try { CacheService.getScriptCache().remove('upgrade_check_218_' + APP.VERSION); } catch (eC221) {}
+  return { ok: true, alertasAtivos: enabled === true };
+}
+
+/** 222: requisição da Apps Script API como objeto (fetch ou fetchAll). */
+function scriptApiRequest222_(method, path, payload) {
+  var req = {
+    url: 'https://script.googleapis.com/v1/' + path,
     method: method,
     contentType: 'application/json',
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
-    payload: payload !== undefined ? JSON.stringify(payload) : undefined,
     muteHttpExceptions: true
-  });
+  };
+  if (payload !== undefined) req.payload = JSON.stringify(payload);
+  return req;
+}
+
+/** 222: interpreta a resposta da Apps Script API (mesmos erros de scriptApi_). */
+function scriptApiParse222_(resp) {
   var code = resp.getResponseCode();
   var text = resp.getContentText();
   if (code < 200 || code >= 300) {
@@ -12209,12 +12750,496 @@ function scriptApi_(method, path, payload) {
   return text ? JSON.parse(text) : {};
 }
 
+function scriptApi_(method, path, payload) {
+  var req = scriptApiRequest222_(method, path, payload);
+  return scriptApiParse222_(UrlFetchApp.fetch(req.url, req));
+}
+
 function deploymentIdAtual_() {
   try {
     var url = ScriptApp.getService().getUrl() || '';
     var m = url.match(/\/macros\/s\/([A-Za-z0-9_-]+)\/exec/);
     return m ? m[1] : '';
   } catch (e) { return ''; }
+}
+
+/* =====================================================================
+ * 199 — Alerta de compartilhamento (dashboard publicado além do dono)
+ *
+ * O risco principal é o DEPLOYMENT do web app: se "Quem pode acessar"
+ * não estiver em "Somente eu" (MYSELF), outras contas (ANYONE/DOMAIN)
+ * ou até visitantes sem login (ANYONE_ANONYMOUS) alcançam a URL.
+ * Detecção em camadas, sem exigir Google Cloud do usuário comum:
+ *   1) Apps Script API (projects.deployments) — autoritativa quando a
+ *      API está habilitada no projeto GCP associado; devolve access e
+ *      executeAs do deployment atual.
+ *   2) Probe anônimo (UrlFetchApp sem credenciais para a própria URL
+ *      com ?satoshiProbe=199): o marcador só responde sem login em
+ *      ANYONE_ANONYMOUS. Sem a API, ANYONE (qualquer conta Google
+ *      logada) não é distinguível de MYSELF por probe — nesse caso o
+ *      estado é "não confirmado" e a aba Segurança orienta conferir.
+ *   3) DriveApp (secundário): planilha e projeto Apps Script com
+ *      acesso além do dono (link aberto ou pessoas nomeadas, incluindo
+ *      herança de pasta compartilhada).
+ * A guarda exigirDonoWeb_() continua bloqueando os DADOS para quem
+ * não é o dono mesmo com deployment amplo; o alerta existe porque a
+ * publicação ampla é o risco que o usuário precisa corrigir.
+ * ===================================================================== */
+
+function emailUsuarioDrive_(u) {
+  try { return String(u && u.getEmail ? (u.getEmail() || '') : '').trim().toLowerCase(); } catch (e) { return ''; }
+}
+
+/** Conta pessoas com acesso além do dono (editores/leitores nomeados). */
+function contarPessoasDrive_(file, donoEmail) {
+  var vistos = {};
+  var editores = 0, leitores = 0;
+  function contar(lista, ehEditor) {
+    (lista || []).forEach(function (u) {
+      var em = emailUsuarioDrive_(u);
+      if (!em || em === donoEmail || vistos[em]) return;
+      vistos[em] = true;
+      if (ehEditor) editores++; else leitores++;
+    });
+  }
+  try { contar(file.getEditors(), true); } catch (e) {}
+  try { contar(file.getViewers(), false); } catch (e) {}
+  return { editores: editores, leitores: leitores, total: editores + leitores };
+}
+
+/** Risco Drive puro: link/domínio aberto ou qualquer pessoa além do dono. */
+function riscoDrive_(access, totalPessoas) {
+  return String(access || '') !== 'PRIVATE' || Number(totalPessoas || 0) > 0;
+}
+
+/**
+ * Status de compartilhamento de um arquivo/pasta do Drive, incluindo
+ * herança: uma pasta-mãe compartilhada expõe o arquivo mesmo com o
+ * arquivo em PRIVATE. Sobe até 5 níveis de pastas.
+ */
+function statusDriveItem_(file, rotulo) {
+  var dono = '';
+  try { dono = emailUsuarioDrive_(file.getOwner()); } catch (e) {}
+  var access = '', permission = '', erro = '';
+  try { access = String(file.getSharingAccess() || ''); } catch (eA) { erro = eA.message; }
+  try { permission = String(file.getSharingPermission() || ''); } catch (eP) {}
+  var pessoas = contarPessoasDrive_(file, dono);
+  var risco = riscoDrive_(access, pessoas.total);
+  var herdadoDe = '';
+  var atual = file;
+  for (var nivel = 0; nivel < 5 && !risco; nivel++) {
+    var pai = null;
+    try { var it = atual.getParents(); if (it && it.hasNext()) pai = it.next(); } catch (ePar) {}
+    if (!pai) break;
+    var pAccess = '', pPessoas = { total: 0 };
+    try { pAccess = String(pai.getSharingAccess() || ''); } catch (ePA) {}
+    try { pPessoas = contarPessoasDrive_(pai, dono); } catch (ePP) {}
+    if (riscoDrive_(pAccess, pPessoas.total)) {
+      risco = true;
+      herdadoDe = 'pasta compartilhada';
+      if (!access || access === 'PRIVATE') access = pAccess;
+      pessoas = { editores: pessoas.editores + pPessoas.editores, leitores: pessoas.leitores + pPessoas.leitores, total: pessoas.total + pPessoas.total };
+      break;
+    }
+    atual = pai;
+  }
+  var url = '';
+  try { url = String(file.getUrl() || ''); } catch (eU) {}
+  // 210: o botão de correção abre a PASTA onde o arquivo está (não o
+  // arquivo), para o dono mexer no compartilhamento pelas propriedades
+  // do Drive. Sem pasta legível, cai para o Meu Drive.
+  var pastaUrl = 'https://drive.google.com/drive/my-drive', pastaNome = '', nomeArquivo = '';
+  try { nomeArquivo = String(file.getName() || ''); } catch (eN) {}
+  try {
+    var pais210 = file.getParents();
+    if (pais210 && pais210.hasNext()) {
+      var pasta210 = pais210.next();
+      pastaUrl = 'https://drive.google.com/drive/folders/' + pasta210.getId();
+      try { pastaNome = String(pasta210.getName() || ''); } catch (ePN) {}
+    }
+  } catch (ePasta) {}
+  return {
+    rotulo: rotulo, access: access || 'DESCONHECIDO', permission: permission,
+    editores: pessoas.editores, leitores: pessoas.leitores, pessoas: pessoas.total,
+    // 201: sem leitura do acesso não há confirmação — a tela não pode
+    // mostrar "Restrito" sobre um erro de leitura.
+    confirmado: !erro && !!access,
+    risco: risco, herdadoDe: herdadoDe, url: url, erro: erro,
+    nomeArquivo: nomeArquivo, pastaUrl: pastaUrl, pastaNome: pastaNome
+  };
+}
+
+/** 213: identidade do projeto HOSPEDEIRO (loader), não da biblioteca. */
+function hostScriptId213_() {
+  try { if (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.scriptId) return String(SL_CTX.scriptId); } catch (e) {}
+  try { return String(ScriptApp.getScriptId() || ''); } catch (e2) { return ''; }
+}
+function hostDeploymentId213_() {
+  try { if (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.deploymentId) return String(SL_CTX.deploymentId); } catch (e) {}
+  return deploymentIdAtual_();
+}
+function hostServiceUrl213_() {
+  var depId = hostDeploymentId213_();
+  if (depId) return 'https://script.google.com/macros/s/' + depId + '/exec';
+  try { return String(ScriptApp.getService().getUrl() || ''); } catch (e) { return ''; }
+}
+function normalizarUrlDeployment213_(u) {
+  return String(u || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
+}
+
+/** 219: extrai access/executeAs/url de TODOS os formatos da API:
+ * entryPoints[].entryPointConfig.webApp (formato real atual),
+ * entryPoints[].webApp (direto), entryPointConfig plano e
+ * deploymentConfig/webApp no nível do deployment. Também devolve
+ * versão/updateTime da implantação (a confirmação manual é amarrada
+ * a essa versão — mudar a implantação invalida a confirmação). */
+function webAppConfigDoDeployment_(dep) {
+  if (!dep) return null;
+  var cfgDep = dep.deploymentConfig || {};
+  var versao = Number(cfgDep.versionNumber || dep.versionNumber || 0) || 0;
+  var atualizadoEm = String(dep.updateTime || cfgDep.updateTime || '');
+  function montar(w, cfg) {
+    w = w || {}; cfg = cfg || {};
+    var wc = w.entryPointConfig || {};
+    var access = String(w.access || wc.access || cfg.access || '');
+    var url = String(w.url || wc.url || cfg.url || '');
+    if (!access && !url) return null;
+    return { access: access, executeAs: String(w.executeAs || wc.executeAs || cfg.executeAs || ''), url: url, versionNumber: versao, updateTime: atualizadoEm };
+  }
+  var eps = dep.entryPoints || [];
+  for (var i = 0; i < eps.length; i++) {
+    var ep = eps[i] || {};
+    var cfg = ep.entryPointConfig || {};
+    var r = montar(cfg.webApp, cfg) || montar(ep.webApp, cfg);
+    if (r && r.access) return r;
+    if (r && !r.access) { var r2 = montar(ep.webApp, ep.webApp && ep.webApp.entryPointConfig); if (r2 && r2.access) return r2; }
+    if (r) return r;
+  }
+  return montar(dep.webApp, cfgDep) || montar(cfgDep.webApp, cfgDep) || montar(null, cfgDep);
+}
+
+/**
+ * Acesso do deployment atual pela Apps Script API. Sem a API
+ * habilitada no projeto GCP associado, devolve ok:false com o motivo
+ * (o probe anônimo cobre o caso mais grave, ANYONE_ANONYMOUS).
+ */
+function resultadoApi219_(cfg, id) {
+  return { ok: true, access: cfg.access, executeAs: cfg.executeAs, deploymentId: id, versionNumber: cfg.versionNumber || 0, updateTime: cfg.updateTime || '' };
+}
+
+/** 222: interpreta a resposta do GET direto do deployment (fetch ou fetchAll). */
+function deploymentDiretoDeResposta222_(resp) {
+  try {
+    var cfg = webAppConfigDoDeployment_(scriptApiParse222_(resp));
+    if (cfg) {
+      var meta = { versionNumber: cfg.versionNumber || 0, updateTime: cfg.updateTime || '' };
+      if (cfg.access) return { cfg: cfg, meta: meta };
+      return { erroDireto: 'sem-access-no-deployment', meta: meta };
+    }
+    return { erroDireto: 'sem-access-no-deployment', meta: { versionNumber: 0, updateTime: '' } };
+  } catch (eDireto) {
+    return { erroDireto: String(eDireto && eDireto.message || eDireto || ''), meta: { versionNumber: 0, updateTime: '' } };
+  }
+}
+
+/**
+ * 219/222: lista paginada de deployments; casa SOMENTE o deployment
+ * atual (ID exato ou URL exata) e guarda versão/updateTime mesmo sem
+ * access. Só roda quando o GET direto não devolveu o access.
+ */
+function deploymentAccessLista222_(scriptId, depId, serviceUrl, erroDireto, meta219) {
+  meta219 = meta219 || { versionNumber: 0, updateTime: '' };
+  try {
+    var pageToken = '';
+    for (var pagina = 0; pagina < 5; pagina++) {
+      var lista = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments?pageSize=50' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''));
+      var deps = (lista && lista.deployments) || [];
+      for (var i = 0; i < deps.length; i++) {
+        var c = webAppConfigDoDeployment_(deps[i]);
+        if (!c) continue;
+        var idDep = String(deps[i].deploymentId || '');
+        if ((depId && idDep === depId) || (serviceUrl && c.url && normalizarUrlDeployment213_(c.url) === normalizarUrlDeployment213_(serviceUrl))) {
+          meta219 = { versionNumber: c.versionNumber || 0, updateTime: c.updateTime || '' };
+          if (c.access) return resultadoApi219_(c, idDep);
+        }
+      }
+      pageToken = String((lista && lista.nextPageToken) || '');
+      if (!pageToken) break;
+    }
+    return { ok: false, motivo: 'sem-deployment-webapp', detalhe: String(erroDireto || '').slice(0, 160), versionNumber: meta219.versionNumber, updateTime: meta219.updateTime };
+  } catch (eApi) {
+    var msg = String(eApi && eApi.message || eApi || '');
+    if (msg.indexOf('APPS_SCRIPT_API_DISABLED') === 0) return { ok: false, motivo: 'api-desativada', versionNumber: meta219.versionNumber, updateTime: meta219.updateTime };
+    return { ok: false, motivo: 'api-erro', detalhe: msg.slice(0, 160), versionNumber: meta219.versionNumber, updateTime: meta219.updateTime };
+  }
+}
+
+function deploymentAccessApi_() {
+  var scriptId = hostScriptId213_();
+  if (!scriptId) return { ok: false, motivo: 'sem-script-id' };
+  var depId = hostDeploymentId213_();
+  var serviceUrl = hostServiceUrl213_();
+  var erroDireto = '';
+  var meta219 = { versionNumber: 0, updateTime: '' };
+  if (depId) {
+    var reqDireto = scriptApiRequest222_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(depId));
+    var direto = deploymentDiretoDeResposta222_(UrlFetchApp.fetch(reqDireto.url, reqDireto));
+    meta219 = direto.meta || meta219;
+    if (direto.cfg) return resultadoApi219_(direto.cfg, depId);
+    erroDireto = direto.erroDireto || '';
+  }
+  return deploymentAccessLista222_(scriptId, depId, serviceUrl, erroDireto, meta219);
+}
+
+/**
+ * Probe anônimo: busca a própria URL sem credenciais. Só o marcador
+ * do doGet(?satoshiProbe=199) prova acesso sem login; página de
+ * login do Google ou qualquer outro conteúdo = não anônimo.
+ */
+/** 222: requisição do probe anônimo como objeto (fetch ou fetchAll). */
+function probeRequest222_() {
+  var url = hostServiceUrl213_();
+  if (!url) return null;
+  var probeUrl = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'satoshiProbe=199&t=' + Date.now(); // 219: sem cache de redirect
+  return {
+    url: probeUrl, method: 'get', followRedirects: false, muteHttpExceptions: true,
+    headers: { 'User-Agent': 'SatoshiLedgerSharingProbe/1.0' }
+  };
+}
+
+/** 222: classifica a primeira resposta do probe (segue o redirect de conteúdo uma vez). */
+function classificarProbe222_(resp) {
+  var code = resp.getResponseCode();
+  var headers = resp.getAllHeaders() || {};
+  var location = String(headers.Location || headers.location || '');
+  if (code >= 300 && code < 400 && location) {
+    if (/accounts\.google\.com|ServiceLogin/i.test(location)) return { ok: true, anonimo: false, http: code, motivo: 'login' };
+    // Redirect do Apps Script para o conteúdo (googleusercontent):
+    // segue UMA vez, ainda sem credenciais.
+    var resp2 = UrlFetchApp.fetch(location, { method: 'get', followRedirects: true, muteHttpExceptions: true, headers: { 'User-Agent': 'SatoshiLedgerSharingProbe/1.0' } });
+    var texto2 = String(resp2.getContentText() || '');
+    return { ok: true, anonimo: texto2.indexOf('SATOSHI_LEDGER_PROBE_OK') >= 0, http: resp2.getResponseCode(), motivo: 'redirect-conteudo' };
+  }
+  var texto = String(resp.getContentText() || '');
+  return { ok: true, anonimo: texto.indexOf('SATOSHI_LEDGER_PROBE_OK') >= 0, http: code, motivo: 'direto' };
+}
+
+function probeAnonimoDeployment_() {
+  var req = probeRequest222_();
+  if (!req) return { ok: false, anonimo: false, motivo: 'sem-url' };
+  try {
+    return classificarProbe222_(UrlFetchApp.fetch(req.url, req));
+  } catch (eProbe) {
+    return { ok: false, anonimo: false, motivo: 'probe-erro', detalhe: String(eProbe && eProbe.message || eProbe || '').slice(0, 160) };
+  }
+}
+
+/**
+ * 222: API do deployment + probe anônimo EM PARALELO (fetchAll). Antes
+ * as duas leituras rodavam em sequência (API ~0,9s + probe ~3s); em
+ * paralelo o tempo vira o da leitura mais lenta. A lista paginada só
+ * entra se o GET direto não trouxer o access. Qualquer falha do
+ * fetchAll cai para o caminho sequencial conhecido.
+ */
+function deploymentEProbeParalelo222_() {
+  var scriptId = hostScriptId213_();
+  var depId = hostDeploymentId213_();
+  var probeReq = probeRequest222_();
+  if (scriptId && depId && probeReq) {
+    try {
+      var apiReq = scriptApiRequest222_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(depId));
+      var resps = UrlFetchApp.fetchAll([apiReq, probeReq]);
+      if (!resps || resps.length < 2 || !resps[0] || !resps[1]) throw new Error('fetchAll sem as duas respostas');
+      var probe;
+      try { probe = classificarProbe222_(resps[1]); }
+      catch (eProbePar) { probe = { ok: false, anonimo: false, motivo: 'probe-erro', detalhe: String(eProbePar && eProbePar.message || eProbePar || '').slice(0, 160) }; }
+      var direto = deploymentDiretoDeResposta222_(resps[0]);
+      var api = direto.cfg
+        ? resultadoApi219_(direto.cfg, depId)
+        : deploymentAccessLista222_(scriptId, depId, hostServiceUrl213_(), direto.erroDireto || '', direto.meta);
+      return { api: api, probe: probe, modo: 'paralelo' };
+    } catch (eParalelo) { /* cai para o sequencial abaixo */ }
+  }
+  return { api: deploymentAccessApi_(), probe: probeAnonimoDeployment_(), modo: 'sequencial' };
+}
+
+/** Classificação pura do deployment a partir da API, do probe e da confirmação manual. */
+function classificarDeployment_(api, probe) {
+  if (api && api.ok && api.access) {
+    var amplo = api.access !== 'MYSELF';
+    return {
+      access: api.access, executeAs: api.executeAs || '', fonte: 'api',
+      confirmado: true, risco: amplo,
+      anonimo: api.access === 'ANYONE_ANONYMOUS' || !!(probe && probe.anonimo)
+    };
+  }
+  if (probe && probe.anonimo) {
+    return { access: 'ANYONE_ANONYMOUS', executeAs: '', fonte: 'probe', confirmado: true, risco: true, anonimo: true };
+  }
+  return { access: '', executeAs: '', fonte: 'indisponivel', confirmado: false, risco: false, anonimo: false };
+}
+
+var SHARING_CACHE_KEY_ = 'SATOSHI_SHARING_STATUS_V5'; // 219: sem confirmação manual; API prevalece
+var SHARING_DEP_CACHE_KEY_222 = 'SATOSHI_SHARING_DEP_V1'; // 222: cache da parte deployment
+var SHARING_PLAN_CACHE_KEY_222 = 'SATOSHI_SHARING_PLAN_V1'; // 222: cache da parte planilha
+var SHARING_MONITOR_PROP_ = 'SHARING_MONITOR_DISABLED';
+
+/** Monitoramento de compartilhamento ativo? (preferência persistida do dono) */
+function sharingMonitorAtivo_() {
+  try { return props_().getProperty(SHARING_MONITOR_PROP_) !== '1'; } catch (e) { return true; }
+}
+
+/**
+ * Liga/desliga o monitoramento de compartilhamento. Desativar exige a
+ * confirmação explícita 'RISCO_POR_MINHA_CONTA' (o dono assume o risco
+ * na tela) — nenhum outro caminho desativa, e nada desativa em
+ * silêncio. Reativar limpa a preferência e já devolve a verificação.
+ */
+function setSharingMonitor(enabled, confirmacao) {
+  exigirDonoWeb_();
+  var props = props_();
+  if (enabled === true) {
+    props.deleteProperty(SHARING_MONITOR_PROP_);
+    try { CacheService.getScriptCache().remove(SHARING_CACHE_KEY_); } catch (eC) {}
+    try { CacheService.getScriptCache().remove(SHARING_DEP_CACHE_KEY_222); } catch (eC222) {}
+    try { CacheService.getScriptCache().remove(SHARING_PLAN_CACHE_KEY_222); } catch (eC222b) {}
+    return { ok: true, monitorAtivo: true, status: getSharingStatus(true) };
+  }
+  if (String(confirmacao || '') !== 'RISCO_POR_MINHA_CONTA') {
+    throw new Error('Para desativar o monitoramento, confirme explicitamente que o risco de exposição é por sua conta e risco.');
+  }
+  props.setProperty(SHARING_MONITOR_PROP_, '1');
+  try { CacheService.getScriptCache().remove(SHARING_CACHE_KEY_); } catch (eC2) {}
+  try { CacheService.getScriptCache().remove(SHARING_DEP_CACHE_KEY_222); } catch (eC222c) {}
+  try { CacheService.getScriptCache().remove(SHARING_PLAN_CACHE_KEY_222); } catch (eC222d) {}
+  return { ok: true, monitorAtivo: false, message: 'Monitoramento de compartilhamento desativado por sua conta e risco. Você pode reativar em Configurações → Notificações.' };
+}
+
+/** 222: parte "deployment" da verificação (API+probe em paralelo), com cache próprio. */
+function parteDeployment222_(force) {
+  var cache = CacheService.getScriptCache();
+  if (force === true) {
+    try { cache.remove(SHARING_DEP_CACHE_KEY_222); } catch (eForceDep) {}
+  } else {
+    try {
+      var hitDep = cache.get(SHARING_DEP_CACHE_KEY_222);
+      if (hitDep) return JSON.parse(hitDep);
+    } catch (eCacheDep) {}
+  }
+  var t0 = Date.now();
+  var par = deploymentEProbeParalelo222_();
+  var api = par.api, probe = par.probe;
+  var dep = classificarDeployment_(api, probe);
+  var scriptId = hostScriptId213_();
+  var res = {
+    ok: true, monitorAtivo: true, parte: 'deployment',
+    checkedAt: new Date().toISOString(),
+    problema: dep.risco
+      ? (dep.anonimo
+        ? 'O dashboard está publicado para qualquer pessoa, mesmo sem login no Google.'
+        : 'O dashboard está publicado para outras contas além da sua (acesso ' + dep.access + ').')
+      : null,
+    deployment: {
+      access: dep.access, executeAs: dep.executeAs, fonte: dep.fonte,
+      confirmado: dep.confirmado, risco: dep.risco, anonimo: dep.anonimo,
+      deploymentVersion: Number(api && api.versionNumber || 0) || 0,
+      apiMotivo: api && !api.ok ? (api.motivo || '') : '',
+      apiDetalhe: api && !api.ok ? (api.detalhe || '') : '',
+      probeHttp: probe && probe.http ? probe.http : 0,
+      scriptId: scriptId, deploymentId: hostDeploymentId213_(),
+      updaterUrl: (typeof UPGRADE_HOSTED_URL_ !== 'undefined' ? UPGRADE_HOSTED_URL_ : ''),
+      url: hostServiceUrl213_(),
+      editorUrl: scriptId ? ('https://script.google.com/home/projects/' + scriptId + '/edit') : ''
+    },
+    tempos222: { totalMs: Date.now() - t0, modo: par.modo }
+  };
+  try { cache.put(SHARING_DEP_CACHE_KEY_222, JSON.stringify(res), 600); } catch (ePutDep) {}
+  return res;
+}
+
+/** 222: parte "planilha" da verificação (Drive), com cache próprio. */
+function partePlanilha222_(force) {
+  var cache = CacheService.getScriptCache();
+  if (force === true) {
+    try { cache.remove(SHARING_PLAN_CACHE_KEY_222); } catch (eForcePlan) {}
+  } else {
+    try {
+      var hitPlan = cache.get(SHARING_PLAN_CACHE_KEY_222);
+      if (hitPlan) return JSON.parse(hitPlan);
+    } catch (eCachePlan) {}
+  }
+  var t0 = Date.now();
+  // 213: só Dashboard + Planilha. O projeto vinculado à planilha tem o
+  // mesmo acesso dela — o card "Projeto Apps Script" duplicava a
+  // planilha e foi removido.
+  var planilha = null;
+  try { planilha = statusDriveItem_(DriveApp.getFileById(getSpreadsheet_().getId()), 'Planilha'); } catch (ePl) { planilha = { rotulo: 'Planilha', risco: false, confirmado: false, erro: String(ePl && ePl.message || ePl || '') }; }
+  var res = {
+    ok: true, monitorAtivo: true, parte: 'planilha',
+    checkedAt: new Date().toISOString(),
+    problema: (planilha && planilha.risco) ? 'A planilha está compartilhada além de você.' : null,
+    planilha: planilha,
+    tempos222: { totalMs: Date.now() - t0, modo: 'drive' }
+  };
+  try { cache.put(SHARING_PLAN_CACHE_KEY_222, JSON.stringify(res), 600); } catch (ePutPlan) {}
+  return res;
+}
+
+/**
+ * Status de compartilhamento para o banner e a aba Segurança.
+ * Cache de 10 min; `force` ignora o cache (botão "Verificar de novo").
+ * 222: `parte` ('deployment' | 'planilha') devolve só aquela leitura —
+ * o cliente dispara as duas em paralelo e cada card da aba Segurança
+ * atualiza assim que a leitura dele chega, sem esperar a outra.
+ * Sem `parte`, devolve o status completo (caminho legado/reativação).
+ */
+function getSharingStatus(force, parte) {
+  exigirDonoWeb_();
+  if (!sharingMonitorAtivo_()) {
+    var scriptIdDes = hostScriptId213_();
+    return {
+      ok: true, monitorAtivo: false, checkedAt: new Date().toISOString(),
+      risco: false, nivel: 'desativado', problemas: [],
+      deployment: { access: '', executeAs: '', fonte: 'desativado', confirmado: false, risco: false, anonimo: false, apiMotivo: '', probeHttp: 0, url: hostServiceUrl213_(), editorUrl: scriptIdDes ? ('https://script.google.com/home/projects/' + scriptIdDes + '/edit') : '' },
+      planilha: { rotulo: 'Planilha', access: '', permission: '', editores: 0, leitores: 0, pessoas: 0, risco: false, herdadoDe: '', url: '', erro: '', confirmado: false, desativado: true, nomeArquivo: '', pastaUrl: 'https://drive.google.com/drive/my-drive', pastaNome: '' },
+      projeto: null
+    };
+  }
+  if (parte === 'deployment') return parteDeployment222_(force === true);
+  if (parte === 'planilha') return partePlanilha222_(force === true);
+  var cache = CacheService.getScriptCache();
+  if (force === true) {
+    // 219: "Verificar de novo" ignora TODOS os caches (cliente já
+    // força; aqui removemos o do servidor antes de reler a API).
+    try { cache.remove(SHARING_CACHE_KEY_); } catch (eForce) {}
+  } else {
+    try {
+      var hit = cache.get(SHARING_CACHE_KEY_);
+      if (hit) return JSON.parse(hit);
+    } catch (eCache) {}
+  }
+  var depParte = parteDeployment222_(force === true);
+  var planParte = partePlanilha222_(force === true);
+  var dep = depParte.deployment || {};
+  var planilha = planParte.planilha;
+  var problemas = [];
+  if (depParte.problema) problemas.push(depParte.problema);
+  if (planParte.problema) problemas.push(planParte.problema);
+  var risco = problemas.length > 0;
+  var res = {
+    ok: true,
+    monitorAtivo: true,
+    checkedAt: new Date().toISOString(),
+    risco: risco,
+    nivel: risco ? 'critico' : ((dep.confirmado && planilha && planilha.confirmado) ? 'ok' : 'desconhecido'),
+    problemas: problemas,
+    deployment: dep,
+    planilha: planilha,
+    projeto: null,
+    tempos222: { deploymentMs: depParte.tempos222 ? depParte.tempos222.totalMs : 0, planilhaMs: planParte.tempos222 ? planParte.tempos222.totalMs : 0, modo: depParte.tempos222 ? depParte.tempos222.modo : '' }
+  };
+  try { cache.put(SHARING_CACHE_KEY_, JSON.stringify(res), 600); } catch (ePut) {}
+  return res;
 }
 
 /** Backup de segurança do upgrade: não mexe nos backups diários; tenta a pasta Backup e alternativas. */
@@ -12935,6 +13960,11 @@ function restaurarBackup_(dia, fileId) {
     };
   }
 
+  // 224 (D2): a restauração troca o dataset inteiro — a versão dos
+  // dados precisa avançar (as propriedades restauradas podem trazer
+  // um DATA_VERSION antigo), para telas abertas detectarem a troca.
+  bumpDadosVersao_();
+  bumpDiarioVersao_();
   return {
     ok: true,
     linhasAportes: linhasAportes,

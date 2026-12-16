@@ -19,85 +19,121 @@ a regra vale de 2.67 em diante.
 
 ---
 
-## 4.5.63 · 16/12/2026 — Problema 200
+## 4.5.94 · 16/12/2026
 
-- Ajuste/preview em satoshis inteiros por linha gravada.
-- Troca de investidor do ajuste recalcula alvo/posição do destino.
-- Venda fiscal em R$ sem dupla conversão cambial.
-- Saves/edições/exclusões idempotentes com status por opId; retry não duplica nem apaga.
-- Refresh com dados na tela não chama tela de erro de boot.
+**Câmbio provisório agora é avisado e não salva como final**
 
-## 4.5.62 · 16/12/2026 — Compras sem bloqueio e salvamentos mais seguros
+- Quando a PTAX de fechamento ainda não saiu, a prévia mostra o câmbio como "provisório" e o salvamento espera a PTAX confirmada (busca de novo automaticamente) — ou você digita o câmbio manualmente.
+- O gráfico BTC × Preço médio volta a mostrar as bolinhas roxas e a legenda Colateral dos empréstimos Aave já encerrados, no período Tudo.
+- O nome "Liquidação Aave" aparece com acento nos detalhes das operações.
 
-- Corrigido o bloqueio que impedia salvar uma compra quando existia um ajuste antigo de quantidade de BTC. Suas compras voltam a salvar normalmente.
-- Ao editar um ajuste de quantidade de BTC, agora você pode trocar o investidor. O sistema confere os dois lados antes de gravar e não salva nada se a troca deixar alguém com saldo negativo.
-- Salvar, editar e excluir ficaram mais seguros: se a internet falhar no meio, o sistema confirma o que foi gravado em vez de duplicar ou apagar o lançamento.
-- O gráfico de compras e vendas por preço médio ficou legível: as bolhas têm tamanho proporcional ao valor de cada operação.
-- A linha do patrimônio muda de cor conforme o seu resultado: verde quando você está no lucro, vermelha quando está no prejuízo.
+---
 
-## 4.5.61 · 15/12/2026 — Dezenas de detalhes corrigidos em todo o dashboard
+## 4.5.93 · 16/12/2026
 
-- Revisão completa de detalhes no DCA, nos gráficos, nos formulários, no empréstimo Aave, no relatório para a Receita Federal, nas automações, no backup e no visual.
-- O período personalizado agora respeita exatamente as datas que você escolhe, e as contagens de movimentações batem com os totais.
-- Ao reabrir uma janela depois de salvar algo, ela já mostra os valores novos, sem precisar recarregar a página.
-- Valores em reais e em dólar fecham ao centavo nas telas principais.
+**Editar compra trocando a data mantém a quantidade de BTC**
 
-## 4.5.60 · 15/12/2026 — Abertura completa, sem tela pela metade
+- Ao editar uma compra ou venda e trocar a data, a quantidade de BTC gravada continua a mesma — o preço se ajusta ao valor, como a prévia mostra.
+- Editar a mesma movimentação logo depois de salvar funciona sem precisar recarregar a página.
 
-- Ao abrir, o dashboard só aparece quando patrimônio, meta e contagem do halving já estão prontos. Nada de tela incompleta por alguns segundos.
-- O preço do Bitcoin exibido na abertura é o preço atual confirmado, nunca um valor antigo.
-- Backups ganharam nomes únicos: fica fácil saber qual cópia você está restaurando.
-- A preparação automática de abertura pode ser executada na hora pelo botão "Executar agora" em Automações.
+---
 
-## 4.5.59 · 15/12/2026 — Dashboard mais rápido e privacidade reforçada
+## 4.5.92 · 16/12/2026
 
-- Abertura e salvamentos bem mais rápidos, principalmente na primeira abertura do dia.
-- Depois de salvar uma movimentação, a tela já mostra os valores atualizados, sem esperar uma nova carga.
-- Com o modo privacidade ligado, o preço médio do relatório fiscal também fica escondido.
-- Uma preparação automática de hora em hora deixa a abertura mais leve. Você pode desligá-la em Automações.
+**Editar movimentação sem surpresas: a prévia é o que será gravado**
 
-## 4.5.58 · 15/12/2026 — Valores certos desde a abertura
+- Ao editar uma movimentação, a quantidade de BTC gravada é sempre mantida e o preço exibido é o derivado do valor — a prévia "Interpretado" mostra exatamente o que será salvo, mesmo trocando a data ou a cotação.
+- Editar a mesma movimentação duas vezes seguidas funciona nas duas: cada salvamento é uma operação nova e, se algo falhar, o motivo aparece na tela.
 
-- Na abertura, nenhum valor provisório aparece piscando antes do valor final.
-- O período personalizado confere as datas digitadas e avisa se algo estiver errado.
-- Ao registrar um pagamento parcial do empréstimo Aave, a tela de confirmação mostra os valores em reais e os câmbios que serão gravados.
-- Restaurar um backup confirma o resultado sem mostrar erro falso de rede.
+---
 
-## 4.5.57 · 15/12/2026 — Meta de 1 satoshi e preço médio fiscal mais claro
+## 4.5.91 · 16/12/2026
 
-- A meta de Bitcoin aceita valores bem pequenos, a partir de 1 satoshi, com 8 casas decimais. Ela salva, reabre e continua lá.
-- Editar o preço médio do relatório fiscal ficou legível no computador e no celular, com os botões dentro do próprio cartão.
-- A tela de Novidades nunca fica atrás da versão instalada: você sempre vê o que entrou na sua versão.
+**Prévia da edição sempre com a cotação e o câmbio da data**
 
-## 4.5.56 · 14/12/2026 — Novidades automáticas e ajuste de BTC em Movimentações
+- Ao editar uma movimentação e trocar a data, a prévia "Interpretado" agora acompanha a cotação e o câmbio recarregados da nova data — o que você vê é o que será gravado.
 
-- A tela Sobre → Novidades passou a acompanhar automaticamente cada nova versão publicada. Você não precisa fazer nada para ver o que mudou.
-- O ajuste de quantidade de BTC virou uma opção dentro de Movimentações, junto das outras operações. O topo do dashboard não mostra mais a quantidade com lápis.
-- A meta mostra separadamente o BTC das movimentações, o BTC do empréstimo Aave e o total, com 8 casas decimais.
-- Editar uma compra ou venda depois de usar o ajuste abre o formulário certo, com os valores certos.
+---
 
-## 4.5.55 · 14/12/2026 — Movimentações e gráficos mais limpos
+## 4.5.90 · 16/12/2026
 
-- Movimentações abre mostrando só suas compras e vendas comuns, sem misturar as linhas do empréstimo Aave.
-- Os filtros de Movimentações só mostram categorias que têm registros na visão atual.
-- A linha do patrimônio não passa mais por cima dos valores. No celular, as bases de custo aparecem só em cartões, sem a régua que apertava a tela.
-- O selo "Empréstimo Aave" não exibe mais o valor da dívida.
+**Atualização automática, segurança e dezenas de correções**
 
-## 4.5.54 · 14/12/2026 — Reais, privacidade e formulários revisados
+- Atualize o dashboard com um clique, sem copiar código: faixa no topo avisa quando há versão nova e a atualização acontece numa janelinha, com progresso passo a passo.
+- Se o dashboard ou a planilha forem compartilhados com outras pessoas, uma faixa de aviso aparece no topo. Em Configurações → Segurança você confere os dois acessos e corrige com passos guiados.
+- Gráfico de Bitcoin × preço médio mais limpo: operações agrupadas por mês, legenda clicável e colateral Aave em roxo.
+- Correções em Aave (parcial, quitação e exclusão de ciclo), ajuste de moedas, fiscal, gráficos e abertura mais rápida.
 
-- Preços e variações em reais usam o câmbio correto de cada lançamento, inclusive nos meses já fechados.
-- Lançamento com data antiga usa o câmbio daquela data, nunca o câmbio de hoje.
-- O cartão de vendas do mês só aparece quando existe venda naquele mês.
-- O modo privacidade esconde também as ajudas, os campos de edição e a análise detalhada.
-- Os formulários buscam cotação e câmbio automaticamente, sem botões de prévia. Os cartões ganharam um "?" com explicação completa, e no celular os ícones do topo ficam visíveis direto, sem botão "Mais".
+---
 
-## 4.5.53 · 14/12/2026 — Aave e fiscal mais fiéis, mensal de 12 meses
+## 4.5.62 · 16/12/2026 — Lote 196–198
 
-- O histórico do empréstimo Aave fecha por ciclo: pagamentos parciais não mudam de valor depois que o empréstimo é encerrado.
-- As prévias do relatório fiscal mostram o mesmo resultado que será gravado ao salvar, sem surpresa depois.
-- Editar uma venda preserva a quantidade e o câmbio originais, e vender exatamente todo o saldo funciona.
-- O resumo mensal mostra os últimos 12 meses, com o botão "Ver histórico completo" para ver tudo.
-- Restaurar um backup mantém o seu modo privacidade como estava, e o gráfico de um único dia desenha o ponto corretamente.
+- 196: ajuste legado com observação na coluna Investidor não bloqueia mais compras; bolhas BTC×PM proporcionais; sparkline pelo sinal do resultado.
+- 197: editar ajuste de moedas permite trocar o investidor com validação de origem/destino.
+- 198: saves/edições/exclusões/ajustes atômicos e idempotentes por opId.
+
+## 4.5.61 · 15/12/2026 — Fechamento dos baixos e resíduos 188–195
+
+- 26 patches aplicados na ordem do README.
+- Fecha baixos mapeados, DCA/gráficos, formulários, Aave, fiscal, automações, backup e layout.
+- Inclui resíduos 188–195 das baterias.
+
+## 4.5.60 · 15/12/2026 — Lote 184–187
+
+- 184: pré-aquecimento com botão/status e “Executar agora” funcionais.
+- 185: splash sempre visível e revelação só com patrimônio/meta/halving prontos.
+- 186: nomes de backup únicos e lista/confirmação desambiguadas.
+- 187: spot ao vivo de verdade na abertura e confirmação.
+
+## 4.5.59 · 15/12/2026 — Desempenho 180–183
+
+- 180: abertura e salvamentos mais rápidos; splash progressivo, render em fases, diário enxuto com cache versionado.
+- 181: PM fiscal mascarado no DOM com privacidade ligada.
+- 182: salvamentos devolvem os dados frescos na resposta.
+- 183: ack rápido, pré-computo e pré-aquecimento leve de 1h, desligável em Automações.
+
+## 4.5.58 · 15/12/2026 — Lote 176–179
+
+- 176: boot frio sem valores transitórios de DCA/Novidades.
+- 177: período personalizado valida data estrita.
+- 178: parcial Aave confirma na tela (custo BRL e câmbios preservados).
+- 179: restauração confirma pelo status do servidor, sem erro falso de rede.
+
+## 4.5.57 · 15/12/2026 — Lote 171–173 e 175
+
+- 171: meta com 8 casas, Automática × Salvar meta e ajuste de 1 sat.
+- 172: Editar PM fiscal com campo legível e botões no cartão.
+- 173: Novidades nunca atrás da versão instalada.
+- 175: meta manual reabre com 8 casas; rejeita abaixo de 1 sat ou fração.
+
+## 4.5.56 · 14/12/2026 — Lote 167–170
+
+- 167: Novidades lidas do CHANGELOG público, com fallback estático.
+- 168: Ajuste de quantidade BTC no formulário de movimentação; hero sem quantidade/lápis.
+- 169: Meta com Total em 8 casas; cache/scroll das Novidades e fallback até 4.5.46.
+- 170: edição pós-ajuste restaura o corpo por tipo e valida operação × corpo.
+
+## 4.5.55 · 14/12/2026 — Lote 161–166
+
+- 161/162: sparkline do patrimônio confinada; régua de bases oculta no celular.
+- 163: altura da régua no desktop ajustada aos rótulos.
+- 164: selo Empréstimo Aave sem valor da dívida.
+- 165: Movimentações abre em comuns, sem pares Aave e sem edição de linhas Aave.
+- 166: tags do filtro só para categorias com registros na visão.
+
+## 4.5.54 · 14/12/2026 — Lote 145–160 + baixos 21 + ajustes 150–159
+
+- 18 patches aplicados na ordem do README.
+- 145–149, 160, melhoria 146 e os 21 baixos (blocos A–E).
+- Ajustes de privacidade/layout 150–159.
+- Testes unitários do pacote verdes; boots validados localmente.
+
+## 4.5.53 · 14/12/2026 — Lote 109–144 + melhoria 139
+
+- D1–D5 e problemas 109–144 aplicados na ordem do README.
+- 10 patches aplicados limpos sobre a v4.5.52.
+- Melhoria 139: mensal mostra 12 meses por padrão, com “Ver histórico completo” para expandir/recolher.
+- Nenhum baixo B01–B109 incluído.
 
 ## 4.5.52 · 14/12/2026 — Aquecimento do halving no dashboard (107)
 
