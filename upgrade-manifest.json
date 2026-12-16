@@ -1,9 +1,9 @@
 {
-  "version": "4.6.18",
-  "libraryVersion": 25,
+  "version": "4.6.20",
+  "libraryVersion": 27,
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "loaderFingerprint": "f9817cc1741e8cd7d4e9530803369c1821dd98341c2975539deb9c21fd0b45d5",
-  "libraryHash": "ad779cf199ad62cb559e98b0c5479d1ffa07479b56a66d3b6b421f4f64c900a3",
-  "notes": "4.6.18: consolidado 548-552 sobre a 4.6.16 (conferencia da atualizacao por polling sem desistir por tempo, janela no tema do dashboard, tipografia unica nas Configuracoes, botoes do Sobre em uma linha com texto completo sem reticencias)",
+  "loaderFingerprint": "c41e1f9ccdbb1aae29ca19c99aedf98933eed980e42bb481324eb555416b87c5",
+  "libraryHash": "3ea2586183cd5b5965d8f5b5087157608d1b3d62e0da3198dfe5392434658595",
+  "notes": "4.6.20: correcoes 553-559 (fingerprint do loader alinhado dos dois lados; janela de atualizacao na fonte do dashboard; historico mensal sem zoom; SyntaxError do card mensal corrigido; ajuste BTC so com a tag; sem ponto solto apos USDT; fonte padronizada no formulario e em Movimentacoes)",
   "publishedAt": ""
 }
