@@ -1,3 +1,14 @@
+## 4.6.16
+
+- A régua de bases de custo ficou compacta de forma permanente: a medição que remove o espaço vazio acima da linha agora é refeita após o layout, quando as fontes carregam e ao redimensionar — o vão não volta mais ao atualizar a tela.
+- Na tabela de ciclos Aave, o botão "Excluir ciclo" não cobre mais a data da coluna ao lado: ele desce para dentro da própria coluna quando não cabe ao lado do tipo do ciclo.
+
+## 4.6.15
+
+- A migração para o modelo novo agora confirma a troca esperando a gravação aparecer em projetos grandes (200 versões): a conferência lê o conteúdo gravado com esperas crescentes antes de concluir, sem voltar atrás por leitura atrasada.
+- A régua de bases de custo ficou compacta: sem espaço vazio acima quando os rótulos estão só embaixo, e com altura justa quando há rótulos em cima e embaixo.
+- Os botões do Sobre estão alinhados em grade de duas colunas com larguras iguais, no computador e no celular.
+
 ## 4.6.14
 
 - No resumo do mês do gráfico BTC × preço médio, a maior operação (e o maior lote do colateral) agora mostra o valor que foi registrado na operação — não um valor recalculado pelo fechamento do dia.

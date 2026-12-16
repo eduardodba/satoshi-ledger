@@ -102,7 +102,12 @@
 .halving-row{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:10px;font-weight:600;padding:2px 0}.halving-dot{width:6px;height:6px;border-radius:50%;background:var(--btc);box-shadow:0 0 8px rgba(245,158,11,.5);flex:none}.halving-row small{font:inherit;color:inherit}
     .goal-fiat{display:block;margin-top:2px;font-size:10px;font-weight:600;color:var(--muted)}
     .goal-block{display:flex;flex-direction:column}.goal-scope{font-size:8px;color:var(--soft);text-transform:none;letter-spacing:0;font-weight:600;margin-left:3px}.goal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
-    .av-del-cycle{white-space:nowrap}
+    /* 547: "Excluir ciclo" nunca sobrepoe a data da coluna vizinha — a
+       celula Tipo vira flex com quebra: o botao desce para a linha de
+       baixo dentro da propria celula quando nao cabe ao lado do tipo. */
+    .av-tipo-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;min-width:0}
+    .av-del-cycle{white-space:nowrap;flex:none;margin-left:0;padding:3px 8px;font-size:9px;border-radius:8px}
+    @media(max-width:1000px){.av-tipo-wrap{flex-direction:column;align-items:flex-start}.av-del-cycle{margin-top:2px}}
     .gauge{position:relative;width:100%;max-width:240px;margin:2px auto 4px}.gauge-svg{display:block;width:100%;height:auto;overflow:visible}
     .gauge-track{fill:none;stroke:var(--surface-3);stroke-width:14;stroke-linecap:round}
     .gauge-fill{fill:none;stroke:url(#gaugeGrad);stroke-width:14;stroke-linecap:round;stroke-dasharray:var(--gauge-len,251) var(--gauge-len,251);stroke-dashoffset:var(--gauge-len,251);filter:drop-shadow(0 0 6px rgba(245,158,11,.35));transition:stroke-dashoffset 2.4s cubic-bezier(.22,1,.36,1)}
@@ -128,10 +133,10 @@
 .cr-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .cr-top .k{font-size:9.5px;font-weight:750;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
 .cr-top .d{margin-left:auto;font-size:9px;color:var(--soft);text-align:right}
-.cr-stage{position:relative;height:150px;margin-top:16px}
-.cr-track{position:absolute;left:0;right:0;top:60px;height:12px;border-radius:99px;background:linear-gradient(90deg,rgba(52,211,153,.16) 0%,rgba(52,211,153,.22) 8%,rgba(247,147,26,.20) 22%,rgba(247,147,26,.24) 42%,rgba(167,139,250,.26) 76%,rgba(167,139,250,.42) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 -1px 0 rgba(0,0,0,.35)}
+.cr-stage{position:relative;height:150px;margin-top:16px;--cr-shift544:0px}
+.cr-track{position:absolute;left:0;right:0;top:calc(60px + var(--cr-shift544));height:12px;border-radius:99px;background:linear-gradient(90deg,rgba(52,211,153,.16) 0%,rgba(52,211,153,.22) 8%,rgba(247,147,26,.20) 22%,rgba(247,147,26,.24) 42%,rgba(167,139,250,.26) 76%,rgba(167,139,250,.42) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 -1px 0 rgba(0,0,0,.35)}
 .cr-track:after{content:"";position:absolute;left:0;right:0;top:0;height:1px;border-radius:99px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.10),transparent)}
-.cr-mk{position:absolute;top:66px;transform:translateX(-50%);width:0;height:0;display:block}
+.cr-mk{position:absolute;top:calc(66px + var(--cr-shift544));transform:translateX(-50%);width:0;height:0;display:block}
 .cr-mk .dot{position:absolute;left:-4.5px;top:-4.5px;width:9px;height:9px;border-radius:50%;border:2px solid var(--surface);background:var(--surface);z-index:2}
 .cr-mk .stem{position:absolute;left:-.75px;top:4.5px;width:1.5px;height:14px;border-radius:2px;opacity:.6;background:currentColor}
 .cr-mk .lbl{position:absolute;left:50%;top:24px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;white-space:nowrap;padding-top:4px}
@@ -1162,15 +1167,15 @@
     .cod514 .cod-row:last-of-type{border-bottom:0}
     .cod514 .cod-k{color:var(--soft);flex:1 1 55%;min-width:150px}
     .cod514 .cod-v{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums;text-align:right;flex:1 1 35%;min-width:0;overflow-wrap:anywhere;word-break:break-word}
-    .cod514 .cod-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-    .cod514 .cod-links a{display:inline-flex;align-items:center;gap:5px;padding:8px 12px;border:1px solid var(--border);border-radius:9px;color:var(--text);font-weight:700;text-decoration:none;background:var(--surface-2);transition:border-color .15s,color .15s}.cod514 .cod-links a:hover{border-color:var(--border-strong);color:var(--btc)}/* 531: botoes no tema (sem amarelo) */
+    .cod514 .cod-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}/* 545: grade 2 colunas larguras iguais */
+    .cod514 .cod-links a{display:inline-flex;align-items:center;justify-content:center;text-align:center;gap:5px;padding:9px 10px;border:1px solid var(--border);border-radius:9px;color:var(--text);font-weight:700;text-decoration:none;background:var(--surface-2);transition:border-color .15s,color .15s;min-width:0;overflow-wrap:anywhere}.cod514 .cod-links a:hover{border-color:var(--border-strong);color:var(--btc)}/* 531: botoes no tema (sem amarelo) */
     .cod514 .cod-links a:hover{border-color:var(--btc)}
     .cod514 .cod-ok{color:var(--green);font-weight:750}
     .cod514 .cod-alerta{color:var(--amber,#f59e0b);font-weight:750}
     .cod514 .cod-passos{margin:4px 0 4px 18px;padding:0;display:grid;gap:8px}
     .cod514 .cod-passos li{overflow-wrap:anywhere}
     #relModal .sobre-scroll{overflow-y:auto;overflow-x:hidden;min-width:0}
-    @media (max-width:560px){.cod514 .cod-row{flex-direction:column;gap:2px}.cod514 .cod-v{text-align:left}.cod514 .cod-links a{flex:1 1 100%;justify-content:center}}
+    @media (max-width:560px){.cod514 .cod-row{flex-direction:column;gap:2px}.cod514 .cod-v{text-align:left}.cod514 .cod-links{gap:7px}.cod514 .cod-links a{padding:8px 6px;font-size:11.5px}}
     /* ---- Novidades (release notes) ---- */
     #relModal .modal-box{display:flex;flex-direction:column;overflow:hidden;max-height:92vh}
     #relModal .rel-list{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;padding-right:6px;margin-top:4px}
@@ -5080,7 +5085,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const recente=!!(recenteRow!==null&&n(h.row)===n(recenteRow));
       const tag=atual?'atual':(recente?'recente':'');
       return '<tr'+((atual||recente)?' class="av-row-current"':'')+'>'+
-        td('Tipo',esc(h.tipo||'Total')+(isPartial?partialTag:'')+(legado?' <span class="av-legacy-tag">legado</span>':'')+(tag?' <span class="av-current-tag">'+tag+'</span>':'')+((!isPartial&&totalMaisRecenteRow!==null&&n(h.row)===n(totalMaisRecenteRow))?' <button type="button" class="soft-btn av-del-cycle" onclick="excluirCicloAaveUI_('+n(h.row)+')" title="Desfazer este ciclo encerrado: remove o ciclo inteiro (histórico, parciais, liquidação e supply) e recalcula">Excluir ciclo</button>':''))+
+        td('Tipo','<span class="av-tipo-wrap"><span>'+esc(h.tipo||'Total')+(isPartial?partialTag:'')+(legado?' <span class="av-legacy-tag">legado</span>':'')+(tag?' <span class="av-current-tag">'+tag+'</span>':'')+'</span>'+((!isPartial&&totalMaisRecenteRow!==null&&n(h.row)===n(totalMaisRecenteRow))?'<button type="button" class="soft-btn av-del-cycle" onclick="excluirCicloAaveUI_('+n(h.row)+')" title="Desfazer este ciclo encerrado: remove o ciclo inteiro (histórico, parciais, liquidação e supply) e recalcula">Excluir ciclo</button>':'')+'</span>')+
         td('Liquidado',esc(h.liquidadoEm?fmtDate(h.liquidadoEm):''))+
         td('Aberto',esc(h.abertoEm?fmtDate(h.abertoEm):'—'))+
         td('Investidor',esc(h.investor||'Principal'))+
@@ -6397,6 +6402,38 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       : 'PM 200s: histórico insuficiente ('+n(info&&info.semanas)+' de 200 semanas, sem marcador)';
   }
 
+  // 546: compactacao da regua (544) robusta em tela real. O 544 media
+  // com o shift anterior ainda aplicado (o style sobrevive ao
+  // innerHTML): na renderizacao seguinte o menor topo ja era 4px e o
+  // shift voltava a 0 — o vao de ~79px reaparecia. Agora: zera o
+  // shift antes de medir, mede apos o layout (duplo rAF), reaplica
+  // quando as fontes carregam (larguras/alturas dos rotulos mudam) e
+  // quando o palco muda de largura (reveal/resize via ResizeObserver).
+  let _crObs546=null,_crW546=0,_crRaf546=0,_crFont546=false;
+  function compactarRegua546_(){
+    const stage=$('cohortGrid');if(!stage||!stage.querySelector('.cr-track'))return;
+    if(!stage.clientWidth)return; // oculto: o ResizeObserver chama de novo ao revelar
+    stage.style.setProperty('--cr-shift544','0px');stage.style.height='150px';
+    void stage.offsetHeight; // forca layout com shift zerado antes de medir
+    const sTop=stage.getBoundingClientRect().top;
+    let minT=1e9,maxB=-1e9;
+    const track544=stage.querySelector('.cr-track');
+    if(track544){const tr=track544.getBoundingClientRect();minT=Math.min(minT,tr.top-sTop);maxB=Math.max(maxB,tr.bottom-sTop)}
+    stage.querySelectorAll('.cr-mk .lbl').forEach(function(l){const r=l.getBoundingClientRect();minT=Math.min(minT,r.top-sTop);maxB=Math.max(maxB,r.bottom-sTop)});
+    if(minT<1e9&&maxB>-1e9){
+      const shift544=Math.round(4-minT);
+      stage.style.setProperty('--cr-shift544',shift544+'px');
+      stage.style.height=Math.ceil(maxB-minT+8)+'px';
+    }
+  }
+  function agendarCompactacao546_(){
+    if(_crRaf546)cancelAnimationFrame(_crRaf546);
+    _crRaf546=requestAnimationFrame(function(){_crRaf546=requestAnimationFrame(function(){compactarRegua546_()})});
+    if(document.fonts&&document.fonts.ready&&!_crFont546){_crFont546=true;document.fonts.ready.then(function(){if(state.data&&state.data.onchain)renderOnchain()})}
+    const stage=$('cohortGrid');
+    if(stage&&window.ResizeObserver&&!_crObs546){_crObs546=new ResizeObserver(function(){const w=stage.clientWidth;if(w&&w!==_crW546){_crW546=w;compactarRegua546_()}});_crObs546.observe(stage)}
+  }
+
   function renderOnchain(){
     const o=state.data.onchain||{},spot=n(state.data.market.btcUsd),stage=$('cohortGrid'),list=$('cohortMobile');
     if(!stage&&!list)return;
@@ -6504,11 +6541,11 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
           else if(it.row===2)it.el.classList.add('row2');
           else if(it.row===3)it.el.classList.add('row3');
         });
-        // 163: altura da regua = maior rotulo + respiro, sem faixa vazia embaixo.
-        const sTop=stage.getBoundingClientRect().top;
-        let maxB=120;
-        stage.querySelectorAll('.cr-mk .lbl').forEach(function(l){const b=l.getBoundingClientRect().bottom-sTop;if(b>maxB)maxB=b});
-        stage.style.height=Math.ceil(maxB+8)+'px';
+        // 544+546: altura/posicao justas ao conteudo real, aplicadas
+        // apos o layout/fontes e a cada mudanca de largura — ver
+        // compactarRegua546_ (zera o shift antes de medir; sem isso o
+        // vao de ~79px voltava na renderizacao seguinte).
+        agendarCompactacao546_();
       }
     }
 
@@ -10185,6 +10222,14 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.16',d:'16/12',t:'Régua sem espaço vazio de verdade',b:[
+      'A régua de bases de custo agora fica compacta de forma permanente: o espaço vazio acima da linha não volta mais ao atualizar a tela.',
+      'Na tabela de ciclos Aave, o botão Excluir ciclo não cobre mais a data ao lado — ele se acomoda dentro da própria coluna.'
+    ]},
+    {v:'4.6.15',d:'16/12',t:'Migração que confirma de verdade',b:[
+      'A migração para o modelo novo agora confirma a troca com paciência: em projetos grandes, a conferência espera a gravação aparecer antes de concluir — sem voltar atrás por engano.',
+      'A régua de bases de custo ficou compacta, sem espaço vazio, e os botões do Sobre estão alinhados em duas colunas.'
+    ]},
     {v:'4.6.14',d:'16/12',t:'Maior operação com o valor registrado',b:[
       'No resumo do mês, a maior operação (e o maior lote do colateral) agora mostra o valor que foi registrado na operação — não um valor recalculado pelo fechamento do dia.',
       'O resumo do mês continua direto na bolinha, mesmo com as linhas desligadas.'
