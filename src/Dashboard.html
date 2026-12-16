@@ -2216,7 +2216,7 @@
   // arredondam na precisão exibida (z0_) antes de formatar.
   // B20: USD em pt-BR como o resto da interface (US$ 1.234,56); BTC com
   // vírgula decimal nos formatadores.
-  function money(v,c=state.currency){if(c==='BTC')return z0_(n(v)/state.data.market.btcUsd,8).toFixed(8).replace('.',',')+' BTC';const val=z0_(c==='BRL'?n(v)*state.data.market.usdBrl:n(v),2);return val.toLocaleString('pt-BR',{style:'currency',currency:c,minimumFractionDigits:2,maximumFractionDigits:2})}
+  function money(v,c=state.currency){const _ms=mktSnap237_();if(c==='BTC')return z0_(n(v)/_ms.btcUsd,8).toFixed(8).replace('.',',')+' BTC';const val=z0_(c==='BRL'?n(v)*_ms.usdBrl:n(v),2);return val.toLocaleString('pt-BR',{style:'currency',currency:c,minimumFractionDigits:2,maximumFractionDigits:2})}
   function directMoney(v,c){if(c==='BTC')return z0_(n(v),8).toFixed(8).replace('.',',')+' BTC';return z0_(n(v),2).toLocaleString('pt-BR',{style:'currency',currency:c,minimumFractionDigits:2,maximumFractionDigits:2})}
   // Valor ínfimo (B97): compra de R$ 0,01 ≈ US$ 0,0017 — com 2 casas o
   // custo USD virava "$0.00" e parecia compra sem custo. Abaixo de
@@ -2399,7 +2399,7 @@
 // liquidação Aave (crédito de supply), ajuste de BTC ou parcial: o card
 // mostrava um capital que não era o custo da posição. O capital próprio
 // do Aave ativo entra no card via aavePnlInfo_ (ownRemaining).
-cost=round2_(cost);costBrl=round2_(costBrl);gross=round2_(gross);grossBrl=round2_(grossBrl);newMoneyInvestedUsd=round2_(newMoneyInvestedUsd);withdrawn=round2_(withdrawn);withdrawnBrl=round2_(withdrawnBrl);externalCap=round2_(externalCap);externalCapBrl=round2_(externalCapBrl);const capitalAlocado=Math.max(0,cost);const capitalAlocadoBrl=Math.max(0,costBrl);const realizedBrl=round2_(realizedInfo.realizedBrl||0);realized=round2_(realized);qty=positionSatsReplay_(transactions)/1e8;let value=round2_(qty*currentPrice),unreal=round2_(value-cost);let aportadoNovoBrl=0;transactions.forEach(t=>{if(isAdjustment(t)||isCoinAdjustment(t)||normOrigin(t.origin)!=='Novo')return;const a=n(t.amountUsd),fxL=fxFixo_(t);if(a>0)aportadoNovoBrl+=fxL?round2_(a*fxL):0});aportadoNovoBrl=round2_(aportadoNovoBrl);const fxAtual=n(state.data&&state.data.market&&state.data.market.usdBrl)||1;const valueBrl=round2_(qty*currentPrice*fxAtual);const unrealBrl=round2_(valueBrl-costBrl);return{qty,cost,costBrl,gross,grossBrl,newMoneyInvestedUsd,aportadoNovo:newMoneyInvestedUsd,aportadoNovoBrl,withdrawn,withdrawnBrl,realized,realizedBrl,capitalAlocado,capitalAlocadoBrl,value,unreal,valueBrl,unrealBrl,totalPnl:round2_(realized+unreal),totalPnlBrl:round2_(realizedBrl+unrealBrl),avg:qty?costE/qty:0,avgBrl:qty?costBrlE/qty:0,unrealPct:costE?unreal/costE*100:0,unrealPctBrl:costBrlE?unrealBrl/costBrlE*100:0,net:round2_(gross-withdrawn),netBrl:round2_(grossBrl-withdrawnBrl),externalCap,externalCapBrl,buys,firstDate,lastDate}}
+cost=round2_(cost);costBrl=round2_(costBrl);gross=round2_(gross);grossBrl=round2_(grossBrl);newMoneyInvestedUsd=round2_(newMoneyInvestedUsd);withdrawn=round2_(withdrawn);withdrawnBrl=round2_(withdrawnBrl);externalCap=round2_(externalCap);externalCapBrl=round2_(externalCapBrl);const capitalAlocado=Math.max(0,cost);const capitalAlocadoBrl=Math.max(0,costBrl);const realizedBrl=round2_(realizedInfo.realizedBrl||0);realized=round2_(realized);qty=positionSatsReplay_(transactions)/1e8;let value=round2_(qty*currentPrice),unreal=round2_(value-cost);let aportadoNovoBrl=0;transactions.forEach(t=>{if(isAdjustment(t)||isCoinAdjustment(t)||normOrigin(t.origin)!=='Novo')return;const a=n(t.amountUsd),fxL=fxFixo_(t);if(a>0)aportadoNovoBrl+=fxL?round2_(a*fxL):0});aportadoNovoBrl=round2_(aportadoNovoBrl);const fxAtual=n(mktSnap237_().usdBrl)||1;const valueBrl=round2_(qty*currentPrice*fxAtual);const unrealBrl=round2_(valueBrl-costBrl);return{qty,cost,costBrl,gross,grossBrl,newMoneyInvestedUsd,aportadoNovo:newMoneyInvestedUsd,aportadoNovoBrl,withdrawn,withdrawnBrl,realized,realizedBrl,capitalAlocado,capitalAlocadoBrl,value,unreal,valueBrl,unrealBrl,totalPnl:round2_(realized+unreal),totalPnlBrl:round2_(realizedBrl+unrealBrl),avg:qty?costE/qty:0,avgBrl:qty?costBrlE/qty:0,unrealPct:costE?unreal/costE*100:0,unrealPctBrl:costBrlE?unrealBrl/costBrlE*100:0,net:round2_(gross-withdrawn),netBrl:round2_(grossBrl-withdrawnBrl),externalCap,externalCapBrl,buys,firstDate,lastDate}}
 
   function txHistoricoGrafico_(transactions){
     const sells=(transactions||[]).filter(t=>normOrigin(t.origin)==='Liquidacao Aave'&&n(t.amountUsd)<0);
@@ -2425,7 +2425,7 @@ cost=round2_(cost);costBrl=round2_(costBrl);gross=round2_(gross);grossBrl=round2
   // Recorta a série mensal (chave .month = YYYY-MM) pelo mesmo período global.
   function monthlyInRange(months){if(state.period==='all')return months.slice();if(state.period==='custom'){if(!state.rangeStart||!state.rangeEnd)return months;const from=state.rangeStart.slice(0,7),to=state.rangeEnd.slice(0,7);return months.filter(m=>m.month>=from&&m.month<=to)}const cutoff=parseDate(todayIso());cutoff.setDate(cutoff.getDate()-(Number(state.period)-1));const key=cutoff.getFullYear()+'-'+String(cutoff.getMonth()+1).padStart(2,'0');return months.filter(m=>m.month>=key)}
   function selectedTransactions(){const all=state.data.contributions||[];return state.investor==='all'?all:all.filter(t=>t.investor===state.investor)}
-  function buildView(){const tx=selectedTransactions().slice().sort(txCmp_(state.data.contributions||[])),daily=buildInvestorHistory(state.data.dailyHistory||[],tx);const pos=calculatePosition(tx,state.data.market.btcUsd);let history=[...daily];
+  function buildView(){const tx=selectedTransactions().slice().sort(txCmp_(state.data.contributions||[])),daily=buildInvestorHistory(state.data.dailyHistory||[],tx);const pos=calculatePosition(tx,mktSnap237_().btcUsd);let history=[...daily];
     // Tudo = histórico completo: se o diário começa depois da 1ª movimentação,
     // sintetiza pontos nas datas das movimentações anteriores (preço da linha).
     const firstDaily=history.length?history[0].date:null;
@@ -2433,7 +2433,7 @@ cost=round2_(cost);costBrl=round2_(costBrl);gross=round2_(gross);grossBrl=round2
       const datas=[...new Set(tx.map(t=>t.date).filter(d=>d&&(!firstDaily||d<firstDaily)))].sort();
       const pre=datas.map(d=>{const ate=tx.filter(t=>t.date<=d);const ultima=ate[ate.length-1];const preco=n(ultima&&ultima.priceUsd)||n(state.data.market.btcUsd);const pp=calculatePosition(ate,preco);const fx=n(ultima&&ultima.usdBrl)||fxLinha_(ultima)||n(state.data.market.usdBrl)||1;return{date:d,balanceUsd:pp.value,balanceBrl:pp.value*fx,quantityBtc:pp.qty,averagePrice:pp.avg,btcPrice:preco,costBasis:pp.capitalAlocado,costBasisBrl:pp.capitalAlocadoBrl,averagePriceBrl:pp.avgBrl,fxUsdBrl:fx}});
       history=pre.concat(history);
-    }const hoje=todayIso(),linhaHoje={date:hoje,balanceUsd:pos.value,balanceBrl:pos.value*state.data.market.usdBrl,quantityBtc:pos.qty,averagePrice:pos.avg,btcPrice:state.data.market.btcUsd,costBasis:pos.capitalAlocado,costBasisBrl:pos.capitalAlocadoBrl,averagePriceBrl:pos.avgBrl,fxUsdBrl:state.data.market.usdBrl};if(history.length&&history[history.length-1].date===hoje)history[history.length-1]=linhaHoje;else history.push(linhaHoje);const view={transactions:tx,allHistory:history,history:downsample_(filterPeriod(history),720),position:pos,monthly:buildMonthly(history,tx)};view.stats=calculateStats(view);view.dca=buildDca(view);return view}
+    }const hoje=todayIso(),linhaHoje={date:hoje,balanceUsd:pos.value,balanceBrl:pos.value*mktSnap237_().usdBrl,quantityBtc:pos.qty,averagePrice:pos.avg,btcPrice:mktSnap237_().btcUsd,costBasis:pos.capitalAlocado,costBasisBrl:pos.capitalAlocadoBrl,averagePriceBrl:pos.avgBrl,fxUsdBrl:mktSnap237_().usdBrl};if(history.length&&history[history.length-1].date===hoje)history[history.length-1]=linhaHoje;else history.push(linhaHoje);const view={transactions:tx,allHistory:history,history:downsample_(filterPeriod(history),720),position:pos,monthly:buildMonthly(history,tx)};view.stats=calculateStats(view);view.dca=buildDca(view);return view}
   function buildMonthly(history,tx){
     // Retorno do mês = variação do preço do BTC no mês (time-weighted).
     // Como a carteira é 100% BTC, isso é o retorno real do período e é imune a
@@ -2786,7 +2786,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   function openAnalise(){ if(!state.data||!state.view)return; renderAnalise(); openModal('analiseModal'); const ab=$('analiseBody'); if(ab)ab.scrollTop=0; applyPrivacyTitles(); }
 
   function renderAnalise(){
-    const p=state.view.position, spot=n(state.data.market.btcUsd), cur=state.currency;
+    const p=state.view.position, _msAn=mktSnap237_(), spot=_msAn.btcUsd, cur=state.currency;
     const dca=state.view.dca||{}, plan=state.data.accumulationPlan||{};
     const hist=(state.view.allHistory||[]).filter(h=>n(h.btcPrice)>0);
 
@@ -2809,7 +2809,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     cenarios.sort((a,b)=>a.mult-b.mult);
     state.projCenarios=cenarios.map(c=>({rot:c.rot,mult:c.mult}));
     const moedaPreco=cur==='BRL'?'BRL':'USD';
-    const fxCur=n(state.data.market.usdBrl)||1;
+    const fxCur=_msAn.usdBrl||1;
     const fxHistData=function(date){const v=n(fxDaDataHistory_(date));return v>0?v:fxCur};
     const apAn=(state.view.stats&&state.view.stats.aavePnl)||aavePnlInfo_();
     const valorHoje=p.qty*spot+apAn.equityUsd;
@@ -5388,14 +5388,15 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     if(e.target&&e.target.id==='investorFilter'){const tb=document.getElementById('toolbar');if(tb)tb.classList.remove('open')}
   });
   function syncVersionLabels(){
-    // 231: o rodape mostra a versao SERVIDA (pin da biblioteca em
-    // execucao, via infoUpgrade) quando ela e conhecida — payload
-    // em cache de outra implantacao nao pode rotular a tela.
-    let v=(window.__slVersaoServida231&&String(window.__slVersaoServida231))||((state.data&&state.data.version)?String(state.data.version):'—');
-    // 228 (D5): dentro da mesma tela o rodape nunca volta para uma
-    // versao menor (payload velho em voo nao pisca a versao anterior).
-    if(window._versaoRotulo228&&v!=='—'&&cmpVersao_(v,window._versaoRotulo228)<0)v=window._versaoRotulo228;
-    if(v!=='—')window._versaoRotulo228=v;
+    // 498: fonte única da versão exibida = VERSION servida. O payload
+    // (state.data.version) nasce de APP.VERSION do código em execução
+    // e a aba Atualizações lê o mesmo `current` do servidor — rodapé,
+    // Sobre e Atualizações nunca divergem. A sonda do upgrade
+    // (__slVersaoServida231) só entra antes do primeiro payload.
+    // Sem trava monotônica: após um Desfazer (rollback) a versão
+    // servida volta a ser a anterior e o rodapé acompanha.
+    let v=((state.data&&state.data.version)?String(state.data.version):'')||(window.__slVersaoServida231&&String(window.__slVersaoServida231))||'—';
+    if(v!=='—'){window._versaoRotulo228=v;window.__slVersaoServida231=v;}
     const a=document.getElementById('appVersion');if(a)a.textContent=v;
     const b=document.getElementById('brandVersion');if(b)b.textContent='v'+v;
   }
@@ -5405,7 +5406,12 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   // quando a seção entra na tela). render() continua completo para
   // interações (período, moeda, salvamentos).
   const _secoesFeitas={performance:false,monthly:false,activity:false};
-  function renderCore_(){document.body.classList.toggle('privacy',state.privacy);state.view=buildView();updateToolbarSummary();guardarSinal(n(state.view.position&&state.view.position.unreal));renderHero();renderKpis();renderOnchain();renderHeroSpark();renderInsights();renderDca();renderAave();updateBanditCount();syncVersionLabels();document.body.classList.toggle('privacy',state.privacy);applyPrivacyTitles()}
+  // 237: snapshot de mercado UNICO por render — spot USD, cambio e
+  // spot BRL nascem do mesmo instante; PM%, patrimonio e preco
+  // exibido nunca misturam leituras de momentos diferentes.
+  function mktSnap237_(){if(state._mktSnap237)return state._mktSnap237;const m=(state.data&&state.data.market)||{};const b=n(m.btcUsd),f=n(m.usdBrl);return{btcUsd:b,usdBrl:f,btcBrl:b*f}}
+  function capturarMktSnap237_(){const m=(state.data&&state.data.market)||{};const b=n(m.btcUsd),f=n(m.usdBrl);state._mktSnap237={btcUsd:b,usdBrl:f,btcBrl:b*f};return state._mktSnap237}
+  function renderCore_(){document.body.classList.toggle('privacy',state.privacy);capturarMktSnap237_();state.view=buildView();updateToolbarSummary();guardarSinal(n(state.view.position&&state.view.position.unreal));renderHero();renderKpis();renderOnchain();renderHeroSpark();renderInsights();renderDca();renderAave();updateBanditCount();syncVersionLabels();document.body.classList.toggle('privacy',state.privacy);applyPrivacyTitles()}
   function renderGraficosGrandes_(){try{renderWealthChart()}catch(e){console.warn('Gráfico de patrimônio indisponível: '+e.message)}try{renderPriceChart()}catch(e){console.warn('Gráfico de preço indisponível: '+e.message)}}
   function renderSecao_(id){
     if(_secoesFeitas[id])return;
@@ -5610,13 +5616,13 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       $('marketSource').title=det.filter(Boolean).join(' · ');
     }
   }
-  function renderKpis(){const p=state.view.position,s=state.view.stats,latest=state.view.monthly.at(-1),quoteCurrency=state.currency==='BTC'?'USD':state.currency,spot=state.data.market.btcUsd;
+  function renderKpis(){const p=state.view.position,s=state.view.stats,latest=state.view.monthly.at(-1),quoteCurrency=state.currency==='BTC'?'USD':state.currency,_ms237=mktSnap237_(),spot=_ms237.btcUsd,spotBrl237=_ms237.btcBrl;
     // [label, valor, ícone, sub, cor-accent, sinalDoValor, setaDeTendência, explicação]
     const brl=state.currency==='BRL',roiCur=brl?s.roiBrl:s.roi,multCur=brl?s.multipleBrl:s.multiple,retCur=latest?(brl?latest.retBrl:latest.ret):null;
     const cards=[
       ['ROI total',roiCur===null?'—':pct(roiCur),icons.return,(multCur!==null&&multCur!==undefined?multCur.toFixed(2).replace('.',',')+'x o capital':'Sem base líquida'),'var(--btc)',roiCur,roiCur,'(P&L total ÷ capital próprio líquido) × 100. P&L e base incluem o Aave ativo (equity no valor; capital próprio = capital externo (dinheiro novo + caixa não reciclado; lucro de venda não reduz a base) + custo novo Aave − principal total (restante + extinto nas parciais) + juros pagos); múltiplo = 1 + ROI. Caixa fora.'],
       ['Capital alocado',moneyPair(p.capitalAlocado+s.aavePnl.ownRemainingUsd,p.capitalAlocadoBrl+s.aavePnl.ownRemainingBrl,state.currency),icons.wallet,'Custo da posição + capital próprio no Aave','var(--violet)',undefined,undefined,'Custo contábil remanescente da posição (compras menos o custo das vendas já realizadas) + capital próprio ainda comprometido no Aave ativo (custo do colateral − principal restante + juros pagos). Patrimônio − capital alocado − caixa = P&L NÃO realizado (valor de mercado − custo, incluindo o resultado ainda aberto do Aave). O P&L realizado das vendas não entra nessa conta: ele já saiu do custo.'],
-      ['Preço médio',brl?directMoney(p.avgBrl,'BRL'):money(p.avg,quoteCurrency),icons.avg,(brl?p.avgBrl:p.avg)?pct(brl?p.unrealPctBrl:(spot/p.avg-1)*100)+' até o spot':'Sem posição','var(--blue)',undefined,(brl?p.unrealBrl:(p.avg?spot-p.avg:undefined)),'Custo contábil remanescente ÷ BTC em carteira.'],
+      ['Preço médio',brl?directMoney(p.avgBrl,'BRL'):money(p.avg,quoteCurrency),icons.avg,(brl?p.avgBrl:p.avg)?pct(brl?(spotBrl237/p.avgBrl-1)*100:(spot/p.avg-1)*100)+' até o spot':'Sem posição','var(--blue)',undefined,(brl?p.unrealBrl:(p.avg?spot-p.avg:undefined)),'Custo contábil remanescente ÷ BTC em carteira.'],
       ['P&L não realizado',moneyPair(s.unrealIncl,s.unrealBrlIncl,state.currency),icons.pnl,pct(brl?(n(p.costBrl)+s.aavePnl.ownRemainingBrl>0?s.unrealBrlIncl/(n(p.costBrl)+s.aavePnl.ownRemainingBrl)*100:0):(n(p.cost)+s.aavePnl.ownRemainingUsd>0?s.unrealIncl/(n(p.cost)+s.aavePnl.ownRemainingUsd)*100:0))+' sobre o custo','var(--green)',brl?s.unrealBrlIncl:s.unrealIncl,brl?s.unrealBrlIncl:s.unrealIncl,'Valor atual da carteira − custo da posição + resultado ainda aberto do Aave ativo (equity − capital próprio restante).'],
       ['P&L realizado',moneyPair(p.realized,p.realizedBrl,state.currency),icons.return,'Resultado de vendas','var(--cyan)',brl?p.realizedBrl:p.realized,brl?p.realizedBrl:p.realized,'Valor das vendas − custo contábil dos BTC vendidos.','kpi-hide-mobile'],
       ['Fluxo líquido',moneyPair(p.net,p.netBrl,state.currency),icons.flow,moneyPair(p.gross,p.grossBrl,state.currency)+' em compras','var(--muted)',undefined,undefined,'Total comprado − total retirado/resgatado (vendas comuns + receita de liquidações Aave parcial/total).'],
@@ -6395,8 +6401,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const p=n(d.profitBrl);
       return '<div class="tax-detail-item"><div class="td-head"><b>'+fmtDate(d.date)+'</b><span class="private"><span class="priv-id">'+esc(d.investor||'')+'</span> · '+btc8_(Math.abs(n(d.quantity)))+' BTC</span></div>'+
         '<div class="td-grid">'+
-        '<div><span class="td-k">Câmbio compra (PTAX compra)</span><b class="td-v">'+fmtFxValor_(d.buyFx,true)+'</b></div>'+
-        '<div><span class="td-k">Câmbio venda (PTAX venda)</span><b class="td-v">'+fmtFxValor_(d.sellFx,!!d.sellFxDerivado)+(d.fxProvisional?' <span class="fx-prov">provisório</span>':'')+'</b></div>'+
+        '<div><span class="td-k">Câmbio compra ('+(d.buyFonte238==='ptax'?'PTAX compra':'registrado')+')</span><b class="td-v">'+fmtFxValor_(d.buyFx,true)+'</b></div>'+
+        '<div><span class="td-k">Câmbio venda ('+(d.sellFonte238==='ptax'?'PTAX venda':'registrado')+')</span><b class="td-v">'+fmtFxValor_(d.sellFx,!!d.sellFxDerivado)+(d.fxProvisional?' <span class="fx-prov">provisório</span>':'')+'</b></div>'+
         '<div><span class="td-k">Custo R$</span><b class="td-v private">'+directMoney(n(d.costBrl),'BRL')+'</b></div>'+
         '<div><span class="td-k">Receita R$</span><b class="td-v private">'+directMoney(n(d.revenueBrl),'BRL')+'</b></div>'+
         '<div><span class="td-k">Lucro R$</span><b class="td-v private '+(p>=0?'pos':'neg')+'">'+(p>=0?'+':'-')+directMoney(Math.abs(p),'BRL')+'</b></div>'+
@@ -6409,7 +6415,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     // generico nao diziam o que estava (e o que nao estava) no modal.
     const titFiscal=$('taxDetailTitle');if(titFiscal)titFiscal.textContent='Detalhe fiscal — '+monthName(m);
     const escopoFiscal=state.investor==='all'?'de todos os investidores (o limite de R$ 35.000 e a DARF são por investidor; os totais abaixo somam as vendas listadas)':'do investidor\u00A0<span class="priv-id">'+esc(state.investor)+'</span>';
-    $('taxDetailBody').innerHTML='<div class="form-help" style="margin-bottom:4px">Escopo — Vendas de '+monthName(m)+' que contam para o limite de R$ 35.000, '+escopoFiscal+'. <b>Venda comum conta marcada ou não</b> (“Reportar à Receita” controla o caderno do modo de relatório, não o limite); <b>venda Aave só entra marcada</b> — liquidação/parcial Aave sem a marca fica fora deste detalhe, do limite e do imposto, mas continua no fluxo mensal. Custo pela PTAX de compra, receita pela PTAX de venda.</div>'+
+    $('taxDetailBody').innerHTML='<div class="form-help" style="margin-bottom:4px">Escopo — Vendas de '+monthName(m)+' que contam para o limite de R$ 35.000, '+escopoFiscal+'. <b>Venda comum conta marcada ou não</b> (“Reportar à Receita” controla o caderno do modo de relatório, não o limite); <b>venda Aave só entra marcada</b> — liquidação/parcial Aave sem a marca fica fora deste detalhe, do limite e do imposto, mas continua no fluxo mensal. Custo e receita pelos câmbios de cada operação: PTAX da data/lado quando a fonte é PTAX; linhas legadas mostram o câmbio registrado.</div>'+
       cards+
       '<div class="tax-detail-totals">'+
         '<div class="td-total"><span>Custo</span><b>'+directMoney(custo,'BRL')+'</b></div>'+
@@ -6447,7 +6453,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         imposto:round2_(lista.reduce((a,b)=>a+b.imposto,0)),fxProvisional:lista.some(x=>x.fxProvisional),fxProvisionalBrl:round2_(lista.reduce((a,b)=>a+n(b.fxProvisionalBrl),0)),byInvestor:lista,worstInvestor:pior.investor||'',details:lista.reduce((a,b)=>a.concat(b.details||[]),[])};
     }
     const tx=allTx.filter(t=>(inv==='all'||t.investor===inv)).slice().sort(txCmp_(allTx));
-    let qty=0,cost=0,costBrl=0,salesBrl=0,realizedBrl=0,count=0,irpfBrl=0,aaveBrl=0,fxProvisionalBrl=0,settleQtyF=0,settleCostF=0,settleCostBrlF=0,settleSeenF=false;
+    let qty=0,cost=0,costBrl=0,costBrlPtax238=0,salesBrl=0,realizedBrl=0,count=0,irpfBrl=0,aaveBrl=0,fxProvisionalBrl=0,settleQtyF=0,settleCostF=0,settleCostBrlF=0,settleSeenF=false; // 238: parcela PTAX do custo em R$ (rótulo do detalhe fiscal)
     const details=[];const parcialBuys=[];
     const mkt=n(state.data&&state.data.market&&state.data.market.usdBrl)||1;
     tx.forEach(t=>{
@@ -6455,7 +6461,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const q=n(t.quantity),amount=n(t.amountUsd);
       if(normOrigin(t.origin)==='Aave parcial'){
         const fxP=n(t.usdBrl)>0?n(t.usdBrl):((n(t.priceUsd)>0&&n(t.priceBrl)>0)?n(t.priceBrl)/n(t.priceUsd):mkt);
-        if(q>0&&amount>0){parcialBuys.push({date:t.date,quantity:q,costBrl:round2_(amount*fxP),buyFx:fxP});return}
+        if(q>0&&amount>0){parcialBuys.push({date:t.date,quantity:q,costBrl:round2_(amount*fxP),buyFx:fxP,buyFonte238:String(t.fxSource||'')==='ptax'?'ptax':'registrado'});return}
         if((q<0||amount<0)&&t.irpf&&(t.date||'').slice(0,7)===month){
           const soldQty=Math.abs(q),idx=parcialBuys.findIndex(b=>b.date===t.date&&Math.abs(b.quantity-soldQty)<1e-8),buy=idx>=0?parcialBuys.splice(idx,1)[0]:null;
           // B99: centavos na origem — receita/custo quantizados e lucro
@@ -6464,17 +6470,17 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
           const fxProvP=!!(t.fxProvisional||String(t.fxSource||'')==='today'||String(t.fxSource||'')==='spot');
           salesBrl+=revQP;realizedBrl+=profQP;count++;irpfBrl+=revQP;aaveBrl+=revQP;
           if(fxProvP)fxProvisionalBrl+=revQP;
-          details.push({date:t.date,investor:inv,quantity:soldQty,buyFx:buy?buy.buyFx:0,sellFx:fxP,costBrl:costQP,revenueBrl:revQP,profitBrl:profQP,irpf:true,aave:true,fxProvisional:fxProvP,origem:'Aave · reportar'});
+          details.push({date:t.date,investor:inv,quantity:soldQty,buyFx:buy?buy.buyFx:0,buyFonte238:buy?buy.buyFonte238:'registrado',sellFx:fxP,sellFonte238:String(t.fxSource||'')==='ptax'?'ptax':'registrado',costBrl:costQP,revenueBrl:revQP,profitBrl:profQP,irpf:true,aave:true,fxProvisional:fxProvP,origem:'Aave · reportar'});
         }
         return;
       }
       if(isCoinAdjustment(t)){
         const avg=qty>0?cost/qty:0,avgBrl=qty>0?costBrl/qty:0;
-        if(q<0){const abs=Math.min(Math.abs(q),qty);qty=Math.max(0,qty-abs);cost=Math.max(0,round2_(cost-round2_(avg*abs)));costBrl=Math.max(0,round2_(costBrl-round2_(avgBrl*abs)));}
-        else if(q>0){qty+=q;cost=round2_(cost+round2_(avg*q));costBrl=round2_(costBrl+round2_(avgBrl*q));}
+        if(q<0){const abs=Math.min(Math.abs(q),qty);const shareP238=costBrl>0?costBrlPtax238/costBrl:0;qty=Math.max(0,qty-abs);cost=Math.max(0,round2_(cost-round2_(avg*abs)));const remBrlAdj=round2_(avgBrl*abs);costBrl=Math.max(0,round2_(costBrl-remBrlAdj));costBrlPtax238=Math.max(0,round2_(costBrlPtax238-remBrlAdj*shareP238));}
+        else if(q>0){const shareP238b=costBrl>0?costBrlPtax238/costBrl:0;qty+=q;cost=round2_(cost+round2_(avg*q));costBrl=round2_(costBrl+round2_(avgBrl*q));costBrlPtax238=round2_(costBrlPtax238+round2_(avgBrl*q)*shareP238b);}
         return;
       }
-      if(q>0&&amount>0){const fxBuy=(typeof fxFixo_==='function')?fxFixo_(t):(n(t.usdBrl)>0?n(t.usdBrl):((n(t.priceUsd)>0&&n(t.priceBrl)>0)?n(t.priceBrl)/n(t.priceUsd):0));qty+=q;cost+=round2_(amount);costBrl+=fxBuy?round2_(amount*fxBuy):0;if(normOrigin(t.origin)==='Liquidacao Aave'){if(settleSeenF){settleQtyF=0;settleCostF=0;settleCostBrlF=0;settleSeenF=false}settleQtyF+=q;settleCostF+=round2_(amount);settleCostBrlF+=fxBuy?round2_(amount*fxBuy):0}return}
+      if(q>0&&amount>0){const fxBuy=(typeof fxFixo_==='function')?fxFixo_(t):(n(t.usdBrl)>0?n(t.usdBrl):((n(t.priceUsd)>0&&n(t.priceBrl)>0)?n(t.priceBrl)/n(t.priceUsd):0));qty+=q;cost+=round2_(amount);costBrl+=fxBuy?round2_(amount*fxBuy):0;if(String(t.fxSource||'')==='ptax'&&fxBuy)costBrlPtax238+=round2_(amount*fxBuy);if(normOrigin(t.origin)==='Liquidacao Aave'){if(settleSeenF){settleQtyF=0;settleCostF=0;settleCostBrlF=0;settleSeenF=false}settleQtyF+=q;settleCostF+=round2_(amount);settleCostBrlF+=fxBuy?round2_(amount*fxBuy):0}return}
       if(q<0||amount<0){
         const sold=Math.min(Math.abs(q),Math.max(0,qty));
         const avg=qty>0?cost/qty:0;
@@ -6530,9 +6536,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
           salesBrl+=revQ;realizedBrl+=profQ;count++;
           if(t.irpf)irpfBrl+=revQ;
           if(aave)aaveBrl+=revQ;
-          const provT=!!(t.fxProvisional||String(t.fxSource||'')==='today'||String(t.fxSource||'')==='spot');if(provT)fxProvisionalBrl+=revQ;details.push({date:t.date,investor:inv,quantity:sold,buyFx:cost>0?costBrl/cost:0,sellFx:fx,sellFxDerivado:!(n(t.usdBrl)>0),fxProvisional:provT,costBrl:costQ,revenueBrl:revQ,profitBrl:profQ,irpf:!!t.irpf,aave:aave,origem:(aave?'Aave · reportar':(t.irpf?'Comum · reportar':'Comum · não reportar'))});
+          const provT=!!(t.fxProvisional||String(t.fxSource||'')==='today'||String(t.fxSource||'')==='spot');if(provT)fxProvisionalBrl+=revQ;details.push({date:t.date,investor:inv,quantity:sold,buyFx:cost>0?costBrl/cost:0,buyFonte238:(costBrl>0&&costBrlPtax238>=costBrl-0.01)?'ptax':'registrado',sellFx:fx,sellFonte238:String(t.fxSource||'')==='ptax'?'ptax':'registrado',sellFxDerivado:!(n(t.usdBrl)>0),fxProvisional:provT,costBrl:costQ,revenueBrl:revQ,profitBrl:profQ,irpf:!!t.irpf,aave:aave,origem:(aave?'Aave · reportar':(t.irpf?'Comum · reportar':'Comum · não reportar'))});
         }
-        qty=Math.max(0,qty-sold);cost=Math.max(0,round2_(cost-removedF));costBrl=Math.max(0,round2_(costBrl-removedBrlF));
+        const sharePSale238=costBrl>0?costBrlPtax238/costBrl:0;qty=Math.max(0,qty-sold);cost=Math.max(0,round2_(cost-removedF));costBrl=Math.max(0,round2_(costBrl-removedBrlF));costBrlPtax238=Math.max(0,round2_(costBrlPtax238-removedBrlF*sharePSale238));
       }
     });
     salesBrl=round2_(salesBrl);irpfBrl=round2_(irpfBrl);aaveBrl=round2_(aaveBrl);realizedBrl=round2_(realizedBrl);
@@ -8671,11 +8677,11 @@ function filterTradeRange(rows){
     // o salvamento caía no câmbio de hoje silenciosamente.
     const pFx=parseFxNum_(privInputVal_(el));
     if(!pFx.ok||!(pFx.value>0)){
-      el.dataset.manual='0';el.dataset.source='missing';el.dataset.fxFull='';el.dataset.fxDate=($('tradeDate')&&$('tradeDate').value)||'';
+      el.dataset.manual='0';el.dataset.source='missing';el.dataset.fxFull='';el.dataset.fxRefDate498='';el.dataset.fxDate=($('tradeDate')&&$('tradeDate').value)||'';
       setTradeFxHint('Informe o câmbio para salvar.','tax-warn');
       return;
     }
-    el.dataset.manual='1';el.dataset.source='manual';el.dataset.fxProvisorio='';el.dataset.fxDate=($('tradeDate')&&$('tradeDate').value)||'';
+    el.dataset.manual='1';el.dataset.source='manual';el.dataset.fxProvisorio='';el.dataset.fxRefDate498='';el.dataset.fxDate=($('tradeDate')&&$('tradeDate').value)||'';
     setTradeFxHint('','');
   }
   // Troca de data: UMA chamada busca preço + PTAX do lado (136). As
@@ -8724,11 +8730,13 @@ function filterTradeRange(rows){
       if((($('tradeType')&&$('tradeType').value)||'buy')!==tipoQuote){concluirSyncCotacao232_(date);return}
       if(!fxManual&&fxEl.dataset.fxDate===date&&fxEl.dataset.manual!=='1'&&fxEl.dataset.source!=='manual'){
         if(res&&n(res.fx)>0){
-          fxEl.value=n(res.fx).toFixed(4);fxEl.dataset.source='date';fxEl.dataset.fxFull=String(fx4_(n(res.fx)));fxEl.dataset.fxBulletin=res.fxDate||date;fxEl.dataset.fxLado=res.lado||'';fxEl.dataset.fxCompra=res.fxCompra||'';fxEl.dataset.fxVenda=res.fxVenda||'';
+          fxEl.value=n(res.fx).toFixed(4);fxEl.dataset.source='date';fxEl.dataset.fxFull=String(fx4_(n(res.fx)));fxEl.dataset.fxBulletin=res.fxRefDate||res.fxDate||date;fxEl.dataset.fxRefDate498=res.fxRefDate||res.fxDate||date;fxEl.dataset.fxLado=res.lado||'';fxEl.dataset.fxCompra=res.fxCompra||'';fxEl.dataset.fxVenda=res.fxVenda||'';
           // 235: boletim anterior ao fechamento de hoje = provisório.
-          fxEl.dataset.fxProvisorio=(res.provisorio===true||(date===todayIso()&&(res.fxDate||date)!==date))?'1':'';
-          if(fxEl.dataset.fxProvisorio==='1'){setTradeFxHint('Câmbio provisório: último boletim PTAX publicado ('+fmtDate(res.fxDate||date)+'); o fechamento de hoje ainda não saiu. Buscando de novo a PTAX confirmada…','tax-warn');retryFxProvisorio235_(date,tipoQuote)}
-          else setTradeFxHint('Câmbio PTAX '+(res.lado==='venda'?'de venda':'de compra')+' de '+fmtDate(res.fxDate||date)+(res.approx?' (último dia útil antes da data)':'')+': R$ '+n(res.fx).toFixed(4).replace('.',','),'tax-ok');
+          // 498: a fonte do câmbio é `fonteFx` — `res.source` é a
+          // fonte do preço do BTC e marcava a PTAX como provisória.
+          fxEl.dataset.fxFonte237=String(res.fonteFx||'');fxEl.dataset.fxProvisorio=(res.provisorio===true||fxEl.dataset.fxFonte237!=='ptax'||(date===todayIso()&&(res.fxRefDate||res.fxDate||date)!==date))?'1':'';
+          if(fxEl.dataset.fxProvisorio==='1'){setTradeFxHint(date===todayIso()?'Câmbio provisório: último boletim PTAX publicado ('+fmtDate(res.fxRefDate||res.fxDate||date)+'); o fechamento de hoje ainda não saiu. Buscando de novo a PTAX confirmada…':'Câmbio provisório: a PTAX confirmada de '+fmtDate(date)+' ainda não foi obtida (reserva não-PTAX não grava). Buscando de novo…','tax-warn');retryFxProvisorio235_(date,tipoQuote)}
+          else setTradeFxHint('Câmbio PTAX '+(res.lado==='venda'?'de venda':'de compra')+' de '+fmtDate(res.fxRefDate||res.fxDate||date)+((res.approx||(res.fxRefDate||res.fxDate||date)!==date)?' (último dia útil antes da data)':'')+': R$ '+n(res.fx).toFixed(4).replace('.',','),'tax-ok');
         }else{
           const localFxQ=fxDiarioProximo_(date);
           if(localFxQ){fxEl.value=localFxQ.fx.toFixed(4);fxEl.dataset.source='history';fxEl.dataset.fxFull=String(localFxQ.fx);fxEl.dataset.fxBulletin=localFxQ.date;fxEl.dataset.fxProvisorio='1';setTradeFxHint('Câmbio provisório do histórico diário de '+fmtDate(localFxQ.date)+' (PTAX indisponível agora). Buscando de novo a PTAX confirmada; para salvar agora, digite o câmbio manualmente.','tax-warn');retryFxProvisorio235_(date,tipoQuote)}
@@ -8788,9 +8796,9 @@ function filterTradeRange(rows){
         if(el.dataset.fxDate!==date||el.dataset.manual==='1'||el.dataset.source==='manual'){concluirSyncCotacao232_(date);return}
         if((($('tradeType')&&$('tradeType').value)||'buy')!==tipoHoje){concluirSyncCotacao232_(date);return} // N14: lado velho
         if(resHoje&&resHoje.ok&&n(resHoje.fx)>0){
-          el.value=n(resHoje.fx).toFixed(4);el.dataset.source='date';el.dataset.fxFull=String(fx4_(n(resHoje.fx)));el.dataset.fxBulletin=resHoje.fxDate||date;el.dataset.fxLado=resHoje.lado||'';el.dataset.fxCompra=resHoje.fxCompra||'';el.dataset.fxVenda=resHoje.fxVenda||'';
+          el.value=n(resHoje.fx).toFixed(4);el.dataset.source='date';el.dataset.fxFull=String(fx4_(n(resHoje.fx)));el.dataset.fxBulletin=resHoje.fxRefDate||resHoje.fxDate||date;el.dataset.fxRefDate498=resHoje.fxRefDate||resHoje.fxDate||date;el.dataset.fxLado=resHoje.lado||'';el.dataset.fxCompra=resHoje.fxCompra||'';el.dataset.fxVenda=resHoje.fxVenda||'';
           // 235: fechamento de hoje ainda não publicado = provisório.
-          el.dataset.fxProvisorio=(resHoje.provisorio===true||(resHoje.fxDate||date)!==date)?'1':'';
+          el.dataset.fxFonte237=String(resHoje.fonteFx||resHoje.source||'');el.dataset.fxProvisorio=(resHoje.provisorio===true||el.dataset.fxFonte237!=='ptax'||(resHoje.fxRefDate||resHoje.fxDate||date)!==date)?'1':'';
           if(el.dataset.fxProvisorio==='1'){setTradeFxHint('Câmbio provisório: último boletim PTAX publicado ('+fmtDate(resHoje.fxDate||date)+'); o fechamento de hoje ainda não saiu. Buscando de novo a PTAX confirmada…','tax-warn');retryFxProvisorio235_(date,tipoHoje)}
           else setTradeFxHint('Câmbio PTAX '+(resHoje.lado==='venda'?'de venda':'de compra')+' de '+fmtDate(resHoje.fxDate||date)+': R$ '+n(resHoje.fx).toFixed(4).replace('.',','),'tax-ok');
         }else{
@@ -8819,9 +8827,9 @@ function filterTradeRange(rows){
       if(el.dataset.fxDate!==date||el.dataset.manual==='1'||el.dataset.source==='manual'){concluirSyncCotacao232_(date);return}
       if((($('tradeType')&&$('tradeType').value)||'buy')!==tipoFx){concluirSyncCotacao232_(date);return} // N14: lado velho
       if(res&&res.ok&&n(res.fx)>0){
-        el.value=n(res.fx).toFixed(4);el.dataset.source='date';el.dataset.fxFull=String(fx4_(n(res.fx)));el.dataset.fxBulletin=res.fxDate||date;el.dataset.fxLado=res.lado||'';el.dataset.fxCompra=res.fxCompra||'';el.dataset.fxVenda=res.fxVenda||'';el.dataset.fxProvisorio=res.provisorio===true?'1':'';
+        el.value=n(res.fx).toFixed(4);el.dataset.source='date';el.dataset.fxFull=String(fx4_(n(res.fx)));el.dataset.fxBulletin=res.fxRefDate||res.fxDate||date;el.dataset.fxRefDate498=res.fxRefDate||res.fxDate||date;el.dataset.fxLado=res.lado||'';el.dataset.fxCompra=res.fxCompra||'';el.dataset.fxVenda=res.fxVenda||'';el.dataset.fxFonte237=String(res.fonteFx||res.source||'');el.dataset.fxProvisorio=(res.provisorio===true||el.dataset.fxFonte237!=='ptax')?'1':'';
         if(el.dataset.fxProvisorio==='1'){setTradeFxHint('Câmbio provisório: a PTAX confirmada da data ainda não foi obtida. Buscando de novo…','tax-warn');retryFxProvisorio235_(date,tipoFx)}
-        else setTradeFxHint('Câmbio PTAX '+(res.lado==='venda'?'de venda':'de compra')+' de '+fmtDate(res.fxDate||date)+(res.approx?' (último dia útil antes da data)':'')+': R$ '+n(res.fx).toFixed(4).replace('.',','),'tax-ok');
+        else setTradeFxHint('Câmbio PTAX '+(res.lado==='venda'?'de venda':'de compra')+' de '+fmtDate(res.fxRefDate||res.fxDate||date)+((res.approx||(res.fxRefDate||res.fxDate||date)!==date)?' (último dia útil antes da data)':'')+': R$ '+n(res.fx).toFixed(4).replace('.',','),'tax-ok');
       }else{
         const localFx=fxDiarioProximo_(date);
         if(localFx){
@@ -8875,7 +8883,7 @@ function filterTradeRange(rows){
       state.tradeRequestId=novoRequestId_();state.tradePreviewStale=false;
       syncTradeTypeFields();rotuloSaveTrade_(true);openModal('tradeModal');applyPrivacyTitles();return;
     }
-    $('tradeModalTitle').textContent='Editar movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=!!t.irpf;$('tradeRow').value=t.row;$('tradeDate').value=t.date;$('tradeDate').max=todayIso();$('tradeType').value=n(t.amountUsd)>=0?'buy':'sell';if($('tradeCoinTarget'))$('tradeCoinTarget').value='';if($('tradeCoinNote'))$('tradeCoinNote').value='';if($('tradeCoinDelta'))$('tradeCoinDelta').textContent='';syncTradeTypeFields();const editCurrency=t.currency==='BRL'?'BRL':'USD';$('tradeCurrency').value=editCurrency;let tfx=n(t.usdBrl);if(!(tfx>0)&&editCurrency==='BRL'&&n(t.priceUsd)>0&&n(t.priceBrl)>0)tfx=n(t.priceBrl)/n(t.priceUsd);const fxSalvoEdit=tfx>0;if(!(tfx>0))tfx=0;$('tradeFx').value=tfx>0?tfx.toFixed(4):'';$('tradeFx').dataset.source=fxSalvoEdit?'saved':'loading';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxFull=fxSalvoEdit?String(tfx):'';$('tradeFx').dataset.fxDate=t.date||'';setTradeFxHint('','');$('tradeInvestor').value=t.investor;const editBrl=editCurrency==='BRL';const editQty=Math.abs(n(t.quantity)),editPriceUsd=n(t.priceUsd)>0?n(t.priceUsd):(editQty>0?Math.abs(n(t.amountUsd))/editQty:0),editPriceBrl=n(t.priceBrl)>0?n(t.priceBrl):(editPriceUsd>0&&tfx>0?editPriceUsd*tfx:0);$('tradePrice').dataset.manual='0';$('tradePrice').dataset.source='saved';$('tradePrice').dataset.priceDate=t.date||'';$('tradePrice').value=(editBrl?editPriceBrl:editPriceUsd).toFixed(2);$('tradePrice').dataset.priceFull=String(editBrl?editPriceBrl:editPriceUsd);const amtEditTx=editBrl?Math.abs(n(t.amountUsd))*tfx:Math.abs(n(t.amountUsd));$('tradeAmount').value=amtEditTx>0&&amtEditTx<0.005?amtEditTx.toFixed(6):amtEditTx.toFixed(2);rotuloPrecoHistorico_(t.date,'saved');syncTradeAmountLabel_();$('tradePrice').placeholder=editBrl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=editBrl?'Ex.: 2500':'Ex.: 500';setTradeOrigin(normOrigin(t.origin)==='Especial'?'CaixaEspecial':(normOrigin(t.origin)==='Caixa'?'Caixa':'Novo'));state.tradeRequestId=novoRequestId_();state.tradeBaseVersion224=String((state.data&&state.data.dataVersion)||'');state.tradeExpected224={date:t.date,amountUsd:t.amountUsd,quantity:t.quantity,investor:t.investor,origin:t.origin};state.tradePreviewStale=false;state.tradeEditQty=editQty;state.tradeEditSnapAmount=privInputVal_($('tradeAmount'));state.tradeEditSnapPrice=privInputVal_($('tradePrice'));state.tradeEditSnapPriceUsd=editPriceUsd;rotuloSaveTrade_(true);updateEstimate();openModal('tradeModal');applyPrivacyTitles();if(!fxSalvoEdit)syncTradeFxFromDate()}
+    $('tradeModalTitle').textContent='Editar movimentação';if($('tradeIrpf'))$('tradeIrpf').checked=!!t.irpf;$('tradeRow').value=t.row;$('tradeDate').value=t.date;$('tradeDate').max=todayIso();$('tradeType').value=n(t.amountUsd)>=0?'buy':'sell';if($('tradeCoinTarget'))$('tradeCoinTarget').value='';if($('tradeCoinNote'))$('tradeCoinNote').value='';if($('tradeCoinDelta'))$('tradeCoinDelta').textContent='';syncTradeTypeFields();const editCurrency=t.currency==='BRL'?'BRL':'USD';$('tradeCurrency').value=editCurrency;let tfx=n(t.usdBrl);if(!(tfx>0)&&editCurrency==='BRL'&&n(t.priceUsd)>0&&n(t.priceBrl)>0)tfx=n(t.priceBrl)/n(t.priceUsd);const fxSalvoEdit=tfx>0;if(!(tfx>0))tfx=0;$('tradeFx').value=tfx>0?tfx.toFixed(4):'';$('tradeFx').dataset.source=fxSalvoEdit?'saved':'loading';$('tradeFx').dataset.manual='0';$('tradeFx').dataset.fxFull=fxSalvoEdit?String(tfx):'';$('tradeFx').dataset.fxDate=t.date||'';$('tradeFx').dataset.fxFonteAnterior=String(t.fxSource||'');$('tradeFx').dataset.fxBulletin='';$('tradeFx').dataset.fxRefDate498='';setTradeFxHint('','');$('tradeInvestor').value=t.investor;const editBrl=editCurrency==='BRL';const editQty=Math.abs(n(t.quantity)),editPriceUsd=n(t.priceUsd)>0?n(t.priceUsd):(editQty>0?Math.abs(n(t.amountUsd))/editQty:0),editPriceBrl=n(t.priceBrl)>0?n(t.priceBrl):(editPriceUsd>0&&tfx>0?editPriceUsd*tfx:0);$('tradePrice').dataset.manual='0';$('tradePrice').dataset.source='saved';$('tradePrice').dataset.priceDate=t.date||'';$('tradePrice').value=(editBrl?editPriceBrl:editPriceUsd).toFixed(2);$('tradePrice').dataset.priceFull=String(editBrl?editPriceBrl:editPriceUsd);const amtEditTx=editBrl?Math.abs(n(t.amountUsd))*tfx:Math.abs(n(t.amountUsd));$('tradeAmount').value=amtEditTx>0&&amtEditTx<0.005?amtEditTx.toFixed(6):amtEditTx.toFixed(2);rotuloPrecoHistorico_(t.date,'saved');syncTradeAmountLabel_();$('tradePrice').placeholder=editBrl?'Ex.: 350000':'Ex.: 65000';$('tradeAmount').placeholder=editBrl?'Ex.: 2500':'Ex.: 500';setTradeOrigin(normOrigin(t.origin)==='Especial'?'CaixaEspecial':(normOrigin(t.origin)==='Caixa'?'Caixa':'Novo'));state.tradeRequestId=novoRequestId_();state.tradeBaseVersion224=String((state.data&&state.data.dataVersion)||'');state.tradeExpected224={date:t.date,amountUsd:t.amountUsd,quantity:t.quantity,investor:t.investor,origin:t.origin};state.tradePreviewStale=false;state.tradeEditQty=editQty;state.tradeEditSnapAmount=privInputVal_($('tradeAmount'));state.tradeEditSnapPrice=privInputVal_($('tradePrice'));state.tradeEditSnapPriceUsd=editPriceUsd;rotuloSaveTrade_(true);updateEstimate();openModal('tradeModal');applyPrivacyTitles();if(!fxSalvoEdit)syncTradeFxFromDate()}
   // Define a origem selecionada nos botões toggle e atualiza a legenda.
   function setTradeOrigin(value){$('tradeOrigin').value=value;document.querySelectorAll('#tradeOriginToggle .origin-opt').forEach(b=>b.classList.toggle('active',b.dataset.value===value));syncOriginField()}
   // O rótulo do valor nomeia a operação (B63): venda não diz "compra".
@@ -8910,7 +8918,7 @@ function filterTradeRange(rows){
     const cash=state.data&&state.data.cash;
     const dispUsd=caixaTradeExato_(especial,editRow);
     const brlForm=$('tradeCurrency')&&$('tradeCurrency').value==='BRL';
-    const fxAtual=n(state.data&&state.data.market&&state.data.market.usdBrl)||1;
+    const fxAtual=n(mktSnap237_().usdBrl)||1;
     if(!brlForm)return 'Disponível líquido para esta compra: '+directMoneyPreciso_(dispUsd,'USD');
     const fxForm=fxTradeValor_();
     const cardBrl=dispUsd*fxAtual;
@@ -9055,9 +9063,17 @@ function filterTradeRange(rows){
     // fica bloqueado até a PTAX confirmada (ou câmbio manual).
     const fxProv235=fxTradeProvisorio235_();
     const fxProvTxt=fxProv235?' (provisório)':'';
+    // 238/498: PTAX de fim de semana/feriado usa o último dia útil —
+    // a prévia (compra e venda) nomeia a data de referência do
+    // boletim (fxRefDate propagado do servidor), não só o valor.
+    // A cotação do BTC de sábado continua sendo a de sábado; quem
+    // vem de sexta é o câmbio PTAX, e é isso que o rótulo diz.
+    const fxElRef=$('tradeFx');
+    const fxBoletim238=fxElRef?isoDia_(fxElRef.dataset.fxRefDate498||fxElRef.dataset.fxBulletin||''):'';
+    const fxRefTxt=(!fxProv235&&fxElRef&&fxElRef.dataset.source==='date'&&dataOp&&fxBoletim238&&fxBoletim238<dataOp)?' · câmbio PTAX de '+fmtDate(fxBoletim238)+' (último dia útil antes da data)':'';
     if(fxProv235){if(sbEst){sbEst.disabled=true;sbEst.dataset.prov235='1';rotuloSaveTrade_(true)}$('tradeEstimate').className='form-help tax-warn'}
     else if(sbEst&&sbEst.dataset.prov235==='1'){sbEst.dataset.prov235='';sbEst.disabled=false;rotuloSaveTrade_(true)}
-    $('tradeEstimate').textContent='Interpretado: '+directMoney(priceExib,cur)+' por BTC · '+directMoneyPreciso_(amountP.value,cur)+' · '+qTxt+' BTC · '+custoLabel+' · câmbio R$ '+fxTxt+fxProvTxt+cotTxt+caixaTxt+(fxProv235?' · câmbio provisório: aguardando a PTAX confirmada — salve depois da confirmação ou digite o câmbio manualmente. Nada será gravado com câmbio provisório.':'');
+    $('tradeEstimate').textContent='Interpretado: '+directMoney(priceExib,cur)+' por BTC · '+directMoneyPreciso_(amountP.value,cur)+' · '+qTxt+' BTC · '+custoLabel+' · câmbio R$ '+fxTxt+fxProvTxt+fxRefTxt+cotTxt+caixaTxt+(fxProv235?' · câmbio provisório: aguardando a PTAX confirmada — salve depois da confirmação ou digite o câmbio manualmente. Nada será gravado com câmbio provisório.':'');
     updateTradeTaxPreview();
   }
   function canonInvestorClient_(name){
@@ -9126,6 +9142,7 @@ function filterTradeRange(rows){
     if(el.dataset.source==='history')return true;
     const dataOp=($('tradeDate')&&$('tradeDate').value)||'';
     const boletim=el.dataset.fxBulletin||'';
+    if(el.dataset.source==='date'&&el.dataset.fxFonte237&&el.dataset.fxFonte237!=='ptax')return true; // 237: BCE/spot nao confirma
     if(el.dataset.source==='date'&&dataOp&&dataOp===todayIso()&&boletim&&boletim!==dataOp)return true;
     return false;
   }
@@ -9147,10 +9164,10 @@ function filterTradeRange(rows){
       try{
         const res=await gasComTimeout_('getFxForDate',12000,date,tipo||(($('tradeType')&&$('tradeType').value)||'buy'));
         if((($('tradeDate')&&$('tradeDate').value)||'')!==date||el.dataset.manual==='1'||el.dataset.source==='manual')return;
-        const confirmado235=res&&res.ok&&n(res.fx)>0&&res.provisorio!==true&&!(date===todayIso()&&(res.fxDate||date)!==date);
+        const confirmado235=res&&res.ok&&n(res.fx)>0&&res.provisorio!==true&&String(res.fonteFx||res.source||'')==='ptax'&&!(date===todayIso()&&(res.fxRefDate||res.fxDate||date)!==date);
         if(confirmado235){
-          el.value=n(res.fx).toFixed(4);el.dataset.source='date';el.dataset.fxFull=String(fx4_(n(res.fx)));el.dataset.fxBulletin=res.fxDate||date;el.dataset.fxProvisorio='';el.dataset.fxLado=res.lado||'';el.dataset.fxCompra=res.fxCompra||'';el.dataset.fxVenda=res.fxVenda||'';
-          setTradeFxHint('Câmbio PTAX confirmado de '+fmtDate(res.fxDate||date)+': R$ '+n(res.fx).toFixed(4).replace('.',','),'tax-ok');
+          el.value=n(res.fx).toFixed(4);el.dataset.source='date';el.dataset.fxFull=String(fx4_(n(res.fx)));el.dataset.fxBulletin=res.fxRefDate||res.fxDate||date;el.dataset.fxRefDate498=res.fxRefDate||res.fxDate||date;el.dataset.fxProvisorio='';el.dataset.fxFonte237=String(res.fonteFx||res.source||'ptax');el.dataset.fxLado=res.lado||'';el.dataset.fxCompra=res.fxCompra||'';el.dataset.fxVenda=res.fxVenda||'';
+          setTradeFxHint('Câmbio PTAX confirmado de '+fmtDate(res.fxRefDate||res.fxDate||date)+((res.fxRefDate||res.fxDate||date)!==date?' (último dia útil antes da data)':'')+': R$ '+n(res.fx).toFixed(4).replace('.',','),'tax-ok');
           if(state.tradePriceRef&&n(state.tradePriceRef.price)>0&&$('tradePrice')&&$('tradePrice').dataset.manual!=='1')aplicarPrecoHistorico_(state.tradePriceRef.price,state.tradePriceRef.date,state.tradePriceRef.source);
           updateEstimate();return;
         }
@@ -9546,6 +9563,7 @@ function filterTradeRange(rows){
     payload.fxSource=fxManual?'manual':fxSource;
     payload.fxManual=fxManual;
     payload.fxBulletin=$('tradeFx').dataset.fxBulletin||'';
+    payload.fxFonteAnterior=$('tradeFx').dataset.fxFonteAnterior||''; // 238: fonte salva preserva a proveniência da linha
     payload.fxProvisional=fxTradeProvisorio235_(); // 235: provisório não salva (guarda acima + servidor)
     const fxInformado=fxP.ok?fxP.value:0;
     // Sem câmbio informado não há salvamento (149): nada de cair no
@@ -11214,6 +11232,13 @@ let _settingsPrefetched = false;
     try{
       const r=await gas('verificarUpgrade',force===true);
       _upgradeInfo230=r;
+      // 499: a aba real e o render legado compartilham o mesmo cache —
+      // o botão de ativação lê _upgradeCache e ficava mudo quando só
+      // _upgradeInfo230 estava preenchido.
+      _upgradeCache=r;
+      // 498: a aba e o rodapé leem a mesma VERSION servida — ao
+      // receber o `current` do servidor, os rótulos convergem nele.
+      if(r&&r.current){window.__slVersaoServida231=String(r.current);syncVersionLabels();}
       // 221: sincroniza o toggle de Notificações com o estado salvo.
       if(r&&typeof r.alertasAtivos==='boolean'){window.__slUpgradeAlerts=r.alertasAtivos;syncNotifAlertToggles_()}
       const nova=!!(r&&r.updateAvailable);
@@ -11222,7 +11247,7 @@ let _settingsPrefetched = false;
         (nova?'<div class="upd-versions"><div class="upd-ver"><span>Versão atual</span><b>'+esc(r.current||'—')+'</b></div><span class="upd-arrow">→</span><div class="upd-ver new"><span>Nova versão</span><b>'+esc(r.latest||'—')+'</b></div></div><div class="upd-status new">Atualização disponível</div>':'<div class="upd-uptodate-card"><span class="upd-check-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><div class="upd-uptodate-main"><p class="upd-uptodate">Você já está na última versão.</p><div class="upd-meta"><div><span>Versão atual</span><b>'+esc(r.current||'—')+'</b></div><div><span>Última verificação</span><b>'+esc(quando213||'Agora')+'</b></div></div></div></div>')+
         // 496: cartão de migração também na aba real (loadUpdatesTab213_);
         // a 495 o inseriu só no render legado (upgradeBody).
-        (r.hostedAvailable?'<div class="upgrade-available" style="margin-top:10px"><h4>Ativar atualização automática</h4><p style="font-size:9.5px;color:var(--soft);line-height:1.55">A partir de agora as atualizações chegam com um clique, sem você precisar mexer em código — e o link do seu dashboard continua o mesmo. A ativação leva menos de um minuto e seus dados não são tocados.</p><div class="backup-row"><button type="button" class="primary-btn" onclick="abrirAtualizador495()">Ativar atualização automática</button></div></div>':'')+
+        (r.hostedAvailable?'<div class="upgrade-available" style="margin-top:10px"><h4>Ativar atualização automática</h4><p style="font-size:9.5px;color:var(--soft);line-height:1.55">A partir de agora as atualizações chegam com um clique, sem você precisar mexer em código — e o link do seu dashboard continua o mesmo. A ativação leva menos de um minuto e seus dados não são tocados.</p><div class="backup-row"><button type="button" class="primary-btn" onclick="abrirAtualizador495(this)">Ativar atualização automática</button></div></div>':'')+
         (nova&&r.notes?'<div class="upd-notes-h">O que há de novo</div><ul class="upd-notes-list">'+String(r.notes).split(/\n+/).map(function(l){return l.replace(/^[\s\-•·]+/,'').trim()}).filter(Boolean).map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':'')+
         (nova?'<button type="button" class="upd-update-btn" onclick="aplicarUpgradeUI()">Atualizar agora</button>':'')+
         '<button type="button" class="soft-btn upd-check-btn" onclick="loadUpdatesTab213_(true)">Verificar atualizações</button>'+
@@ -11276,7 +11301,8 @@ let _settingsPrefetched = false;
         corpo='<p>O monitoramento está desativado em <b>Notificações → Alertas de compartilhamento e segurança</b>. Reative lá para verificar o compartilhamento automaticamente.</p>';
       }else if(!confirmado){
         corpo='<p>Não consegui confirmar o compartilhamento automaticamente. Confira manualmente se o acesso está <b>Restrito</b> e só você tem acesso.</p><ol>'+passos+'</ol>';
-        if(it.erro)corpo+='<p class="sec-meta">Detalhe da leitura: '+esc(it.erro)+'</p>';
+        if(it.erro)corpo+='<p class="sec-meta">Detalhe da leitura: '+esc(it.erro)+'</p>'; // 497
+        if(it.erro&&/drive/i.test(it.erro)&&/desativ|disabled|not been used|permiss/i.test(it.erro))corpo+='<p class="sec-meta">Para a leitura automática da planilha, ative a <b>Google Drive API</b> no projeto do Google Cloud ligado ao script (APIs e serviços → Biblioteca → Google Drive API → Ativar) e toque em Verificar de novo.</p>';
       }else{
         corpo='<p>Acesso atual: <b>'+esc(rotuloAcessoDrive_(it))+'</b>'+(it.pessoas?' ('+plural_(it.editores||0,'editor','editores')+', '+plural_(it.leitores||0,'leitor','leitores')+')':'')+'.</p>';
         if(it.risco)corpo+='<ol>'+passos+'</ol>';
@@ -11992,6 +12018,7 @@ let _settingsPrefetched = false;
     try {
       const r = await gasLong('verificarUpgrade');
       _upgradeCache = r;
+      _upgradeInfo230 = r;
       renderUpgradePanel(r);
     } catch (e) {
       box.innerHTML = '<div class="backup-result tax-warn">Não consegui verificar: ' + esc(e.message) + '</div><div class="backup-card"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Tentar de novo</button></div>';
@@ -12017,7 +12044,7 @@ let _settingsPrefetched = false;
         '<div class="upgrade-available"><h4>Notas da versão v' + esc(r.latest) + '</h4><div class="upgrade-notes">' + esc(r.notes || 'Sem notas publicadas.') + '</div><div class="backup-row"><button type="button" class="primary-btn" id="upgradeApplyBtn" onclick="aplicarUpgradeUI()">Atualizar para v' + esc(r.latest) + '</button></div></div>'
       : '';
     const hosted495 = r.hostedAvailable
-      ? '<div class="upgrade-available"><h4>Ativar atualização automática</h4><p style="font-size:9.5px;color:var(--soft);line-height:1.55">A partir de agora as atualizações chegam com um clique, sem você precisar mexer em código — e o link do seu dashboard continua o mesmo. A ativação leva menos de um minuto e seus dados não são tocados.</p><div class="backup-row"><button type="button" class="primary-btn" onclick="abrirAtualizador495()">Ativar atualização automática</button></div></div>'
+      ? '<div class="upgrade-available"><h4>Ativar atualização automática</h4><p style="font-size:9.5px;color:var(--soft);line-height:1.55">A partir de agora as atualizações chegam com um clique, sem você precisar mexer em código — e o link do seu dashboard continua o mesmo. A ativação leva menos de um minuto e seus dados não são tocados.</p><div class="backup-row"><button type="button" class="primary-btn" onclick="abrirAtualizador495(this)">Ativar atualização automática</button></div></div>'
       : '';
     box.innerHTML = '<div class="upgrade-shell">' + state + hosted495 + update +
       '<div class="upgrade-actions"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button><a class="soft-btn" href="' + esc(r.repo || REPO_GITHUB_URL) + '" target="_blank" rel="noopener">Abrir repositório ↗</a></div>' +
@@ -12025,23 +12052,54 @@ let _settingsPrefetched = false;
       '</div>';
   }
 
-  // 495: migração para o upgrade hospedado (modal sobre o dashboard)
-  function abrirAtualizador495(){
-    var r=_upgradeCache; if(!r||!r.hostedUpdaterUrl) return;
-    var tema=(document.documentElement.getAttribute('data-theme')==='dark')?'dark':'light';
-    var url=r.hostedUpdaterUrl+'&embedded=1&theme='+tema;
+  // 495/499: migração para o upgrade hospedado (modal sobre o
+  // dashboard). 499: o clique NUNCA é mudo — janela pré-aberta no
+  // clique (anti popup-blocker), modal imediato com estado visível,
+  // ack do atualizador, erro visível com link direto de fallback e
+  // nenhuma navegação silenciosa da aba atual.
+  function abrirAtualizador495(btn){
+    if(document.getElementById('updOverlay495'))return; // clique duplo
+    var btnTxt495=btn?btn.textContent:'';
+    if(btn){btn.disabled=true;btn.textContent='Abrindo atualizador…';}
     var win=null; try{ win=window.open('','_blank'); }catch(eW){}
+    var tema=(document.documentElement.getAttribute('data-theme')==='dark')?'dark':'light';
     var ov=document.createElement('div'); ov.id='updOverlay495';
     ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';
-    ov.innerHTML='<div style="background:var(--surface,#fff);border-radius:14px;width:min(560px,100%);max-height:92dvh;display:flex;flex-direction:column;overflow:hidden"><div style="display:flex;justify-content:flex-end;padding:6px 6px 0"><button type="button" id="updClose495" aria-label="Fechar" style="border:0;background:transparent;font-size:20px;cursor:pointer;color:inherit">×</button></div><iframe id="updFrame495" title="Atualizar Satoshi Ledger" style="border:0;width:100%;height:min(80dvh,700px)"></iframe></div>';
+    ov.innerHTML='<div style="background:var(--surface,#fff);border-radius:14px;width:min(560px,100%);max-height:92dvh;display:flex;flex-direction:column;overflow:hidden"><div style="display:flex;justify-content:flex-end;padding:6px 6px 0"><button type="button" id="updClose495" aria-label="Fechar" style="border:0;background:transparent;font-size:20px;cursor:pointer;color:inherit">×</button></div><div id="updStatus495" role="status" style="padding:0 16px 8px;font-size:12px;line-height:1.5">Abrindo o atualizador…</div><iframe id="updFrame495" title="Atualizar Satoshi Ledger" style="border:0;width:100%;height:min(80dvh,700px)"></iframe><div style="padding:10px 16px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a id="updDirect495" href="#" target="_blank" rel="noopener" style="font-size:12px">Abrir o atualizador em nova aba ↗</a></div></div>';
     document.body.appendChild(ov);
-    var done495=false, ready495=false;
-    function fechar495(){ window.removeEventListener('message',onMsg495); ov.remove(); if(done495) location.reload(); }
-    function onMsg495(ev){ var d=ev&&ev.data; if(!d||typeof d!=='object')return; var o=String(ev.origin||''); if(o.indexOf('script.google.com')<0&&o.indexOf('googleusercontent.com')<0)return; if(d.type==='sl-updater-ready'){ready495=true; if(win){try{win.close()}catch(eC){}} try{ev.source.postMessage({type:'sl-updater-ack'},ev.origin||'*')}catch(eA){}} else if(d.type==='sl-upgrade-done'){done495=true; ready495=true; try{ev.source.postMessage({type:'sl-updater-ack'},ev.origin||'*')}catch(eA2){}} }
+    var done495=false, ready495=false, urlDireta495='';
+    var statusEl495=ov.querySelector('#updStatus495'), frame495=ov.querySelector('#updFrame495'), direct495=ov.querySelector('#updDirect495');
+    function restaurarBtn495(){ if(btn){btn.disabled=false;btn.textContent=btnTxt495||'Ativar atualização automática';} }
+    function fechar495(){ window.removeEventListener('message',onMsg495); try{ov.remove();}catch(eR){} restaurarBtn495(); if(done495) location.reload(); }
+    function erro495(msg){
+      if(statusEl495){statusEl495.textContent=msg;statusEl495.style.color='var(--danger,#c0392b)';}
+      if(win){try{win.close();}catch(eC2){} win=null;}
+      restaurarBtn495();
+      toast(msg,'error');
+    }
+    function onMsg495(ev){ var d=ev&&ev.data; if(!d||typeof d!=='object')return; var o=String(ev.origin||''); if(o.indexOf('script.google.com')<0&&o.indexOf('googleusercontent.com')<0)return; if(d.type==='sl-updater-ready'){ready495=true; if(statusEl495)statusEl495.textContent='Atualizador pronto — siga as instruções na janela.'; if(win){try{win.close()}catch(eC){} win=null;} try{ev.source.postMessage({type:'sl-updater-ack'},ev.origin||'*')}catch(eA){}} else if(d.type==='sl-upgrade-done'){done495=true; ready495=true; if(statusEl495)statusEl495.textContent='Atualizado com sucesso. Feche esta janela para recarregar o dashboard.'; try{ev.source.postMessage({type:'sl-updater-ack'},ev.origin||'*')}catch(eA2){}} }
     window.addEventListener('message',onMsg495);
-    ov.querySelector('#updClose495').addEventListener('click',fechar495);
-    ov.querySelector('#updFrame495').src=url;
-    setTimeout(function(){ if(!ready495){ if(win){ try{win.location.href=url.replace('&embedded=1','')}catch(eL){ location.href=url.replace('&embedded=1',''); } } else location.href=url.replace('&embedded=1',''); fechar495(); } },20000);
+    var closeBtn495=ov.querySelector('#updClose495'); if(closeBtn495)closeBtn495.addEventListener('click',fechar495);
+    function iniciar495(r){
+      if(!r||!r.hostedUpdaterUrl){ erro495('Não consegui obter o endereço do atualizador. Toque em “Verificar atualizações” e tente de novo.'); return; }
+      urlDireta495=r.hostedUpdaterUrl+'&theme='+tema;
+      if(direct495)direct495.href=urlDireta495;
+      if(frame495)frame495.src=r.hostedUpdaterUrl+'&embedded=1&theme='+tema;
+      setTimeout(function(){
+        if(ready495)return;
+        erro495('O atualizador não respondeu dentro do dashboard. Use o link “Abrir o atualizador em nova aba” abaixo para concluir a ativação.');
+      },15000);
+    }
+    var rCache495=_upgradeCache||_upgradeInfo230;
+    if(rCache495&&rCache495.hostedUpdaterUrl){ iniciar495(rCache495); return; }
+    // Sem URL em cache (ex.: aba aberta antes da verificação):
+    // busca fresca e só então decide — erro continua visível.
+    gas('verificarUpgrade',true).then(function(rr){
+      _upgradeCache=rr; _upgradeInfo230=rr;
+      iniciar495(rr);
+    }).catch(function(eF){
+      erro495('Não consegui verificar as atualizações agora: '+String((eF&&eF.message)||eF||'erro de rede')+'. Toque em “Verificar atualizações” e tente de novo.');
+    });
   }
   async function aplicarUpgradeUI(){
     if (!_upgradeCache || !_upgradeCache.updateAvailable) { toast('Verifique a versão primeiro.','error'); return; }

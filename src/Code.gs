@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.96',
+  VERSION: '4.5.98',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -6094,8 +6094,11 @@ function readContributions_(ss) {
       createdAt: row[9] ? (row[9] instanceof Date ? row[9].toISOString() : String(row[9])) : '',
       note: String(row[10] || '').trim() || (origin === CONTRIBUTION_ORIGIN.ADJUSTMENT ? String(row[6] || '').trim() : ''),
       currency: String(row[11] || 'USD').toUpperCase(),
-      fxProvisional: cleanNumber_(row[12]) >= 1,
-      fxSource: cleanNumber_(row[12]) >= 1 ? 'today' : '',
+      fxProvisional: cleanNumber_(row[12]) === 1,
+      // 238: proveniência do câmbio persistida na coluna 13:
+      // 1=provisório(today), 2=PTAX confirmada, 3=manual,
+      // vazio/outro = legado registrado (fonte não-PTAX conhecida).
+      fxSource: cleanNumber_(row[12]) === 1 ? 'today' : (cleanNumber_(row[12]) === 2 ? 'ptax' : (cleanNumber_(row[12]) === 3 ? 'manual' : '')),
       isSupplyOut: supplyOut,
       isSupplyIn: supplyIn,
       isAdjustment: origin === CONTRIBUTION_ORIGIN.ADJUSTMENT || supplyIn,
@@ -8106,25 +8109,43 @@ function buscarCotacoesDolarPar_(inicioIso, fimIso) {
   } catch (ePar) {
     try { respPtax = fetchJson_(urlPtax); } catch (ePtaxSeq) { console.warn('PTAX (par) indisponível: ' + ePtaxSeq.message); }
   }
-  try {
-    var porDia = {};
-    (respPtax && respPtax.value ? respPtax.value : []).forEach(function (r) {
+  var lerPtaxPar_ = function (resp) {
+    var dias = {};
+    (resp && resp.value ? resp.value : []).forEach(function (r) {
       var compra = Number(r.cotacaoCompra) || 0;
       var venda = Number(r.cotacaoVenda) || 0;
       var ts = String(r.dataHoraCotacao || '');
       var d = ts.slice(0, 10);
       if (!d || (!(compra > 0) && !(venda > 0))) return;
       var fechamento = /fechamento/i.test(String(r.tipoBoletim || ''));
-      var atual = porDia[d];
+      var atual = dias[d];
       if (!atual || (fechamento && !atual.fechamento) || (fechamento === atual.fechamento && ts > atual.ts)) {
-        porDia[d] = { compra: compra > 0 ? compra : venda, venda: venda > 0 ? venda : compra, ts: ts, fechamento: fechamento };
+        dias[d] = { compra: compra > 0 ? compra : venda, venda: venda > 0 ? venda : compra, ts: ts, fechamento: fechamento };
       }
     });
-    Object.keys(porDia).forEach(function (d) { out[d] = { compra: porDia[d].compra, venda: porDia[d].venda }; });
+    var limpo = {};
+    Object.keys(dias).forEach(function (d) { limpo[d] = { compra: dias[d].compra, venda: dias[d].venda }; });
+    return limpo;
+  };
+  try {
+    out = lerPtaxPar_(respPtax);
   } catch (e) {
     console.warn('PTAX (par) indisponível: ' + e.message);
   }
-  if (Object.keys(out).length) return out;
+  // 237: PTAX do período vazia (falha transitória do Olinda) não pode
+  // cair direto no BCE: tenta de novo o período e o boletim do dia
+  // final (CotacaoDolarDia) antes de aceitar a reserva.
+  if (!Object.keys(out).length) {
+    try { out = lerPtaxPar_(fetchJson_(urlPtax)); } catch (ePtaxRetry) { console.warn('PTAX (par) retry indisponível: ' + ePtaxRetry.message); }
+  }
+  if (!Object.keys(out).length) {
+    try {
+      var urlDia = 'https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarDia'
+        + '(dataCotacao=@dataCotacao)?@dataCotacao=%27' + br(f) + '%27&$format=json&$top=100';
+      out = lerPtaxPar_(fetchJson_(urlDia));
+    } catch (ePtaxDia) { console.warn('PTAX (dia) indisponível: ' + ePtaxDia.message); }
+  }
+  if (Object.keys(out).length) return { dias: out, fonte: 'ptax' };
   try {
     var taxas = (respBce && respBce.rates) ? respBce.rates : {};
     Object.keys(taxas).forEach(function (d) {
@@ -8134,7 +8155,7 @@ function buscarCotacoesDolarPar_(inicioIso, fimIso) {
   } catch (e2) {
     console.warn('Frankfurter (par) indisponível: ' + e2.message);
   }
-  return out;
+  return { dias: out, fonte: Object.keys(out).length ? 'bce' : '' };
 }
 
 /** Série diária USD→BRL: { 'yyyy-mm-dd': taxa } — só dias úteis. */
@@ -8232,9 +8253,11 @@ function cotacaoDolarDoDiaInfo_(iso, lado) {
   lado = lado === 'compra' ? 'compra' : 'venda';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return { fx: 0, fxDate: '', approx: false, lado: lado, fxCompra: 0, fxVenda: 0 };
   var cache = CacheService.getScriptCache();
-  var chave = 'fx_info_' + lado + '_' + iso;
+  // 237: chave nova — entradas antigas podem guardar BCE como
+  // "confirmado" (fonte indistinguível) por até 6h.
+  var chave = 'fx_info237_' + lado + '_' + iso;
   var salvo = cache.get(chave);
-  if (salvo) { try { var j = JSON.parse(salvo); if (j && Number(j.fx) > 0) { if (j.provisorio === undefined) { var hj235 = toIsoDate_(new Date()); j.provisorio = iso === hj235 && String(j.fxDate || '') !== iso; j.confirmado = !j.provisorio; } return j; } } catch (eJ) {} }
+  if (salvo) { try { var j = JSON.parse(salvo); if (j && Number(j.fx) > 0 && j.fonte !== undefined) return j; } catch (eJ) {} }
   // A PTAX não publica boletim em fim de semana e o período terminando em
   // sábado/domingo pode voltar vazio: a busca termina no dia útil anterior
   // (fallback explícito), nunca no câmbio de hoje.
@@ -8242,10 +8265,14 @@ function cotacaoDolarDoDiaInfo_(iso, lado) {
   while (alvo.getDay() === 0 || alvo.getDay() === 6) alvo = new Date(alvo.getTime() - 86400000);
   var alvoIso = toIsoDate_(alvo);
   var inicio = toIsoDate_(new Date(alvo.getTime() - 15 * 86400000));
-  var serie = buscarCotacoesDolarPar_(inicio, alvoIso) || {};
+  var busca237 = buscarCotacoesDolarPar_(inicio, alvoIso) || {};
+  var serie = busca237.dias || {};
+  var fonte237 = String(busca237.fonte || '');
   if (!Object.keys(serie).length) {
     var inicioLargo = toIsoDate_(new Date(alvo.getTime() - 45 * 86400000));
-    serie = buscarCotacoesDolarPar_(inicioLargo, alvoIso) || {};
+    busca237 = buscarCotacoesDolarPar_(inicioLargo, alvoIso) || {};
+    serie = busca237.dias || {};
+    fonte237 = String(busca237.fonte || '');
   }
   var fxDate = '';
   Object.keys(serie).sort().forEach(function (d) { if (d <= alvoIso && serie[d] && Number(serie[d][lado]) > 0) fxDate = d; });
@@ -8253,9 +8280,11 @@ function cotacaoDolarDoDiaInfo_(iso, lado) {
   // 235: câmbio de HOJE sem o boletim de fechamento de hoje é
   // PROVISÓRIO (último boletim publicado). Data passada com o último
   // dia útil é a PTAX confirmada daquela data (fim de semana).
+  // 237: fonte diferente de PTAX (BCE/spot/histórico) é PROVISÓRIA
+  // em qualquer data — só a PTAX da data/lado confirma trade.
   var hojeIso235 = toIsoDate_(new Date());
-  var provisorio235 = !!fxDate && iso === hojeIso235 && fxDate !== iso;
-  var info = { fx: par ? Number(par[lado]) : 0, fxDate: fxDate, approx: !!fxDate && fxDate !== iso, provisorio: provisorio235, confirmado: !!fxDate && !provisorio235, lado: lado, fxCompra: par ? Number(par.compra) : 0, fxVenda: par ? Number(par.venda) : 0 };
+  var provisorio235 = !!fxDate && (fonte237 !== 'ptax' || (iso === hojeIso235 && fxDate !== iso));
+  var info = { fx: par ? Number(par[lado]) : 0, fxDate: fxDate, approx: !!fxDate && fxDate !== iso, provisorio: provisorio235, confirmado: !!fxDate && !provisorio235, fonte: fonte237, lado: lado, fxCompra: par ? Number(par.compra) : 0, fxVenda: par ? Number(par.venda) : 0 };
   // Só guarda se veio de fonte histórica real; nunca cacheia fallback
   // de hoje. Provisório cacheia só 5 min: cachear 6h escondia o
   // fechamento publicado depois (235).
@@ -8350,8 +8379,14 @@ function getTradeDateQuote(dateIso, tipo) {
     ok: !!(preco && preco.ok && cleanNumber_(preco.price) > 0 && info.fx > 0),
     price: preco && preco.ok ? cleanNumber_(preco.price) : 0,
     priceDate: preco && preco.date ? preco.date : iso,
+    // 498: `source` é a fonte do PREÇO do BTC. A fonte do câmbio vai
+    // em `fonteFx` e a data real do boletim PTAX em `fxRefDate` —
+    // o cliente lia `source` como fonte do câmbio, marcava a PTAX
+    // de sábado como provisória e a prévia rotulava só a cotação
+    // do BTC (12/12) em vez da PTAX de referência (11/12).
     source: preco && preco.source ? preco.source : '',
-    fx: info.fx, fxDate: info.fxDate, approx: info.approx, provisorio: !!info.provisorio, confirmado: !!info.confirmado, date: iso,
+    fonteFx: String(info.fonte || ''),
+    fx: info.fx, fxDate: info.fxDate, fxRefDate: info.fxDate, approx: info.approx, provisorio: !!info.provisorio, confirmado: !!info.confirmado, date: iso,
     lado: info.lado, fxCompra: info.fxCompra, fxVenda: info.fxVenda
   };
 }
@@ -8361,7 +8396,7 @@ function getFxForDate(date, tipo) {
   var iso = String(date || '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) throw new Error('Data inválida para buscar o câmbio.');
   var info = cotacaoDolarDoDiaInfo_(iso, ladoPtaxOperacao_(tipo));
-  return { ok: info.fx > 0, date: iso, fx: info.fx, fxDate: info.fxDate, approx: info.approx, provisorio: !!info.provisorio, confirmado: !!info.confirmado, source: info.fx > 0 ? 'ptax' : '', lado: info.lado, fxCompra: info.fxCompra, fxVenda: info.fxVenda };
+  return { ok: info.fx > 0, date: iso, fx: info.fx, fxDate: info.fxDate, fxRefDate: info.fxDate, approx: info.approx, provisorio: !!info.provisorio, confirmado: !!info.confirmado, source: String(info.fonte || ''), fonteFx: String(info.fonte || ''), lado: info.lado, fxCompra: info.fxCompra, fxVenda: info.fxVenda };
 }
 
 /** Garante a coluna "Dólar R$" na aba Aportes. */
@@ -9002,6 +9037,7 @@ function normalizeLegacyPayload_(payload) {
     semAlteracao: payload.semAlteracao,
     clampToBalance: payload.clampToBalance,
     fxBulletin: payload.fxBulletin,
+    fxFonteAnterior: payload.fxFonteAnterior,
     fxProvisional: payload.fxProvisional,
     baseDataVersion: payload.baseDataVersion
   };
@@ -9088,6 +9124,10 @@ function saveContribution_(payload, rowNumber) {
     var dolarDia;
     var ladoSave = ladoPtaxOperacao_(type);
     var fxProvisionalSave = false;
+    // 238: proveniência final do câmbio gravado — PTAX quando o
+    // servidor confirmou a PTAX da data/lado; manual quando digitado;
+    // 'saved' preserva a fonte anterior da linha; resto = registrado.
+    var fxFonteFinal238 = 'registrado';
     var fxFonteSave = String(payload.fxSource || '');
     var fxManualSave = payload.fxManual === true || fxFonteSave === 'manual';
     if (retroativoFx) {
@@ -9095,13 +9135,17 @@ function saveContribution_(payload, rowNumber) {
       // da linha). O fallback do histórico diário ('history') é
       // provisório: o servidor tenta de novo a PTAX confirmada
       // (PTAX+BCE); sem confirmação, nada grava.
-      var fxConfirmadoRetro = fxManualSave || fxFonteSave === 'date' || fxFonteSave === 'saved';
+      // 237/238: 'date' do cliente não basta — o servidor confere a
+      // PTAX da data/lado abaixo e grava ela com fonte PTAX.
+      var fxConfirmadoRetro = fxManualSave || fxFonteSave === 'saved';
       if (fxConfirmadoRetro && dolarInformado > 0) {
         dolarDia = fxSalvamento_(dolarInformado, 0, fxManualSave || fxFonteSave === 'saved');
+        fxFonteFinal238 = fxManualSave ? 'manual' : (String(payload.fxFonteAnterior || '') === 'ptax' ? 'ptax' : (String(payload.fxFonteAnterior || '') === 'manual' ? 'manual' : 'registrado'));
       } else {
         var fxRetry235 = cotacaoDolarDoDiaInfo_(String(payload.date), ladoSave);
-        if (cleanNumber_(fxRetry235.fx) > 0 && fxRetry235.provisorio !== true) {
+        if (cleanNumber_(fxRetry235.fx) > 0 && fxRetry235.provisorio !== true && String(fxRetry235.fonte || '') === 'ptax') {
           dolarDia = fxSalvamento_(cleanNumber_(fxRetry235.fx), 0, false);
+          fxFonteFinal238 = 'ptax';
         } else {
           throw new Error('Câmbio provisório da data ' + dataBr_(payload.date) + ': a PTAX confirmada ainda não foi obtida. Aguarde a confirmação ou informe o câmbio manualmente para salvar. Nada foi salvo.');
         }
@@ -9115,11 +9159,13 @@ function saveContribution_(payload, rowNumber) {
       if (fxManualSave) {
         dolarDia = fxSalvamento_(dolarInformado, 0, true);
         fxProvisionalSave = false;
+        fxFonteFinal238 = 'manual';
       } else if (fxFonteSave === 'saved' && dolarInformado > 0) {
         // Edição: o câmbio salvo da linha é o fato (edição sem alteração
         // não troca o câmbio por uma leitura nova da PTAX).
         dolarDia = fxSalvamento_(dolarInformado, 0, true);
         fxProvisionalSave = payload.fxProvisional === true;
+        fxFonteFinal238 = String(payload.fxFonteAnterior || '') === 'ptax' ? 'ptax' : (String(payload.fxFonteAnterior || '') === 'manual' ? 'manual' : 'registrado');
       } else if ((fxFonteSave === 'date' || fxFonteSave === 'history') && dolarInformado > 0) {
         // 189: o câmbio confirmado exibido na prévia é o gravado —
         // rebuscar a PTAX aqui podia trocar o boletim entre prévia e
@@ -9133,12 +9179,20 @@ function saveContribution_(payload, rowNumber) {
           if (cleanNumber_(fxRetryHoje235.fx) > 0 && fxRetryHoje235.provisorio !== true && String(fxRetryHoje235.fxDate || '') === hojeIsoFx) {
             dolarDia = fxSalvamento_(cleanNumber_(fxRetryHoje235.fx), 0, false);
             fxProvisionalSave = false;
+            fxFonteFinal238 = 'ptax';
           } else {
             throw new Error('Câmbio provisório: a PTAX de fechamento de hoje ainda não foi publicada. Aguarde a publicação ou informe o câmbio manualmente para salvar. Nada foi salvo.');
           }
         } else {
-          dolarDia = fxSalvamento_(dolarInformado, 0, false);
-          fxProvisionalSave = false;
+          // 237: confere a PTAX de hoje no servidor antes de gravar.
+          var fxConfHoje238 = cotacaoDolarDoDiaInfo_(hojeIsoFx, ladoSave);
+          if (cleanNumber_(fxConfHoje238.fx) > 0 && fxConfHoje238.provisorio !== true && String(fxConfHoje238.fonte || '') === 'ptax' && String(fxConfHoje238.fxDate || '') === hojeIsoFx) {
+            dolarDia = fxSalvamento_(cleanNumber_(fxConfHoje238.fx), 0, false);
+            fxProvisionalSave = false;
+            fxFonteFinal238 = 'ptax';
+          } else {
+            throw new Error('Câmbio provisório: a PTAX de fechamento de hoje ainda não foi publicada. Aguarde a publicação ou informe o câmbio manualmente para salvar. Nada foi salvo.');
+          }
         }
       } else {
         // Perf (182): a PTAX de hoje só é buscada quando ela realmente
@@ -9151,6 +9205,7 @@ function saveContribution_(payload, rowNumber) {
         }
         dolarDia = fxSalvamento_(cleanNumber_(fxInfoSave.fx), cleanNumber_(fxInfoSave.fx));
         fxProvisionalSave = false;
+        fxFonteFinal238 = String(fxInfoSave.fonte || '') === 'ptax' ? 'ptax' : 'registrado';
       }
       if (!(dolarDia > 0)) throw new Error('Informe o câmbio R$/US$ da data. Nada foi salvo.');
     }
@@ -9443,7 +9498,7 @@ function saveContribution_(payload, rowNumber) {
     sheet.getRange(targetRow, 1, 1, CREATED_COLUMN).setValues([[
       date, 'BTC', amountUsd, priceUsd, priceBrl, quantity, investor, origin, dolarDia, new Date()
     ]]);
-    try { sheet.getRange(targetRow, CURRENCY_COLUMN, 1, 2).setValues([[currency, (fxProvisionalSave || String(payload.fxSource || '') === 'today' || String(payload.fxSource || '') === 'spot') ? 1 : '']]); } catch (eCurFx) {}
+    try { sheet.getRange(targetRow, CURRENCY_COLUMN, 1, 2).setValues([[currency, (fxProvisionalSave || String(payload.fxSource || '') === 'today' || String(payload.fxSource || '') === 'spot') ? 1 : (fxFonteFinal238 === 'ptax' ? 2 : (fxFonteFinal238 === 'manual' ? 3 : ''))]]); } catch (eCurFx) {}
     // Formato só na linha nova: edição mantém o formato já aplicado.
     if (!rowNumber || retryNovo) formatContributionRow_(sheet, targetRow);
 
@@ -9557,7 +9612,7 @@ function saveContribution_(payload, rowNumber) {
         origin: origin, originRaw: origin, usdBrl: dolarDia,
         createdAt: (oldItem && oldItem.createdAt) || new Date().toISOString(),
         note: (oldItem && oldItem.note) || '', currency: currency,
-        fxProvisional: !!fxProvisionalSave, fxSource: fxProvisionalSave ? 'today' : '',
+        fxProvisional: !!fxProvisionalSave, fxSource: fxProvisionalSave ? 'today' : (fxFonteFinal238 === 'ptax' ? 'ptax' : (fxFonteFinal238 === 'manual' ? 'manual' : '')),
         isSupplyOut: false, isSupplyIn: false, isAdjustment: false, isCoinAdjustment: false,
         irpf: querIrpfSave
       };
@@ -12660,6 +12715,9 @@ function verificarUpgrade(force) {
         // 230: o rollback também é fresco mesmo no cache — logo após
         // o update, a aba precisa mostrar o Desfazer sem esperar TTL.
         var cached218 = JSON.parse(hit218);
+        // 498: "Versão atual" da aba Atualizações é sempre a VERSION
+        // servida por este código — cache nunca rotula outra versão.
+        cached218.current = atual;
         cached218.alertasAtivos = upgradeAlertasAtivos_();
         var rbCache230 = rollbackUpgrade230_();
         cached218.hasRollback = rbCache230.hasRollback;
@@ -12954,7 +13012,28 @@ function hostServiceUrl213_() {
   try { return String(ScriptApp.getService().getUrl() || ''); } catch (e) { return ''; }
 }
 function normalizarUrlDeployment213_(u) {
+  var idUrl = deploymentIdDeUrl497_(u);
+  if (idUrl) return 'id:' + idUrl.toLowerCase();
   return String(u || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
+}
+
+/** 497: extrai o deploymentId de uma URL /macros/s/<id>/exec|dev. */
+function deploymentIdDeUrl497_(u) {
+  var m = String(u || '').match(/\/macros\/s\/([A-Za-z0-9_-]+)\/(?:exec|dev)\b/);
+  return m ? m[1] : '';
+}
+
+/** 497: URL bruta de qualquer entryPoint (mesmo sem access). */
+function urlBrutaDeployment497_(dep) {
+  var eps = (dep && dep.entryPoints) || [];
+  for (var i = 0; i < eps.length; i++) {
+    var ep = eps[i] || {};
+    var cfg = ep.entryPointConfig || {};
+    var url = String((cfg.webApp && cfg.webApp.url) || (ep.webApp && ep.webApp.url) || cfg.url || ep.url || '');
+    if (url) return url;
+  }
+  var cfgDep = (dep && dep.deploymentConfig) || {};
+  return String((cfgDep.webApp && cfgDep.webApp.url) || cfgDep.url || '');
 }
 
 /** 219: extrai access/executeAs/url de TODOS os formatos da API:
@@ -13019,24 +13098,48 @@ function deploymentDiretoDeResposta222_(resp) {
  */
 function deploymentAccessLista222_(scriptId, depId, serviceUrl, erroDireto, meta219) {
   meta219 = meta219 || { versionNumber: 0, updateTime: '' };
+  // 497: o ID da URL é chave de casamento tão forte quanto o depId
+  // (HEAD: getService pode devolver /dev, a lista devolve /exec).
+  var idAlvo = depId || deploymentIdDeUrl497_(serviceUrl);
+  var diag = { paginas: 0, deps: 0, idCasou: false };
   try {
     var pageToken = '';
-    for (var pagina = 0; pagina < 5; pagina++) {
+    for (var pagina = 0; pagina < 40; pagina++) {
       var lista = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments?pageSize=50' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''));
+      diag.paginas++;
       var deps = (lista && lista.deployments) || [];
+      diag.deps += deps.length;
       for (var i = 0; i < deps.length; i++) {
-        var c = webAppConfigDoDeployment_(deps[i]);
-        if (!c) continue;
         var idDep = String(deps[i].deploymentId || '');
-        if ((depId && idDep === depId) || (serviceUrl && c.url && normalizarUrlDeployment213_(c.url) === normalizarUrlDeployment213_(serviceUrl))) {
+        var urlDep = urlBrutaDeployment497_(deps[i]);
+        var idUrlDep = deploymentIdDeUrl497_(urlDep);
+        // 497: casa pelo ID bruto ANTES de exigir webAppConfig — a
+        // lista pode omitir entryPoints/access (caso HEAD do Eduardo:
+        // a API respondia mas o casamento nunca acontecia).
+        var casou = (idAlvo && (idDep === idAlvo || idUrlDep === idAlvo)) ||
+          (serviceUrl && urlDep && normalizarUrlDeployment213_(urlDep) === normalizarUrlDeployment213_(serviceUrl));
+        if (!casou) continue;
+        diag.idCasou = true;
+        var c = webAppConfigDoDeployment_(deps[i]);
+        if (c) {
           meta219 = { versionNumber: c.versionNumber || 0, updateTime: c.updateTime || '' };
-          if (c.access) return resultadoApi219_(c, idDep);
+          if (c.access) return resultadoApi219_(c, idDep || idAlvo);
+        }
+        // Casou mas a lista não trouxe o access: GET direto por ID.
+        var idGet = idDep || idUrlDep || idAlvo;
+        if (idGet) {
+          var reqDir = scriptApiRequest222_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(idGet));
+          var direto = deploymentDiretoDeResposta222_(UrlFetchApp.fetch(reqDir.url, reqDir));
+          if (direto.meta) meta219 = direto.meta;
+          if (direto.cfg) return resultadoApi219_(direto.cfg, idGet);
+          erroDireto = direto.erroDireto || erroDireto;
         }
       }
       pageToken = String((lista && lista.nextPageToken) || '');
       if (!pageToken) break;
     }
-    return { ok: false, motivo: 'sem-deployment-webapp', detalhe: String(erroDireto || '').slice(0, 160), versionNumber: meta219.versionNumber, updateTime: meta219.updateTime };
+    var detalhe497 = (String(erroDireto || '') + ' [paginas=' + diag.paginas + ' deps=' + diag.deps + ' idCasou=' + (diag.idCasou ? 'sim' : 'nao') + ']').slice(0, 160);
+    return { ok: false, motivo: 'sem-deployment-webapp', detalhe: detalhe497, versionNumber: meta219.versionNumber, updateTime: meta219.updateTime };
   } catch (eApi) {
     var msg = String(eApi && eApi.message || eApi || '');
     if (msg.indexOf('APPS_SCRIPT_API_DISABLED') === 0) return { ok: false, motivo: 'api-desativada', versionNumber: meta219.versionNumber, updateTime: meta219.updateTime };
@@ -13049,6 +13152,7 @@ function deploymentAccessApi_() {
   if (!scriptId) return { ok: false, motivo: 'sem-script-id' };
   var depId = hostDeploymentId213_();
   var serviceUrl = hostServiceUrl213_();
+  if (!depId) depId = deploymentIdDeUrl497_(serviceUrl); // 497: GET direto pelo ID da URL
   var erroDireto = '';
   var meta219 = { versionNumber: 0, updateTime: '' };
   if (depId) {

@@ -1,18 +1,9 @@
 # Novidades do Satoshi Ledger
 
+
+
 Histórico das atualizações do dashboard e da planilha, da mais recente para a
 mais antiga. Cada item diz **o que mudou** e **onde você vê isso** na prática.
-
-## 4.5.96 — Ativação da atualização automática visível
-
-- O botão “Ativar atualização automática” agora aparece na aba Configurações → Atualizações para quem ainda usa a instalação clássica.
-- Quando a leitura automática da publicação não confirma, a aba Segurança mostra o motivo exato da leitura.
-
-## 4.5.95 — Atualização automática com um clique
-
-- Novo sistema de atualização: quando sair uma versão nova, você atualiza com um clique, sem mexer em código e sem mudar o link do dashboard.
-- Quem já usa o dashboard ativa o novo sistema em Configurações → Atualizações, em menos de um minuto.
-- A aba Segurança agora mostra quantas versões o projeto tem (limite de 200 do Google) e avisa a tempo de apagar as antigas.
 
 Formato: `versão · data`
 
@@ -29,6 +20,33 @@ As versões 2.60 a 2.66 foram numeradas no formato antigo (tudo no do meio);
 a regra vale de 2.67 em diante.
 
 ---
+
+## 4.5.98 · 16/12/2026 — Prévia de fim de semana e versão no rodapé
+
+- A prévia de compra ou venda em sábado, domingo ou feriado mostra o câmbio como PTAX do último dia útil (por exemplo, “câmbio PTAX de 11/12”), sem tratar esse câmbio confirmado como provisório.
+- O rodapé, a tela Sobre e a aba Atualizações mostram sempre a mesma versão: a versão que está rodando no seu dashboard.
+- O botão “Ativar atualização automática” agora sempre responde ao clique: abre o atualizador ou mostra na tela o que aconteceu, com um link direto para concluir a ativação.
+
+---
+
+## 4.5.97 · 16/12/2026 — Segurança reconhece a publicação atual
+
+- A aba Segurança agora localiza a implantação atual mesmo em projetos com muitas implantações e na publicação HEAD, confirmando “Somente eu” sem passos manuais.
+- Quando a leitura da planilha falha por API do Drive desativada, a tela mostra o passo exato para ativar.
+
+---
+
+## 4.5.96 · 16/12/2026 — Ativação visível e câmbios nomeados pela fonte
+
+- O botão “Ativar atualização automática” agora aparece na aba Configurações → Atualizações para quem ainda usa a instalação clássica.
+- Quando a leitura automática da publicação não confirma, a aba Segurança mostra o motivo exato da leitura.
+- A prévia de movimentações em fim de semana ou feriado mostra a data de referência da PTAX usada (último dia útil).
+- No Detalhe fiscal, câmbio de linha antiga sem fonte PTAX aparece como “registrado”, sem chamar de PTAX o que não veio da PTAX.
+
+## 4.5.95 · 16/12/2026 — Câmbio sempre da PTAX e percentuais coerentes
+
+- O câmbio de compras e vendas agora vem só da PTAX oficial da data: se ela não estiver disponível, o salvamento espera a confirmação em vez de gravar uma taxa reserva como final.
+- O percentual até o preço médio em reais usa o mesmo preço exibido na tela, sem divergência entre cards.
 
 ## 4.5.94 · 16/12/2026
 
