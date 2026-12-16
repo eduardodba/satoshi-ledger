@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 16/12/2026
-**Versão alvo:** 4.6.22
+**Versão alvo:** 4.6.23
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -188,6 +188,14 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.6.22-10 | P2 | Valor com letras | Nova movimentação com valor "abc" | Mensagem específica do campo ("Valor: Use apenas números…"), não a de faixa |
 | R-4.6.22-11 | P1 | SLCore: pin real e migração | Configurações → Atualizações em projeto clássico e em SLCore | Modelo e pin lidos do projeto; migração assistida conclui e o recarregamento abre o dashboard direto |
 | R-4.6.22-12 | P2 | Novidades do CHANGELOG | Sobre → Novidades | Lista espelha o CHANGELOG público (topo = versão mais recente), sem pular versões |
+| R-4.6.23-01 | P0 | Backup no SLCore | Dashboard SLCore: Configurações → Backup, fazer backup agora e restaurar | Backup conclui sem "código incompleto"; restaura os dados; backup antigo (clássico) continua restaurável |
+| R-4.6.23-02 | P1 | Aviso de falha sem spam | Job com a mesma falha por vários dias | Telegram avisa uma vez; só repete se a falha mudar ou após 3 dias; recuperação limpa o aviso |
+| R-4.6.23-03 | P1 | Atualizar sem página em branco | Aba Atualizações → Atualizar agora; concluir e fechar no X | Janela do atualizador abre direto; ao fechar, o dashboard carrega sozinho na versão nova |
+| R-4.6.23-04 | P2 | Caixa de versões e botão | Aba Atualizações com versão nova | Caixa "Você está em → Nova versão" elegante, botão em destaque, última verificação no canto direito |
+| R-4.6.23-06 | Pré-aquecimento persiste execução (write-back 591) | teste-591 | Executar agora → verde permanece; gatilho horário registra; status = última execução real |
+| R-4.6.23-07 | Cards de backup alinhados (592) | teste-592 | Espaços verticais iguais; alturas de controles iguais |
+| R-4.6.23-08 | Desfazer dinâmico (593) | teste-593 | Botão "Voltar para a versão X.Y.Z" com versão anterior real |
+| R-4.6.23-05 | P2 | Seletor de restauração | Configurações → Backup → Restaurar | Cada opção mostra só o nome do backup, inteiro, sem corte |
 
 ---
 

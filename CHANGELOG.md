@@ -1,4 +1,15 @@
-## 4.6.22
+## 4.6.23 — Backup de volta no modelo novo e atualização mais clara
+
+- Correção importante: o backup diário voltou a funcionar no modelo novo (SLCore) — ele busca o código na biblioteca compartilhada, e a restauração continua compatível com os backups antigos.
+- O aviso de automação com problema não repete mais sem parar: a mesma falha conhecida avisa uma vez e só volta a avisar se mudar ou depois de três dias.
+- Na aba Atualizações, a caixa de versões ficou elegante (você está nesta versão, vai para esta), o botão Atualizar agora ganhou destaque e a última verificação foi para o canto direito do cabeçalho.
+- Ao clicar em atualizar, a janela do atualizador abre direto, sem passar por página em branco; ao fechar depois de atualizar, o dashboard carrega sozinho.
+- O que muda em cada versão agora aparece em listinha, um item por linha, fácil de ler.
+- No seletor de restauração, cada backup mostra só o nome (que já traz a data), sem cortar o título.
+- O card da dívida estimada não mostra mais o aviso de estimativa desatualizada — e a coleta horária dos juros se repara sozinha ao abrir o dashboard.
+- Nas Novidades, os títulos aparecem inteiros, sem repetir o primeiro item da lista, e a versão que nunca foi publicada foi fundida na anterior.
+
+## 4.6.22 — Correções importantes e gráficos mais fiéis
 
 - Correção importante: ao quitar parte de um empréstimo Aave, o BTC já vendido não volta mais para a carteira — patrimônio e gráfico mostram o valor certo, e registros antigos são reparados automaticamente ao abrir o dashboard.
 - A cópia de segurança (backup) e a restauração voltaram a funcionar por completo.
@@ -9,8 +20,6 @@
 - As Novidades da tela Sobre leem o formato real deste arquivo, e valores digitados com letras recebem a mensagem específica do campo.
 - Se o GitHub estiver fora do ar, a verificação de atualizações não quebra mais: a aba Atualizações mostra a versão instalada e avisa para tentar de novo.
 - A conferência de segurança da abertura não mostra mais o aviso de "não foi possível confirmar" por engano na primeira carga: ela espera a leitura completa (inclusive a leitura de reserva) antes de concluir, e uma falha passageira de leitura não fica guardada por 10 minutos.
-
-## 4.6.21
 
 - Gráficos de patrimônio e BTC × preço médio com meses distribuídos no eixo X, sem sobreposição.
 - Cotação ao vivo a cada 120 segundos, atualizando só os valores no lugar — sem redesenhar a tela nem piscar.
@@ -29,7 +38,7 @@
 - A janela de atualização agora usa a mesma letra do dashboard, nos mesmos tamanhos e pesos das Configurações.
 - O botão "Ver histórico completo" da rentabilidade mensal agora só alterna o histórico — ele não abre mais o gráfico em tela cheia junto.
 
-## 4.6.19
+## 4.6.19 — Versão nunca publicada
 
 - Versão nunca publicada: o número 4.6.19 foi usado apenas como referência interna de testes; a sequência pública salta da 4.6.18 para a 4.6.20.
 

@@ -237,7 +237,37 @@
     .upd-meta b{display:block;font-size:12px;font-weight:780;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
     /* 507: ritmo vertical consistente (14px) em toda a aba Atualizacoes */
     .upd-head{margin:0 0 14px}.upd-head h3{margin:0 0 4px}.upd-head p{margin:0}
-    .upd-versions{margin:0 0 14px}.upd-notes-h{margin:14px 0 8px;font-size:8.5px;text-transform:uppercase;letter-spacing:.8px;font-weight:800;color:var(--muted)}.upd-notes-title{margin:0 0 6px;font-size:12px;font-weight:750;line-height:1.4}.upd-notes-list{margin:0 0 14px;padding-left:18px}.upd-notes-list li{margin:3px 0}
+    .upd-versions{margin:0 0 14px}
+    /* 584: caixa elegante "você está em -> nova versão" (mesmo
+       desenho da janela do atualizador): dois cartões com
+       rótulo, versão grande e modelo, seta no centro. */
+    .upd-versions{display:flex;align-items:stretch;gap:10px}
+    .upd-ver{flex:1 1 0;min-width:0;border:1px solid var(--border);border-radius:13px;padding:11px 13px;background:var(--surface-2,var(--surface));text-align:center}
+    .upd-ver.new{border-color:color-mix(in srgb,var(--btc,#f59e0b) 55%,transparent);background:color-mix(in srgb,var(--btc,#f59e0b) 10%,var(--surface))}
+    .upd-ver span{display:block;font-size:8.5px;text-transform:uppercase;letter-spacing:.8px;font-weight:800;color:var(--muted)}
+    .upd-ver b{display:block;font-size:17px;font-weight:800;margin:3px 0 1px;font-variant-numeric:tabular-nums;color:var(--text)}
+    .upd-ver.new b{color:var(--btc,#f59e0b)}
+    .upd-ver em{display:block;font-style:normal;font-size:9.5px;color:var(--muted)}
+    .upd-arrow{align-self:center;flex:none;font-size:16px;font-weight:800;color:var(--muted)}
+    /* 583: "Atualizar agora" com destaque — ação principal da aba */
+    .upd-update-btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:46px;border:0;border-radius:13px;background:linear-gradient(180deg,color-mix(in srgb,var(--btc,#f59e0b) 88%,#fff),var(--btc,#f59e0b));color:#1a1205;font-size:13px;font-weight:800;letter-spacing:.2px;cursor:pointer;box-shadow:0 8px 22px color-mix(in srgb,var(--btc,#f59e0b) 30%,transparent);transition:transform .12s ease,box-shadow .12s ease,filter .12s ease}
+    .upd-update-btn:hover{filter:brightness(1.05);transform:translateY(-1px);box-shadow:0 11px 26px color-mix(in srgb,var(--btc,#f59e0b) 38%,transparent)}
+    .upd-update-btn:active{transform:translateY(0)}
+    .upd-update-btn:focus-visible{outline:2px solid var(--btc,#f59e0b);outline-offset:2px}
+    .upd-update-btn:disabled{opacity:.65;cursor:default;transform:none}
+    .upd-rollback-btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:44px;margin-top:14px;border-radius:11px;border:1px solid color-mix(in srgb,var(--amber,#f5a623) 45%,var(--border));background:color-mix(in srgb,var(--amber,#f5a623) 8%,var(--surface-2));color:var(--text);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;transition:background .15s,transform .1s}
+    .upd-rollback-btn:hover{background:color-mix(in srgb,var(--amber,#f5a623) 16%,var(--surface-2))}
+    .upd-rollback-btn:active{transform:translateY(1px)}
+    .upd-rollback-btn:focus-visible{outline:2px solid var(--amber,#f5a623);outline-offset:2px}
+    .upd-rollback-btn svg{flex:none;color:var(--amber,#f5a623)}
+    .upd-update-btn svg{width:17px;height:17px;flex:none}
+    /* 584b: "Última verificação" no canto direito do cabeçalho */
+    .upd-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+    .upd-head-main{min-width:0}
+    .upd-lastcheck{flex:none;text-align:right;font-size:9.5px;color:var(--muted);line-height:1.5;padding-top:2px}
+    #backupRestoreSelect{width:100%;min-width:0;font-size:11px;padding:8px 10px}
+    .upd-lastcheck b{display:block;font-size:10.5px;font-weight:750;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+    @media(max-width:520px){.upd-versions{gap:7px}.upd-ver{padding:9px 7px}.upd-ver b{font-size:15px}.upd-arrow{font-size:13px}}.upd-notes-h{margin:14px 0 8px;font-size:8.5px;text-transform:uppercase;letter-spacing:.8px;font-weight:800;color:var(--muted)}.upd-notes-title{margin:0 0 6px;font-size:12px;font-weight:750;line-height:1.4}.upd-notes-list{margin:0 0 14px;padding-left:18px}.upd-notes-list li{margin:3px 0}
     .upd-update-btn{margin-top:14px}.upd-note{margin:14px 0 0}.upd-check-btn+.upd-note{margin-top:8px}
     .upd-check-btn{width:100%;height:38px;justify-content:center;margin-top:14px}
     @media(max-width:520px){.upd-meta{grid-template-columns:1fr}.upd-uptodate-card{padding:13px}}
@@ -428,11 +458,12 @@
     .backup-field b{font-size:10px;color:var(--text);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .backup-field .mini-btn{border:1px solid var(--border);background:var(--surface);color:var(--muted);border-radius:6px;padding:3px 6px;font:inherit;font-size:8px;font-weight:700;cursor:pointer}
     .backup-field .mini-btn:hover{color:var(--text);border-color:var(--border-strong)}
-    .backup-pane .backup-row{gap:6px;margin-top:7px}
-    .backup-pane .backup-row select{height:34px;font-size:9.5px;min-width:0}
-    .backup-pane .backup-row .primary-btn,.backup-pane>.primary-btn{height:38px;padding:0 12px;font-size:10px;width:100%;justify-content:center;margin-top:8px}
+    .backup-pane .backup-row{gap:6px;margin-top:0}
+    .backup-pane .backup-row .soft-btn{height:38px;padding:0 10px;justify-content:center}
+    .backup-pane .backup-row select{height:38px;min-width:0}
+    .backup-pane .backup-row .primary-btn,.backup-pane>.primary-btn{height:38px;padding:0 12px;font-size:10px;width:100%;justify-content:center;margin-top:12px}
     .backup-pane .backup-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
-    .backup-pane .backup-actions .soft-btn{flex:1;justify-content:center;padding:7px 8px;font-size:9px}
+    .backup-pane .backup-actions .soft-btn{flex:1;height:38px;justify-content:center;padding:0 8px;font-size:9px}
     .backup-hint{font-size:8.5px;color:var(--soft);line-height:1.45;margin:8px 0 0}
     .backup-warning{margin-top:0;border:1px solid color-mix(in srgb,var(--red) 28%,transparent);background:color-mix(in srgb,var(--red) 5%,transparent);border-radius:10px;padding:9px 11px;color:var(--soft);font-size:9px;line-height:1.5}
     @media(max-width:700px){.backup-grid{grid-template-columns:1fr}}
@@ -1246,7 +1277,7 @@
     .rel-ver b{display:block;font-size:10.5px;font-weight:800;color:var(--btc);font-variant-numeric:tabular-nums}
     .rel-ver span{display:block;font-size:8.5px;color:var(--soft);margin-top:2px}
     .rel-body{min-width:0}
-    .rel-body strong{display:block;font-size:11px;color:var(--text);font-weight:700;margin-bottom:3px;line-height:1.35}
+    .rel-body strong{display:block;font-size:11px;color:var(--text);font-weight:700;margin-bottom:3px;line-height:1.35;overflow-wrap:anywhere}
     .rel-body ul{margin:0;padding-left:14px}
     .rel-body li{font-size:9.5px;line-height:1.5;color:var(--muted);margin-bottom:1px}
     .rel-conv{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:11px 13px 9px;margin:0 0 12px}
@@ -3963,7 +3994,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
           '<div class="av-slot"><div class="av-pre"></div><div class="av-split av-debt"><div class="av-sub av-line"><span class="av-lbl">USDT</span><span class="av-line-val"><b>'+directMoney(c.debt,'USD')+'</b></span></div>'+
             '<div class="av-sub av-line"><span class="av-lbl">juros</span><span class="av-line-val"><b>'+money(c.juros,cur)+'</b></span></div>'+
             
-            (stale?'<div class="av-sub" style="margin-top:5px;color:var(--red)">estimativa desatualizada'+(horasSem<999?' há '+Math.round(horasSem)+'h':'')+' — aguardando coleta</div>':'')+
+
             (calibDias>30?'<div class="av-sub" style="margin-top:5px;color:#f59e0b">conferência manual há '+calibDias+' dias — recalibre</div>':'')+
           '</div></div></div>'+
         '<div class="av-c"><div class="av-lb">Liquidação '+q('Preço do BTC que zera sua margem: (dívida ÷ limiar) ÷ BTC em garantia.')+'</div>'+
@@ -10455,6 +10486,15 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.23',d:'16/12',t:'Backup de volta no modelo novo e atualização mais clara',b:[
+      'Correção importante: o backup diário voltou a funcionar no modelo novo (SLCore) — ele busca o código na biblioteca compartilhada, e a restauração continua compatível com os backups antigos.',
+      'O aviso de automação com problema não repete mais sem parar: a mesma falha conhecida avisa uma vez e só volta a avisar se mudar ou depois de três dias.',
+      'Na aba Atualizações, a caixa de versões ficou elegante (você está nesta versão, vai para esta), o botão Atualizar agora ganhou destaque e a última verificação foi para o canto direito do cabeçalho.',
+      'Ao clicar em atualizar, a janela do atualizador abre direto, sem passar por página em branco; ao fechar depois de atualizar, o dashboard carrega sozinho.',
+      'O que muda em cada versão agora aparece em listinha, um item por linha, fácil de ler.',
+      'No seletor de restauração, cada backup mostra só o nome (que já traz a data), sem cortar o título.',
+      'O card da dívida estimada não mostra mais o aviso de estimativa desatualizada — e a coleta horária dos juros se repara sozinha ao abrir o dashboard.',
+      'Nas Novidades, os títulos aparecem inteiros, sem repetir o primeiro item da lista, e a versão que nunca foi publicada foi fundida na anterior.']},
     {v:'4.6.22',d:'16/12',t:'Correções importantes e gráficos mais fiéis',b:[
       'Correção importante: ao quitar parte de um empréstimo Aave, o BTC já vendido não volta mais para a carteira — o patrimônio e o gráfico mostram o valor certo, e registros antigos são reparados sozinhos.',
       'A cópia de segurança (backup) e a restauração voltaram a funcionar por completo.',
@@ -10463,8 +10503,7 @@ function filterTradeRange(rows){
       'O botão Desfazer da última atualização aparece também na aba Atualizações, e a atualização confere o acesso do endereço antes de trocá-lo.',
       'Nos gráficos: o último mês não nasce cortado na miniatura, o recorte de 30 dias mostra mais datas no eixo, os meses do eixo de baixo nunca encostam um no outro, e passar o mouse numa bolinha manda mais que a régua.',
       'Se o GitHub estiver fora do ar, a verificação de atualizações não quebra: a aba mostra a versão instalada e avisa para tentar de novo.',
-      'A conferência de segurança da abertura não mostra mais o aviso de "não foi possível confirmar" por engano: ela espera a leitura completa antes de concluir.']},
-    {v:'4.6.21',d:'16/12',t:'Tela mais calma, gráficos mais legíveis',b:[
+      'A conferência de segurança da abertura não mostra mais o aviso de "não foi possível confirmar" por engano: ela espera a leitura completa antes de concluir.',
       'Os gráficos de patrimônio e de BTC × preço médio mostram vários meses no eixo de baixo, distribuídos sem amontoar.',
       'A cotação agora atualiza a cada dois minutos e sem redesenhar a tela: os números mudam no lugar, sem piscadas.',
       'Depois de atualizar, o dashboard reabre direto, sem precisar clicar no endereço de novo.',
@@ -11990,16 +12029,16 @@ let _settingsPrefetched = false;
       // estado real instalado e o motivo, sem afirmar "atualizado".
       const degradado577=!!(r&&r.ok===false);
       const quando213=r.checkedAt?new Date(r.checkedAt).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
-      sec.innerHTML='<div class="upd-head"><h3>Atualizações</h3><p>Versão instalada e o que muda.</p></div>'+
-        (nova?'<div class="upd-versions"><div class="upd-ver"><span>Versão atual</span><b>'+esc(r.current||'—')+'</b></div><span class="upd-arrow">→</span><div class="upd-ver new"><span>Nova versão</span><b>'+esc(r.latest||'—')+'</b></div></div><div class="upd-status new">Atualização disponível</div>'+(degradado577?'<p class="upd-note">Verificação parcial: o GitHub público não respondeu agora; a versão nova acima veio do manifesto de atualização. Toque em Verificar atualizações para confirmar.</p>':''):'<div class="upd-uptodate-card"><span class="upd-check-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><div class="upd-uptodate-main"><p class="upd-uptodate">'+(degradado577?'Não consegui verificar agora.':((r.autoUpdate508&&r.autoUpdate508.migrado)?'Você já está atualizado no modelo SLCore.':(r.hostedAvailable?'Você já está na última versão, ainda no modelo clássico.':'Você já está na última versão.')))+'</p>'+(degradado577?'<p class="upd-note">O GitHub público não respondeu nesta verificação. Mostrando a versão instalada; toque em Verificar atualizações para tentar de novo.</p>':'')+((r.hostedAvailable&&!(r.autoUpdate508&&r.autoUpdate508.migrado))?'<p class="upd-note">Falta só migrar para o modelo SLCore na mesma versão: ative a atualização automática abaixo. O link do dashboard e os dados da planilha não mudam.</p>':'')+'<div class="upd-meta"><div><span>Versão atual</span><b>'+esc(r.current||'—')+'</b></div><div><span>Modelo</span><b>'+((r.autoUpdate508&&r.autoUpdate508.migrado)?('SLCore'+((r.pin562||(r.autoUpdate508&&r.autoUpdate508.pin))?' · pin '+(r.pin562||r.autoUpdate508.pin):'')):'Clássico')+'</b></div><div><span>Última verificação</span><b>'+esc(quando213||'Agora')+'</b></div></div></div></div>')+
+      sec.innerHTML='<div class="upd-head"><div class="upd-head-main"><h3>Atualizações</h3><p>Versão instalada e o que muda.</p></div><div class="upd-lastcheck">Última verificação<b>'+esc(quando213||'Agora')+'</b></div></div>'+
+        (nova?'<div class="upd-versions"><div class="upd-ver"><span>Você está em</span><b>'+esc(r.current||'—')+'</b><em>'+(((r.autoUpdate508&&r.autoUpdate508.migrado)?('modelo SLCore'+((r.pin562||(r.autoUpdate508&&r.autoUpdate508.pin))?' · pin '+(r.pin562||r.autoUpdate508.pin):'')):'modelo clássico'))+'</em></div><span class="upd-arrow" aria-hidden="true">→</span><div class="upd-ver new"><span>Nova versão</span><b>'+esc(r.latest||'—')+'</b><em>modelo SLCore</em></div></div><div class="upd-status new">Atualização disponível</div>'+(degradado577?'<p class="upd-note">Verificação parcial: o GitHub público não respondeu agora; a versão nova acima veio do manifesto de atualização. Toque em Verificar atualizações para confirmar.</p>':''):'<div class="upd-uptodate-card"><span class="upd-check-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><div class="upd-uptodate-main"><p class="upd-uptodate">'+(degradado577?'Não consegui verificar agora.':((r.autoUpdate508&&r.autoUpdate508.migrado)?'Você já está atualizado no modelo SLCore.':(r.hostedAvailable?'Você já está na última versão, ainda no modelo clássico.':'Você já está na última versão.')))+'</p>'+(degradado577?'<p class="upd-note">O GitHub público não respondeu nesta verificação. Mostrando a versão instalada; toque em Verificar atualizações para tentar de novo.</p>':'')+((r.hostedAvailable&&!(r.autoUpdate508&&r.autoUpdate508.migrado))?'<p class="upd-note">Falta só migrar para o modelo SLCore na mesma versão: ative a atualização automática abaixo. O link do dashboard e os dados da planilha não mudam.</p>':'')+'<div class="upd-meta"><div><span>Versão atual</span><b>'+esc(r.current||'—')+'</b></div><div><span>Modelo</span><b>'+((r.autoUpdate508&&r.autoUpdate508.migrado)?('SLCore'+((r.pin562||(r.autoUpdate508&&r.autoUpdate508.pin))?' · pin '+(r.pin562||r.autoUpdate508.pin):'')):'Clássico')+'</b></div></div></div></div>')+
         // 496: cartão de migração também na aba real (loadUpdatesTab213_);
         // a 495 o inseriu só no render legado (upgradeBody).
         ((r.hostedAvailable||(r.autoUpdate508&&r.autoUpdate508.migrado))?cartaoAutoUpdate508_(r):'')+
-        (nova?(r.notes?'<div class="upd-notes-h">O que há de novo na v'+esc(r.latest||'')+'</div><ul class="upd-notes-list">'+String(r.notes).split(/\n+/).map(function(l){return l.replace(/^[\s\-•·]+/,'').trim()}).filter(Boolean).map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':'<div id="updNovidades561">'+blocoNovidades509_(r.latest,'O que há de novo na')+'</div>'):'<div id="updNovidades561">'+blocoNovidades509_(r.current,'Novidades da')+'</div>')+
-        (nova?'<button type="button" class="upd-update-btn" onclick="aplicarUpgradeUI()">Atualizar agora</button>':'')+
+        (nova?(r.notes?'<div class="upd-notes-h">O que há de novo na v'+esc(r.latest||'')+'</div><ul class="upd-notes-list">'+String(r.notes).split(/\n+|;\s+/).map(function(l){return l.replace(/^[\s\-•·]+/,'').trim()}).filter(Boolean).map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':'<div id="updNovidades561">'+blocoNovidades509_(r.latest,'O que há de novo na')+'</div>'):'<div id="updNovidades561">'+blocoNovidades509_(r.current,'Novidades da')+'</div>')+
+        (nova?'<button type="button" class="upd-update-btn" onclick="atualizarAgora586_(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V6"/><path d="m5 12 7-7 7 7"/></svg>Atualizar agora</button>':'')+
         ((!r.hostedAvailable&&r.hostedMotivo&&r.hostedMotivo!=='biblioteca')?'<p class="upd-note">Ativação automática indisponível agora ('+esc(r.hostedMotivo==='sem-deployment'?'não localizei esta implantação':'não consegui ler o manifesto de atualização')+'). Toque em Verificar atualizações; persistindo, avise o mantenedor.</p>':'')+'<button type="button" class="soft-btn upd-check-btn" onclick="loadUpdatesTab213_(true)">Verificar atualizações</button>'+
         // 230: rollback registrado -> Desfazer tambem na aba nativa.
-        (r.hasRollback?'<button type="button" class="soft-btn upd-check-btn" style="margin-top:14px" onclick="desfazerUpgradeUI230_()">Desfazer atualização</button><p class="upd-note">Volta para a versão anterior'+(r.rollbackVersion?' ('+esc(r.rollbackVersion)+')':'')+'. Seus dados na planilha não são apagados.</p>':'');
+        (r.hasRollback?'<button type="button" class="upd-rollback-btn" onclick="desfazerUpgradeUI230_()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.3"/><path d="M3 4v5h5"/></svg><span>Voltar para a versão '+(r.rollbackVersion?esc(r.rollbackVersion):'anterior')+'</span></button><p class="upd-note">Volta o dashboard para essa versão. Seus dados na planilha não são apagados.</p>':'');
       // 509: se as novidades do GitHub ainda nao chegaram, busca e
       // re-renderiza a aba uma vez para o bloco da versao aparecer.
       // 561: novidades do GitHub chegam depois — troca SO o bloco
@@ -12557,13 +12596,17 @@ let _settingsPrefetched = false;
       const kb = Math.round((b.tamanho || 0) / 1024);
       const horaSeg = b.horaSeg || b.hora || '';
       const desamb = _nomesDup[b.nome] > 1 ? ' · #' + esc(b.rotuloId || String(b.id || '').slice(-6)) : '';
-      return '<option value="' + esc(b.id) + '" data-dia="' + esc(b.dia) + '" data-nome="' + esc(b.nome) + '" data-hora="' + esc(horaSeg) + '" data-kb="' + kb + '" title="' + esc(b.nome) + '">' + esc(fmtDate(b.dia)) + (horaSeg ? ' ' + esc(horaSeg) : '') + ' · ' + esc(b.source || b.tipo) + ' · ' + esc(b.nome) + ' (' + kb + ' KB)' + desamb + '</option>';
+      // 588: o seletor mostra só o nome do backup (o nome já
+      // traz a data) — sem data repetida, tipo nem tamanho
+      // cortando o título. Hora/tamanho seguem nos data-* para
+      // a confirmação da restauração.
+      return '<option value="' + esc(b.id) + '" data-dia="' + esc(b.dia) + '" data-nome="' + esc(b.nome) + '" data-hora="' + esc(horaSeg) + '" data-kb="' + kb + '" title="' + esc(b.nome) + '">' + esc(String(b.nome || '').replace(/\.zip$/i, '')) + desamb + '</option>';
     }).join('') : '<option value="">Nenhum backup nesta pasta</option>';
     box.innerHTML =
       '<div class="backup-dashboard">' +
         '<div class="backup-auto"><div><span class="k">Backup automático</span><b>' + esc(auto.name || 'Backup') + '</b><small>Diário por volta das ' + esc(auto.horario || '—') + (auto.fuso ? ' (' + esc(auto.fuso) + ')' : '') + ' · retenção de ' + (auto.retencaoDias || 7) + ' dias</small></div><a class="soft-btn backup-link" href="' + esc(auto.url || '#') + '" target="_blank" rel="noopener">Abrir pasta ↗</a></div>' +
         '<div class="backup-grid">' +
-          '<section class="backup-pane"><div class="backup-step"><span>1</span><h4>Fazer backup</h4></div><div class="backup-row"><button type="button" class="soft-btn' + (defaultActive ? ' active' : '') + '" onclick="backupDestDefault()">Pasta padrão</button><button type="button" class="soft-btn' + (!defaultActive ? ' active' : '') + '" onclick="openBackupFolderPicker(\'dest\')">Escolher outra pasta…</button></div><button type="button" class="primary-btn" id="backupNowBtn" style="width:100%;justify-content:center;margin-top:8px" onclick="backupPontualUI()">Fazer backup agora</button><p class="backup-hint">O backup pontual não muda a pasta dos automáticos.</p></section>' +
+          '<section class="backup-pane"><div class="backup-step"><span>1</span><h4>Fazer backup</h4></div><div class="backup-row"><button type="button" class="soft-btn' + (defaultActive ? ' active' : '') + '" onclick="backupDestDefault()">Pasta padrão</button><button type="button" class="soft-btn' + (!defaultActive ? ' active' : '') + '" onclick="openBackupFolderPicker(\'dest\')">Escolher outra pasta…</button></div><button type="button" class="primary-btn" id="backupNowBtn" style="width:100%;justify-content:center" onclick="backupPontualUI()">Fazer backup agora</button><p class="backup-hint">O backup pontual não muda a pasta dos automáticos.</p></section>' +
           '<section class="backup-pane"><div class="backup-step"><span>2</span><h4>Restaurar uma versão</h4></div><div class="backup-row"><select id="backupRestoreSelect" aria-label="Backup para restaurar">' + opts + '</select></div><div class="backup-actions"><button type="button" class="soft-btn" onclick="validarBackupSelecionado()">Validar</button><button type="button" class="soft-btn" onclick="restaurarBackupSelecionado()">Restaurar</button></div></section>' +
         '</div>' +
         '<div id="backupResult"></div>' +
@@ -12852,24 +12895,27 @@ let _settingsPrefetched = false;
     if(el.checked&&!migrado){abrirAtualizador495(el);return;}
     gas('setAutoUpdate508',el.checked).then(function(res){window.__slUpgradeAlerts=res.alertasAtivos;if(r.autoUpdate508)r.autoUpdate508.ativo=res.ativo;syncNotifAlertToggles_();toast(res.ativo?'Atualização automática ativada.':'Atualização automática desativada. Você ainda pode verificar manualmente.','ok');loadUpdatesTab213_(true);}).catch(function(){el.checked=!el.checked;toast('Não consegui salvar agora. Tente de novo em instantes.','error');});
   }
+  // 586: "Atualizar agora" — no SLCore (ou com atualizador
+  // hospedado disponível) abre o atualizador direto; o caminho
+  // clássico (aplicarUpgrade) fica só para o standalone clássico.
+  function atualizarAgora586_(btn){
+    var r586=_upgradeCache||_upgradeInfo230||{};
+    var migrado586=!!(r586.autoUpdate508&&r586.autoUpdate508.migrado);
+    if(migrado586||r586.hostedAvailable||r586.hostedUpdaterUrl){abrirAtualizador495(btn);return;}
+    aplicarUpgradeUI();
+  }
   function abrirAtualizador495(btn){
     if(document.getElementById('updOverlay495'))return; // clique duplo
     var btnTxt495=btn?btn.textContent:'';
     var ehToggle508=!!(btn&&btn.type==='checkbox');
     if(btn){btn.disabled=true;if(!ehToggle508)btn.textContent='Abrindo atualizador…';}
-    var win=null; try{ win=window.open('','_blank'); }catch(eW){}
-    // 503: a janela pré-aberta NUNCA fica about:blank órfã. Ela
-    // nasce com conteúdo de espera (texto + link direto), fecha
-    // assim que o iframe carrega qualquer conteúdo (inclusive a
-    // tela de autorização do Google, que não emite ready), e no
-    // timeout/erro NAVEGA para o atualizador em vez de fechar.
+    // 586: sem pré-abrir aba em branco — o clique mostra a janela
+    // do atualizador na hora (overlay com estado de abertura) e o
+    // iframe carrega direto. A aba nova só existe como ação do
+    // usuário no link "Abrir o atualizador em nova aba".
+    var win=null;
     var winNavegada503=false;
     function fecharPreAberta503(){ if(win&&!winNavegada503){try{win.close();}catch(eC3){} win=null;} }
-    if(win){ try{
-      win.document.open();
-      win.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Atualizar Satoshi Ledger</title></head><body style="font-family:system-ui,sans-serif;padding:24px;line-height:1.6"><h2>Abrindo o atualizador…</h2><p>A ativação continua na aba do Satoshi Ledger. Se esta aba não fechar sozinha em alguns segundos, <a id="sl503link" href="#">clique aqui para abrir o atualizador</a>.</p></body></html>');
-      win.document.close();
-    }catch(eW2){} try{window.focus();}catch(eF2){} }
     // 550: o tema vive em body[data-theme]/state.theme — ler do
     // documentElement devolvia sempre "light" e a janela do
     // atualizador abria clara mesmo com o dashboard escuro.
@@ -12884,10 +12930,7 @@ let _settingsPrefetched = false;
     function fechar495(){ window.removeEventListener('message',onMsg495); fecharPreAberta503(); try{ov.remove();}catch(eR){} restaurarBtn495(); if(done495) recarregarDashboard560_(); }
     function erro495(msg){
       if(statusEl495){statusEl495.textContent=msg;statusEl495.style.color='var(--danger,#c0392b)';}
-      // 503: com URL conhecida, a pré-aberta navega para o
-      // atualizador (fallback real); sem URL, fecha — nunca órfã.
-      if(win&&urlDireta495){ try{win.location.href=urlDireta495; winNavegada503=true;}catch(eN){ fecharPreAberta503(); } }
-      else fecharPreAberta503();
+      fecharPreAberta503();
       restaurarBtn495();
       toast(msg,'error');
     }
@@ -12902,13 +12945,10 @@ let _settingsPrefetched = false;
       if(!r||!r.hostedUpdaterUrl){ erro495('Não consegui obter o endereço do atualizador. Toque em “Verificar atualizações” e tente de novo.'); return; }
       urlDireta495=r.hostedUpdaterUrl+'&theme='+tema;
       if(direct495)direct495.href=urlDireta495;
-      if(win){ try{ var lk503=win.document.getElementById('sl503link'); if(lk503)lk503.href=urlDireta495; }catch(eL){} }
       if(frame495)frame495.src=r.hostedUpdaterUrl+'&embedded=1&theme='+tema;
       setTimeout(function(){
         if(ready495)return;
-        erro495(win&&!winNavegada503
-          ? 'O atualizador não respondeu dentro do dashboard. Abri o atualizador em nova aba para concluir a ativação.'
-          : 'O atualizador não respondeu dentro do dashboard. Use o link “Abrir o atualizador em nova aba” abaixo para concluir a ativação.');
+        erro495('O atualizador não respondeu dentro do dashboard. Use o link “Abrir o atualizador em nova aba” abaixo para concluir a ativação.');
       },15000);
     }
     var rCache495=_upgradeCache||_upgradeInfo230;
@@ -12927,16 +12967,27 @@ let _settingsPrefetched = false;
   // antigo nao reabre. Navegar o topo para o /exec da implantacao
   // equivale ao Enter na barra de endereco, que sempre carrega.
   function recarregarDashboard560_(){
-    // 563: URL servida pelo servidor (dashboardUrl563) primeiro;
-    // depois o deploymentId do atualizador hospedado; reload do
-    // iframe so como ultimo recurso.
+    // 563+587: navegar o TOPO para o /exec (o Enter manual que
+    // sempre carrega), com marcador de recarga para o navegador
+    // não reaproveitar a página antiga do iframe trocado. Se a
+    // navegação do topo não sair do lugar (sandbox/propagação),
+    // tenta de novo uma vez com marcador novo antes de desistir
+    // para o reload do iframe.
     var url563='';
     try{url563=(_upgradeCache&&_upgradeCache.dashboardUrl563)||(_upgradeInfo230&&_upgradeInfo230.dashboardUrl563)||'';}catch(eU563){}
     if(!url563){
       try{var u=(_upgradeCache&&_upgradeCache.hostedUpdaterUrl)||(_upgradeInfo230&&_upgradeInfo230.hostedUpdaterUrl)||'';var m=String(u).match(/deploymentId=([^&]+)/);if(m)url563='https://script.google.com/macros/s/'+decodeURIComponent(m[1])+'/exec';}catch(e560){}
     }
-    if(url563){try{window.top.location.href=url563;return;}catch(eTop560){}}
-    location.reload();
+    if(!url563){ location.reload(); return; }
+    var sep587=url563.indexOf('?')>=0?'&':'?';
+    var alvo587=url563+sep587+'slreload587='+Date.now();
+    try{ window.top.location.assign(alvo587); }catch(eTop587){ try{ window.top.location.href=alvo587; }catch(eTop587b){} }
+    // Se este documento continuar vivo, a navegação não aconteceu:
+    // segunda tentativa com marcador novo; por fim, reload local.
+    setTimeout(function(){
+      try{ window.top.location.assign(url563+sep587+'slreload587='+Date.now()+'r'); }catch(eRetry587){}
+      setTimeout(function(){ try{ location.reload(); }catch(eReload587){} },2500);
+    },2500);
   }
   async function aplicarUpgradeUI(){
     if (!_upgradeCache || !_upgradeCache.updateAvailable) { toast('Verifique a versão primeiro.','error'); return; }
@@ -13643,7 +13694,7 @@ let _settingsPrefetched = false;
   async function init(){restaurarContexto_();state.theme=localStorage.getItem('satoshi-theme')||'dark';state.privacy=localStorage.getItem('satoshi-privacy')==='true';document.body.classList.toggle('privacy',state.privacy);state.wealthScale='linear';document.body.dataset.theme=state.theme;bindControls();setActive('currencyFilter',state.currency);setActive('periodFilter',state.period);setActive('tradeRangeFilter',state.tradeRange);{const op=$('tradeOpFilter');if(op)op.value=state.tradeOp}syncPeriodLabel();bindExplainers();bindSpecialModal();initPrivacyTitlesObserver();pintarResumoCache_();await refreshData();verificarOpLedgerPendente_();verificarCompartilhamento_()}
 
   // Expõe no escopo global os handlers usados por onclick inline (necessário no iframe do Apps Script).
-  Object.assign(window,{buscarHistoricoAave_,tentarHalvingDeNovo_,aavePayDateChanged_,aaveRecarregarAviso_,goToSection,openTradeModal,editTrade,askDelete,saveTrade,updateTradeCoinDelta,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,syncIrpfDateQuote_,irpfPriceEdited,irpfFxEdited,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,expandirClique538_,expandirCard555_,closeChartFull,togglePriceOps,togglePriceSeries,selectMonthly205_,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadSharingStatus,desativarMonitoramentoUI,reativarMonitoramentoUI,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,alternarAquecimento,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,confirmarRestorePendente_,irParaBackup,loadUpgradeTab,loadUpdatesTab213_,aplicarUpgradeUI,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearIrpfPm});
+  Object.assign(window,{buscarHistoricoAave_,tentarHalvingDeNovo_,aavePayDateChanged_,aaveRecarregarAviso_,goToSection,openTradeModal,editTrade,askDelete,saveTrade,updateTradeCoinDelta,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,syncIrpfDateQuote_,irpfPriceEdited,irpfFxEdited,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,expandirClique538_,expandirCard555_,closeChartFull,togglePriceOps,togglePriceSeries,selectMonthly205_,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadSharingStatus,desativarMonitoramentoUI,reativarMonitoramentoUI,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,alternarAquecimento,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,confirmarRestorePendente_,irParaBackup,loadUpgradeTab,loadUpdatesTab213_,aplicarUpgradeUI,atualizarAgora586_,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearIrpfPm});
 
   document.addEventListener('DOMContentLoaded',init);
 </script>

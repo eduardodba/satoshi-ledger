@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.22',
+  VERSION: '4.6.23',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -4332,6 +4332,19 @@ function monitorAutomacoes(forcarTeste) {
 }
 
 
+/**
+ * 582: assinatura da falha conhecida de um job (status + detalhe
+ * normalizado, sem números/datas). Mesma assinatura = mesma
+ * falha já avisada: o monitor não repete o aviso de hora em hora
+ * nem todo dia — só volta a avisar se a falha MUDAR ou depois de
+ * 3 dias. Job que se recupera limpa o registro e uma recaída
+ * avisa na hora.
+ */
+function assinaturaFalha582_(j) {
+  var base = String((j && j.statusText) || '') + '|' + String((j && j.last && j.last.status) || '') + '|' + String((j && j.last && j.last.detalhe) || '');
+  return base.toLowerCase().replace(/\d{4}-\d{2}-\d{2}[t ]\d{2}:\d{2}(:\d{2})?/g, ' ').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 180);
+}
+
 function monitorAutomacoes_(forcarTeste) {
   try {
     if (!notifBool_(APP.PROPERTIES.NOTIFY_AUTOMACAO, NOTIF_DEFAULTS.automacao)) return { ok: true, skipped: true, disabled: true, message: 'Aviso de falha em automação desligado.' };
@@ -4369,6 +4382,14 @@ function monitorAutomacoes_(forcarTeste) {
       refs.forEach(function (x) { var t = Date.parse(x); if (!isNaN(t) && t > maxTs) maxTs = t; });
       if (!maxTs || (agora - maxTs) > 7 * 86400000) delete sent[k];
     });
+    // 582: job fora da lista de problemas se recuperou — limpa o
+    // registro para uma recaída avisar na hora, sem carregar a
+    // supressão da falha antiga.
+    var idsProblema582 = {};
+    jobs.forEach(function (j) { idsProblema582[j.id] = true; });
+    var limpou582 = false;
+    Object.keys(sent).forEach(function (k) { if (!idsProblema582[k]) { delete sent[k]; limpou582 = true; } });
+    if (limpou582 && !forcarTeste) { try { props.setProperty('AUTO_ALERT_SENT', JSON.stringify(sent)); } catch (eLimpa582) {} }
     var novos = forcarTeste ? jobs : jobs.filter(function (j) {
       var rec = sent[j.id];
       var pendTg = canais.tg && !recCanal(rec, 'telegram');
@@ -4377,6 +4398,14 @@ function monitorAutomacoes_(forcarTeste) {
       if (rec && typeof rec === 'object' && rec.attemptAt && !recCanal(rec, 'telegram') && !recCanal(rec, 'email')) {
         var ta = Date.parse(rec.attemptAt);
         if (!isNaN(ta) && (agora - ta) < 6 * 3600000) return false;
+      }
+      // 582: mesma falha conhecida já avisada — silêncio por 3
+      // dias (não "toda hora" nem todo dia). Falha diferente
+      // (assinatura nova) avisa; o teto de 1×/dia por canal acima
+      // continua valendo para a primeira notificação.
+      if (rec && typeof rec === 'object' && rec.assinatura582 && rec.assinatura582 === assinaturaFalha582_(j)) {
+        var ultimoAviso582 = Math.max(Date.parse(rec.telegram || '') || 0, Date.parse(rec.email || '') || 0);
+        if (ultimoAviso582 && (agora - ultimoAviso582) < 72 * 3600000) return false;
       }
       return true;
     });
@@ -4421,7 +4450,7 @@ function monitorAutomacoes_(forcarTeste) {
           'Impacto: <b>' + esc_(impactoMap[j.id] || 'automação parada') + '</b>';
       }).join('\n\n');
       var texto = tagTeste + '🛠️ <b>FALHA EM AUTOMAÇÃO</b>\n\n<b>' + lista.length + ' job' + (lista.length === 1 ? '' : 's') + '</b> com problema\n\n' +
-        blocos + '\n\nDemais automações: <b>' + demais + '</b>\n\n👉 ' + acao + ' Aviso no máximo 1×/dia por job.';
+        blocos + '\n\nDemais automações: <b>' + demais + '</b>\n\n👉 ' + acao + ' Falha conhecida não repete: novo aviso só se ela mudar ou após 3 dias.';
       var secoes = lista.map(function (j) {
         return emailCard_(j.nome, emailLinhas_([['Última execução', ultimaTxt(j)], ['Impacto', impactoMap[j.id] || 'automação parada'], ['Situação', atrasoTxt(j)]]));
       }).join('') + '<div style="margin-top:14px;">' + emailCard_('Demais automações', '<div style="font-size:18px;font-weight:800;color:' + EMAIL_MENSAL.COR.verde + ';">' + demais + '</div>') + '</div>';
@@ -4431,7 +4460,7 @@ function monitorAutomacoes_(forcarTeste) {
         valor: lista.length + (lista.length === 1 ? ' job' : ' jobs'),
         sub: lista.map(function (j) { return j.nome + ' ' + atrasoTxt(j); }).join(' · '),
         secoes: secoes,
-        acao: acao + ' Aviso no máximo 1×/dia por job.',
+        acao: acao + ' Falha conhecida não repete: novo aviso só se ela mudar ou após 3 dias.',
         cta: 'Abrir Automações', ctaUrl: urlAutomacoes_(), botao: 'Abrir Automações'
       };
       return { texto: texto, opts: opts };
@@ -4461,6 +4490,7 @@ function monitorAutomacoes_(forcarTeste) {
         lista.forEach(function (j) {
           var atual = sent[j.id] && typeof sent[j.id] === 'object' ? sent[j.id] : {};
           if (ok) atual[canal] = agoraIso; else atual.attemptAt = agoraIso;
+          atual.assinatura582 = assinaturaFalha582_(j);
           sent[j.id] = atual;
         });
       };
@@ -5974,6 +6004,10 @@ function garantirTriggersDashboard_() {
   // Backup também: sem isto, gatilho de backup removido só voltava ao
   // abrir a aba Automações, e o backup diário parava em silêncio.
   try { garantirTriggerBackup_(); } catch (eBackupDash) { console.warn('Trigger de backup: ' + eBackupDash.message); }
+  // 590: a coleta horaria da divida Aave se autorrepara na
+  // abertura (como backup/monitor) — sem isso, gatilho perdido
+  // deixava a estimativa velha para sempre.
+  try { garantirTriggerAaveDebt_(); } catch (eAaveDash590) { console.warn('Trigger Aave: ' + eAaveDash590.message); }
   try { props.setProperty('TRIGGERS_CHECKED_AT', String(Date.now())); } catch (e) {}
   return true;
 }
@@ -6468,12 +6502,18 @@ function aquecerDashboard(manual) {
     _aquecimentoSemNotif = true;
     try { getDashboardData(true); } finally { _aquecimentoSemNotif = false; }
     var dur = Date.now() - t0;
+    // 591: registra a execucao tambem na planilha (Execucoes), para o
+    // status refletir a ultima execucao real mesmo se a escrita de
+    // propriedade atrasar; o write-back do loader (591) persiste o
+    // DASH_WARM_STATUS nas propriedades do projeto do usuario.
+    try { registrarExecucao_('job', 'aquecimento', 'ok', 'Caches precomputados para a primeira abertura.', '', dur); } catch (eReg) {}
     try { props_().setProperty('DASH_WARM_AT', String(Date.now())); } catch (e) {}
     try { props_().setProperty('DASH_WARM_STATUS', JSON.stringify({ when: new Date().toISOString(), status: 'ok', detalhe: 'Caches precomputados para a primeira abertura.', duracaoMs: dur })); } catch (eS) {}
     try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eC) {}
     return { ok: true, status: 'ok', detalhe: 'Caches precomputados para a primeira abertura.', ms: dur };
   } catch (e) {
     var durErro = Date.now() - t0;
+    try { registrarExecucao_('job', 'aquecimento', 'erro', e.message, '', durErro); } catch (eReg2) {}
     try { props_().setProperty('DASH_WARM_STATUS', JSON.stringify({ when: new Date().toISOString(), status: 'erro', detalhe: e.message, duracaoMs: durErro })); } catch (eS2) {}
     try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eC2) {}
     return { ok: false, status: 'erro', detalhe: e.message, ms: durErro };
@@ -12288,7 +12328,91 @@ function xlsxBlob_(ss) {
   return null;
 }
 
-/** Código do projeto: API ou, se falhar, o repositório público. */
+/**
+ * 581: código para o backup. No modelo clássico, os arquivos do
+ * próprio projeto (API) ou o repositório público. No modelo
+ * SLCore o projeto do usuário só tem o loader fino — exigir os
+ * arquivos completos dele reprovava todo backup ("código
+ * incompleto"). No SLCore o código vem da BIBLIOTECA servida
+ * (Apps Script API, na versão do pin instalado) ou, sem API, da
+ * tag pública da versão instalada; junto vão os arquivos do
+ * loader e um codigo-referencia.json (libraryId, pin, versão e
+ * impressões digitais) que permite reinstalar o código exato.
+ * O restore usa dados.json — o código é reprodutibilidade, e a
+ * falta dele nunca pode derrubar o backup dos dados.
+ */
+function blobsDeArquivosApi581_(arquivosApi, prefixo) {
+  var blobs = [];
+  (arquivosApi || []).forEach(function (f) {
+    if (!f || f.source === undefined) return;
+    var ext = f.type === 'HTML' ? '.html' : f.type === 'JSON' ? '.json' : '.js';
+    var nome = f.type === 'JSON' ? 'appsscript.json' : String(f.name || '') + ext;
+    blobs.push(Utilities.newBlob(String(f.source || ''), 'text/plain', (prefixo || '') + nome));
+  });
+  return blobs;
+}
+function codigoCompleto581_(blobs) {
+  var nomes = (blobs || []).map(function (b) { return String(b.getName() || '').toLowerCase(); });
+  return ['code', 'dashboard', 'email', 'cotacao', 'gravahistoricomensal', 'appsscript'].every(function (pre) {
+    return nomes.some(function (n) { return n.indexOf(pre) === 0; });
+  });
+}
+function codigoBackup581_() {
+  var mig581 = { migrado: false, pin: 0 };
+  try { mig581 = migrado562_(); } catch (eMig581) {}
+  if (mig581 && mig581.migrado) {
+    var instalada581 = null;
+    try { instalada581 = bibliotecaInstalada514_(); } catch (eInst581) {}
+    var man581 = null;
+    try { man581 = manifestoUpgrade495_(); } catch (eMan581) {}
+    var libraryId581 = (instalada581 && instalada581.libraryId) || (man581 && man581.libraryId) || '';
+    var pin581 = Number((instalada581 && instalada581.pin) || mig581.pin || 0);
+    var blobs581 = [];
+    var fonte581 = 'referencia';
+    // 1) conteúdo servido da biblioteca no pin instalado (fonte da verdade)
+    if (libraryId581 && pin581 > 0) {
+      try {
+        var conteudoLib581 = scriptApi_('GET', 'projects/' + encodeURIComponent(libraryId581) + '/content?versionNumber=' + encodeURIComponent(pin581));
+        var blobsLib581 = blobsDeArquivosApi581_((conteudoLib581 && conteudoLib581.files) || [], '');
+        if (codigoCompleto581_(blobsLib581)) { blobs581 = blobsLib581; fonte581 = 'biblioteca-api'; }
+      } catch (eLib581) {}
+    }
+    // 2) tag pública da versão instalada (nunca a main, que pode ser outra versão)
+    if (fonte581 === 'referencia') {
+      try {
+        var lista581 = ['Code.gs', 'Cotacao.gs', 'Dashboard.html', 'Email.gs', 'GravaHistoricoMensal.gs', 'appsscript.json'];
+        var blobsTag581 = [];
+        for (var ti581 = 0; ti581 < lista581.length; ti581++) {
+          var r581 = UrlFetchApp.fetch('https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/v' + APP.VERSION + '/src/' + lista581[ti581], { muteHttpExceptions: true });
+          if (r581.getResponseCode() !== 200) { blobsTag581 = []; break; }
+          blobsTag581.push(Utilities.newBlob(r581.getContentText(), 'text/plain', lista581[ti581]));
+        }
+        if (codigoCompleto581_(blobsTag581)) { blobs581 = blobsTag581; fonte581 = 'github-tag'; }
+      } catch (eTag581) {}
+    }
+    // 3) loader do projeto hospedeiro (a "portinha" que aponta para a biblioteca)
+    try {
+      var host581 = hostScriptId213_();
+      if (host581) {
+        var conteudoHost581 = scriptApi_('GET', 'projects/' + encodeURIComponent(host581) + '/content');
+        blobsDeArquivosApi581_((conteudoHost581 && conteudoHost581.files) || [], 'loader/').forEach(function (b) { blobs581.push(b); });
+      }
+    } catch (eHost581) {}
+    var hash581 = '';
+    if (man581 && man581.libraryHash && Number(man581.libraryVersion) === pin581 && man581.version === APP.VERSION) hash581 = man581.libraryHash;
+    if (!hash581 && libraryId581 && pin581 > 0) { try { hash581 = hashBibliotecaServida514_(libraryId581, pin581) || ''; } catch (eHash581) {} }
+    var referencia581 = {
+      app: 'satoshi-ledger', modelo: 'slcore', version: APP.VERSION,
+      libraryId: libraryId581, pin: pin581, libraryHash: hash581,
+      loaderFingerprint: (man581 && man581.loaderFingerprint) || '', fonte: fonte581
+    };
+    blobs581.push(Utilities.newBlob(JSON.stringify(referencia581, null, 2), 'application/json', 'codigo-referencia.json'));
+    return { blobs: blobs581, referencia: referencia581 };
+  }
+  return { blobs: blobsCodigo_(), referencia: null };
+}
+
+/** Código do projeto clássico: API ou, se falhar, o repositório público. */
 function blobsCodigo_() {
   try {
     var id = ScriptApp.getScriptId();
@@ -12298,12 +12422,12 @@ function blobsCodigo_() {
     });
     if (resp.getResponseCode() === 200) {
       var arquivos = (JSON.parse(resp.getContentText()).files || []).filter(function (f) { return f.source !== undefined; });
-      if (arquivos.length) {
-        return arquivos.map(function (f) {
-          var ext = f.type === 'HTML' ? '.html' : f.type === 'JSON' ? '.json' : '.js';
-          return Utilities.newBlob(String(f.source || ''), 'text/plain', f.name + ext);
-        });
-      }
+      // 581: projeto só com loader (SLCore) NÃO é código clássico —
+      // devolver os arquivos do loader aqui fazia o validador
+      // reprovar o backup. Sem os arquivos completos, cai para o
+      // caminho SLCore/repositório em codigoBackup581_.
+      var blobsApi581 = blobsDeArquivosApi581_(arquivos, '');
+      if (codigoCompleto581_(blobsApi581)) return blobsApi581;
     }
   } catch (e) {}
 
@@ -12312,7 +12436,7 @@ function blobsCodigo_() {
       'GravaHistoricoMensal.gs', 'appsscript.json'];
     var blobs = [];
     for (var i = 0; i < lista.length; i++) {
-      var r = UrlFetchApp.fetch('https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/main/src/' + lista[i], { muteHttpExceptions: true });
+      var r = UrlFetchApp.fetch('https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/v' + APP.VERSION + '/src/' + lista[i], { muteHttpExceptions: true });
       if (r.getResponseCode() !== 200) return [];
       blobs.push(Utilities.newBlob(r.getContentText(), 'text/plain', lista[i]));
     }
@@ -12328,15 +12452,18 @@ function zipDoDia_(ss) {
   var blobs = [];
   blobs.push(Utilities.newBlob(JSON.stringify(dados), 'application/json', 'dados.json'));
   blobs.push(Utilities.newBlob(JSON.stringify(propriedadesBackup_(), null, 2), 'application/json', 'propriedades.json'));
+  var codigo581 = codigoBackup581_();
   blobs.push(Utilities.newBlob(JSON.stringify({
     app: 'satoshi-ledger',
     version: APP.VERSION,
     createdAt: new Date().toISOString(),
-    sheets: Object.keys(dados)
+    sheets: Object.keys(dados),
+    modelo581: codigo581.referencia ? 'slcore' : 'classico',
+    pin581: codigo581.referencia ? codigo581.referencia.pin : 0
   }), 'application/json', 'backup-meta.json'));
   // XLSX é opcional e a conversão do Drive pode demorar; o restore usa dados.json.
   var xlsx = null;
-  blobsCodigo_().forEach(function (b) { blobs.push(b); });
+  codigo581.blobs.forEach(function (b) { blobs.push(b); });
   return Utilities.zip(blobs, BACKUP.ZIP);
 }
 
@@ -12386,12 +12513,14 @@ function validarPropriedadesBackup_(p) {
 function validarConteudoBackup_(blob) {
   var arquivos;
   try { arquivos = Utilities.unzip(blob); } catch (e) { return { ok: false, erro: 'zip corrompido: ' + e.message }; }
-  var dados = null, meta = null, props = null, xlsx = null, codigo = [];
+  var dados = null, meta = null, props = null, xlsx = null, codigo = [], referencia581 = null, loader581 = [];
   arquivos.forEach(function (b) {
     var n = String(b.getName() || '');
     if (n === 'dados.json') { try { dados = JSON.parse(b.getDataAsString()); } catch (e) {} }
     else if (n === 'propriedades.json') { try { props = JSON.parse(b.getDataAsString()); } catch (e) {} }
     else if (n === 'backup-meta.json') { try { meta = JSON.parse(b.getDataAsString()); } catch (e) {} }
+    else if (n === 'codigo-referencia.json') { try { referencia581 = JSON.parse(b.getDataAsString()); } catch (e) {} }
+    else if (n.indexOf('loader/') === 0) { loader581.push(n); }
     else if (/\.xlsx$/i.test(n)) xlsx = b;
     else if (/\.(gs|js|html)$/i.test(n) || /^appsscript\.json$/i.test(n)) {
       var txt = String(b.getDataAsString() || '');
@@ -12470,8 +12599,21 @@ function validarConteudoBackup_(blob) {
   }
   var obrigatoriosCodigo = ['Code', 'Dashboard', 'Email', 'Cotacao', 'GravaHistoricoMensal', 'appsscript'];
   var codigoOk = obrigatoriosCodigo.every(function (prefixo) { return codigo.some(function (n) { return n.toLowerCase().indexOf(prefixo.toLowerCase()) === 0; }); });
-  if (!codigoOk) return { ok: false, erro: 'código incompleto (faltam arquivos obrigatórios)' };
-  return { ok: true, dados: dados, meta: meta, codigo: codigo, xlsx: xlsx ? xlsx.getName() : '' };
+  // 581: backup SLCore — o código completo pode vir da biblioteca
+  // (arquivos acima) ou só referenciado (codigo-referencia.json +
+  // loader), porque o restore usa dados.json e o código exato se
+  // reinstala pela biblioteca no pin registrado. A referência só
+  // vale íntegra: modelo slcore, versão = meta, pin > 0, libraryId
+  // válido e hashes, quando presentes, em SHA-256.
+  var refOk581 = false;
+  if (referencia581 && referencia581.modelo === 'slcore' && meta && referencia581.version === meta.version &&
+      Number(referencia581.pin) > 0 && Math.floor(Number(referencia581.pin)) === Number(referencia581.pin) &&
+      /^[A-Za-z0-9_-]{20,}$/.test(String(referencia581.libraryId || '')) &&
+      (!referencia581.libraryHash || /^[0-9a-f]{64}$/.test(String(referencia581.libraryHash))) &&
+      (!referencia581.loaderFingerprint || /^[0-9a-f]{64}$/.test(String(referencia581.loaderFingerprint))) &&
+      loader581.some(function (n) { return /appsscript\.json$/i.test(n); })) refOk581 = true;
+  if (!codigoOk && !refOk581) return { ok: false, erro: 'código incompleto (faltam arquivos obrigatórios)' };
+  return { ok: true, dados: dados, meta: meta, codigo: codigo, codigoModo581: codigoOk ? 'completo' : 'slcore-referencia', xlsx: xlsx ? xlsx.getName() : '' };
 }
 
 /** Remove o zip de hoje (para não duplicar quando roda duas vezes). */
@@ -12775,14 +12917,32 @@ function parseChangelogNovidades_(md, limite) {
   var linhas = String(md || '').split(/\r?\n/);
   function fechar571_() {
     if (!atual) return;
-    // 571: cabecalho sem titulo ganha o titulo da primeira frase do
-    // primeiro item; entrada sem itens (cabecalho vazio) e ignorada.
+    // 571+589: cabecalho sem titulo ganha o titulo da primeira
+    // frase COMPLETA do primeiro item (sem corte no meio), e essa
+    // frase sai do item — titulo e primeiro bullet nao duplicam.
     if (!atual.t && atual.b.length) {
       var primeira = atual.b[0];
       var corte = primeira.indexOf('. ');
-      atual.t = limparLinhaChangelog_(corte > 12 ? primeira.slice(0, corte + 1) : primeira.slice(0, 80));
+      if (corte > 12) {
+        atual.t = limparLinhaChangelog_(primeira.slice(0, corte + 1));
+        var resto589 = primeira.slice(corte + 2).trim();
+        if (resto589) atual.b[0] = resto589; else atual.b.shift();
+      } else {
+        atual.t = limparLinhaChangelog_(primeira);
+        atual.b.shift();
+      }
     }
-    if (atual.v && atual.t && atual.b.length) entradas.push(atual);
+    // 589: titulo de cabecalho repetido no inicio do primeiro item
+    // sai do item ("Versao nunca publicada: o numero..." com titulo
+    // "Versao nunca publicada" vira so o restante da frase).
+    if (atual.t && atual.b.length && atual.b[0].indexOf(atual.t) === 0) {
+      var restoTitulo589 = atual.b[0].slice(atual.t.length).replace(/^\s*[:—–-]\s*/, '').trim();
+      if (restoTitulo589) atual.b[0] = restoTitulo589.charAt(0).toUpperCase() + restoTitulo589.slice(1);
+      else atual.b.shift();
+    }
+    // 589: titulo derivado do unico item mantem a entrada (o
+    // item vira o titulo, sem duplicar nem sumir a versao).
+    if (atual.v && atual.t) entradas.push(atual);
     atual = null;
   }
   for (var i = 0; i < linhas.length; i++) {
@@ -12804,7 +12964,7 @@ function parseChangelogNovidades_(md, limite) {
     var item = linha.match(/^\s*-\s+(.+?)\s*$/);
     if (item) {
       var texto = limparLinhaChangelog_(item[1]);
-      if (texto && atual.b.length < 6) atual.b.push(texto.length > 240 ? texto.slice(0, 239).replace(/\s+\S*$/, '') + '…' : texto);
+      if (texto && atual.b.length < 16) atual.b.push(texto.length > 240 ? texto.slice(0, 239).replace(/\s+\S*$/, '') + '…' : texto);
       continue;
     }
     // Linha de continuacao de item quebrado no arquivo (indentada):
@@ -12837,7 +12997,7 @@ function parseChangelogNovidades_(md, limite) {
 function novidadesRecentes(force) {
   exigirDonoWeb_();
   var cache = CacheService.getScriptCache();
-  var chave = 'novidades_changelog_v4_571'; // 571: parser novo, cache antigo nao vale
+  var chave = 'novidades_changelog_v5_589'; // 571: parser novo, cache antigo nao vale
   if (!force) {
     try {
       var emCache = cache.get(chave);
@@ -13878,6 +14038,13 @@ function backupSegurancaUpgrade_() {
 /** Baixa o público, faz backup e aplica no projeto; tenta publicar a implantação /exec. */
 function aplicarUpgrade() {
   exigirDonoWeb_();
+  // 586: no modelo SLCore quem troca o pin é o atualizador
+  // hospedado — o caminho clássico (gravar arquivos completos no
+  // projeto) destruiria o loader. Recusa explícita; o cliente
+  // abre o atualizador.
+  try {
+    if (migrado562_().migrado) return { ok: false, hosted586: true, message: 'Este dashboard usa o modelo SLCore: a atualização é feita pelo atualizador, sem gravar arquivos no seu projeto.' };
+  } catch (e586) {}
   var check = verificarUpgrade();
   // 577: verificacao degradada nao vira "ja esta na ultima versao"
   // nem tenta baixar do GitHub fora do ar — devolve o motivo.
