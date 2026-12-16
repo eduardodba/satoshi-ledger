@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.98',
+  VERSION: '4.5.99',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -12728,6 +12728,7 @@ function verificarUpgrade(force) {
         cached218.hostedUpdaterUrl = h495c.hostedUpdaterUrl;
         cached218.hostedVersion = h495c.hostedVersion;
         cached218.hostedNotes = h495c.hostedNotes;
+        cached218.hostedMotivo = h495c.hostedMotivo || '';
         return cached218;
       }
     } catch (eCache218) {}
@@ -12750,6 +12751,7 @@ function verificarUpgrade(force) {
     hostedUpdaterUrl: hostedUpgrade495_().hostedUpdaterUrl,
     hostedVersion: hostedUpgrade495_().hostedVersion,
     hostedNotes: hostedUpgrade495_().hostedNotes,
+    hostedMotivo: hostedUpgrade495_().hostedMotivo || '',
     notes: changelogRecente_(latest),
     repo: 'https://github.com/eduardodba/satoshi-ledger-guia',
     checkedAt: new Date().toISOString()
@@ -12776,15 +12778,15 @@ function manifestoUpgrade495_() {
   } catch (e495) { return null; }
 }
 function hostedUpgrade495_() {
-  var vazio = { hostedAvailable: false, hostedUpdaterUrl: '', hostedVersion: '', hostedNotes: '' };
+  var vazio = { hostedAvailable: false, hostedUpdaterUrl: '', hostedVersion: '', hostedNotes: '', hostedMotivo: '' };
   try {
     // Na biblioteca (SL_CTX com deploymentId) o fluxo hospedado já é o
     // infoUpgrade/faixa; aqui só o standalone precisa da migração.
-    if (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.deploymentId) return vazio;
+    if (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.deploymentId) { vazio.hostedMotivo = 'biblioteca'; return vazio; }
     var man = manifestoUpgrade495_();
-    if (!man) return vazio;
+    if (!man) { vazio.hostedMotivo = 'sem-manifesto'; return vazio; }
     var dep = deploymentIdAtual_();
-    if (!dep) return vazio;
+    if (!dep) { vazio.hostedMotivo = 'sem-deployment'; return vazio; }
     return {
       hostedAvailable: true,
       hostedUpdaterUrl: UPGRADE_HOSTED_URL_ + '?scriptId=' + encodeURIComponent(ScriptApp.getScriptId()) + '&deploymentId=' + encodeURIComponent(dep),
@@ -12884,8 +12886,13 @@ function scriptApi_(method, path, payload) {
 }
 
 function deploymentIdAtual_() {
+  // 500: implantação HEAD devolve URL /dev em getService().getUrl() —
+  // a regex antiga (só /exec) retornava '' e o cartão de ativação
+  // sumia em produção (HEAD), embora aparecesse em teste (versionada).
   try {
     var url = ScriptApp.getService().getUrl() || '';
+    var id500 = deploymentIdDeUrl497_(url);
+    if (id500) return id500;
     var m = url.match(/\/macros\/s\/([A-Za-z0-9_-]+)\/exec/);
     return m ? m[1] : '';
   } catch (e) { return ''; }
@@ -13321,7 +13328,7 @@ function parteDeployment222_(force) {
       apiDetalhe: api && !api.ok ? (api.detalhe || '') : '',
       probeHttp: probe && probe.http ? probe.http : 0,
       scriptId: scriptId, deploymentId: hostDeploymentId213_(),
-      versoesProjeto: contarVersoesProjeto236_(),
+      versoesProjeto: (function () { var v502 = contarVersoesProjeto236_(); var dv502 = Number(api && api.versionNumber || 0) || 0; if (v502 && v502.ok && api && api.ok && !dv502) { v502.modoHead = true; v502.alerta = false; v502.critico = false; } return v502; })(),
       updaterUrl: (typeof UPGRADE_HOSTED_URL_ !== 'undefined' ? UPGRADE_HOSTED_URL_ : ''),
       url: hostServiceUrl213_(),
       editorUrl: scriptId ? ('https://script.google.com/home/projects/' + scriptId + '/edit') : ''

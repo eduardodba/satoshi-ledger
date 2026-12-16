@@ -21,6 +21,12 @@ a regra vale de 2.67 em diante.
 
 ---
 
+## 4.5.99 · 16/12/2026 — Ativação da atualização automática para todos
+
+- A ativação da atualização automática foi corrigida para quem está na versão HEAD.
+- Bolinhas do gráfico de preço ficaram maiores.
+- A atualização automática funciona sem consumir versões numeradas.
+
 ## 4.5.98 · 16/12/2026 — Prévia de fim de semana e versão no rodapé
 
 - A prévia de compra ou venda em sábado, domingo ou feriado mostra o câmbio como PTAX do último dia útil (por exemplo, “câmbio PTAX de 11/12”), sem tratar esse câmbio confirmado como provisório.
