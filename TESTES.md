@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 16/12/2026
-**Versão alvo:** 4.6.25
+**Versão alvo:** 4.6.26
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -201,6 +201,9 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.6.25-01 | P1 | Recaída após recuperação avisa na hora (596) | Job único falha, recupera (monitor sem problemas) e recai com a mesma falha em menos de 3 dias | A recaída gera aviso novo na hora; falha contínua sem recuperação continua silenciada por 3 dias; backup mantém o teto de 1 aviso/dia |
 | R-4.6.25-02 | P1 | Segurança e status isolados por usuário no SLCore (597) | Dois dashboards SLCore no mesmo pin: um "Somente eu", outro publicado para qualquer pessoa | Cada um mostra o próprio acesso (nunca o "Somente eu" do outro); o status de automações de um não aparece no outro |
 | R-4.6.25-03 | P2 | Novidades sem salto de versão (598) | Sobre → Novidades; conferir a sequência 4.6.25 → 4.6.18 | Topo é a 4.6.25; a 4.6.21 aparece como "versão nunca publicada" (consolidada na 4.6.22), sem salto sem explicação |
+| R-4.6.26-01 | P1 | Botão Atualizar no SLCore abre o atualizador (599) | Dashboard SLCore pin 32 → Atualizações → Atualizar agora | O atualizador abre (sem o erro "Não consegui obter o endereço do atualizador") e conclui em "Atualizado com sucesso" |
+| R-4.6.26-02 | P1 | Atualização automática de madrugada (600) | Chavinha ligada, versão nova publicada; aguardar o gatilho das 03:17 (ou executar o handler no editor) | Dashboard acorda na versão nova sem clique e sem aviso; "Voltar para a versão anterior" disponível; com a chavinha desligada, nada atualiza sozinho |
+| R-4.6.26-03 | P2 | Verificar atualizações mostra a faixa (601) | Versão nova publicada; Configurações → Atualizações → Verificar atualizações | A faixa "Nova versão disponível" aparece no topo na hora, mesmo sem atualizar agora |
 
 ---
 

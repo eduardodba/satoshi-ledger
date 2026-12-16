@@ -10487,6 +10487,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.26',d:'16/12',t:'Atualização de madrugada e botão Atualizar corrigido',b:['Com a atualização automática ligada, o dashboard se atualiza sozinho de madrugada para a versão nova — sem você precisar clicar. Se algo falhar, ele volta sozinho para a versão anterior.','Correção importante: o botão Atualizar agora de quem já usa o modelo novo (SLCore) podia mostrar o erro "Não consegui obter o endereço do atualizador". Agora ele abre o atualizador normalmente.','Ao verificar atualizações e encontrar uma versão nova, a faixa no topo do dashboard aparece na hora.']},
     {v:'4.6.25',d:'16/12',t:'Aviso de falha que volta após a recuperação e dados isolados por usuário',b:['Correção importante: se uma automação falhar, voltar a funcionar e falhar de novo, o aviso chega na hora — antes, uma falha repetida logo depois da recuperação podia ficar sem aviso.','A conferência de segurança e o status das automações agora ficam totalmente isolados por usuário no modelo novo (SLCore): o resultado de um usuário nunca aparece para outro.']},
     {v:'4.6.24',d:'16/12',t:'Rentabilidade mensal sem mês destacado ao abrir',b:['Na Rentabilidade mensal, nenhum mês aparece selecionado ao abrir o dashboard — a borda roxa de destaque saiu do mês atual. Tocar em um mês continua funcionando como antes.','O backup agora mostra só como foi a última execução (ok ou erro), sem o selo de falhas intermitentes depois de um backup bem-sucedido, e o aviso de falha de backup chega no máximo uma vez por dia.']},
     {v:'4.6.23',d:'16/12',t:'Backup de volta no modelo novo e atualização mais clara',b:[
@@ -11998,6 +11999,13 @@ let _settingsPrefetched = false;
   // versão atual e o estado pelo verificador clássico.
   var _upgradeInfo230=null;
   function desfazerUpgradeUI230_(){
+    // 600: volta de uma atualização de madrugada é feita aqui
+    // mesmo (troca de pin pelo servidor), sem abrir o atualizador.
+    if(_upgradeInfo230&&_upgradeInfo230.autoRollback600){
+      toast('Voltando para a versão anterior…','ok');
+      gas('desfazerAutoUpdate600').then(function(){ recarregarDashboard560_(); }).catch(function(e){ toast('Não consegui voltar agora: '+String((e&&e.message)||e),'error'); });
+      return;
+    }
     const u=_upgradeInfo230&&_upgradeInfo230.updaterUrl;
     if(u){ window.open(u+(u.indexOf('?')>=0?'&':'?')+'intent=rollback','_blank'); }
   }
@@ -12058,12 +12066,15 @@ let _settingsPrefetched = false;
     // aparece logo apos o update, sem depender do estado do boot.
     // 561: a reconferencia roda na primeira abertura da aba e no
     // manual; reabrir a aba nao re-verifica nem repinta.
-    if(window.__slUpgradeReady){ if(force===true||!window.__slUpdTab561){window.__slUpdTab561=1; if(window.__slUpgradeRecheck230)window.__slUpgradeRecheck230();} return; }
+    if(window.__slUpgradeReady){ if(force===true||!window.__slUpdTab561){window.__slUpdTab561=1; if(window.__slUpgradeRecheck230)window.__slUpgradeRecheck230(); try{ if(window.__slSincronizarFaixa601_)window.__slSincronizarFaixa601_(force===true); }catch(e601){} } return; }
     if(force!==true&&_upgradeCache){renderUpdatesTab561_(_upgradeCache);return;}
     if(!sec.dataset.carregado561)sec.innerHTML='<div class="empty">Verificando…</div>';
     try{
       const r=await gas('verificarUpgrade',force===true);
       renderUpdatesTab561_(r);
+      // 601: verificou e achou versão nova -> a faixa do topo
+      // aparece sincronizada na hora, mesmo sem atualizar agora.
+      try{ if(window.__slSincronizarFaixa601_)window.__slSincronizarFaixa601_(force===true); }catch(e601b){}
     }catch(e){sec.innerHTML='<div class="empty">Não foi possível verificar agora: '+esc(e.message||e)+'</div><button type="button" class="soft-btn upd-check-btn" onclick="loadUpdatesTab213_(true)">Verificar atualizações</button>'}
   }
   function renderSharingStatus_(){
@@ -12892,7 +12903,7 @@ let _settingsPrefetched = false;
   // 508: chavinha da atualização automática (padrão Notificações).
   function cartaoAutoUpdate508_(r){
     const au=(r&&r.autoUpdate508)||{};const migrado=!!au.migrado;const ligado=migrado?au.ativo!==false:false;
-    const desc=!migrado?'Desligada. Ligue para ativar: você autoriza uma vez e as atualizações chegam com um clique, no mesmo link do dashboard. Seus dados não são tocados.':(ligado?'Ligada. Quando houver versão nova, a faixa aparece no topo e você atualiza com um clique aqui.':'Desligada. A faixa de nova versão não aparece; você ainda pode verificar e atualizar manualmente aqui embaixo.');
+    const desc=!migrado?'Desligada. Ligue para ativar: você autoriza uma vez e, de madrugada, o dashboard se atualiza sozinho para a versão nova. Seus dados não são tocados.':(ligado?'Ligada. De madrugada, o dashboard se atualiza sozinho para a versão nova, sem você precisar clicar. Se algo falhar, ele volta sozinho para a versão anterior.':'Desligada. Nada atualiza sozinho; quando houver versão nova, você atualiza pelo botão Atualizar agora aqui embaixo.');
     return '<div class="upgrade-available" style="margin-top:14px"><h4>Atualização automática</h4><label class="nt-row" for="autoUpdate508Tg"><span class="nt-info"><b>'+(ligado?'Ativada':'Desativada')+'</b><em>'+desc+'</em></span><input type="checkbox" class="nt-sw" id="autoUpdate508Tg"'+(ligado?' checked':'')+' onchange="alternarAutoUpdate508_(this)"><span class="nt-track"></span></label></div>';
   }
   function alternarAutoUpdate508_(el){
@@ -12906,7 +12917,7 @@ let _settingsPrefetched = false;
   function atualizarAgora586_(btn){
     var r586=_upgradeCache||_upgradeInfo230||{};
     var migrado586=!!(r586.autoUpdate508&&r586.autoUpdate508.migrado);
-    if(migrado586||r586.hostedAvailable||r586.hostedUpdaterUrl){abrirAtualizador495(btn);return;}
+    if(migrado586||r586.hostedAvailable||r586.hostedUpdaterUrl||r586.updaterUrl){abrirAtualizador495(btn);return;}
     aplicarUpgradeUI();
   }
   function abrirAtualizador495(btn){
@@ -12947,17 +12958,22 @@ let _settingsPrefetched = false;
     if(frame495)frame495.addEventListener('load',function(){ if(frame495.getAttribute('src')) fecharPreAberta503(); });
     var closeBtn495=ov.querySelector('#updClose495'); if(closeBtn495)closeBtn495.addEventListener('click',fechar495);
     function iniciar495(r){
-      if(!r||!r.hostedUpdaterUrl){ erro495('Não consegui obter o endereço do atualizador. Toque em “Verificar atualizações” e tente de novo.'); return; }
-      urlDireta495=r.hostedUpdaterUrl+'&theme='+tema;
+      // 599: o endereço pode vir em hostedUpdaterUrl ou em
+      // updaterUrl (caminho SLCore) — os dois apontam para o
+      // mesmo atualizador; exigir só o primeiro quebrava o
+      // clique de quem já estava no SLCore.
+      var url495=r&&(r.hostedUpdaterUrl||r.updaterUrl);
+      if(!url495){ erro495('Não consegui obter o endereço do atualizador. Toque em “Verificar atualizações” e tente de novo.'); return; }
+      urlDireta495=url495+'&theme='+tema;
       if(direct495)direct495.href=urlDireta495;
-      if(frame495)frame495.src=r.hostedUpdaterUrl+'&embedded=1&theme='+tema;
+      if(frame495)frame495.src=url495+'&embedded=1&theme='+tema;
       setTimeout(function(){
         if(ready495)return;
         erro495('O atualizador não respondeu dentro do dashboard. Use o link “Abrir o atualizador em nova aba” abaixo para concluir a ativação.');
       },15000);
     }
     var rCache495=_upgradeCache||_upgradeInfo230;
-    if(rCache495&&rCache495.hostedUpdaterUrl){ iniciar495(rCache495); return; }
+    if(rCache495&&(rCache495.hostedUpdaterUrl||rCache495.updaterUrl)){ iniciar495(rCache495); return; }
     // Sem URL em cache (ex.: aba aberta antes da verificação):
     // busca fresca e só então decide — erro continua visível.
     gas('verificarUpgrade',true).then(function(rr){

@@ -1,3 +1,9 @@
+## 4.6.26 — Atualização de madrugada e botão Atualizar corrigido
+
+- Com a atualização automática ligada, o dashboard se atualiza sozinho de madrugada para a versão nova — sem você precisar clicar. Se algo falhar, ele volta sozinho para a versão anterior.
+- Correção importante: o botão Atualizar agora de quem já usa o modelo novo (SLCore) podia mostrar o erro "Não consegui obter o endereço do atualizador". Agora ele abre o atualizador normalmente.
+- Ao verificar atualizações e encontrar uma versão nova, a faixa no topo do dashboard aparece na hora.
+
 ## 4.6.25 — Aviso de falha que volta após a recuperação e dados isolados por usuário
 
 - Correção importante: se uma automação falhar, voltar a funcionar e falhar de novo, o aviso chega na hora — antes, uma falha repetida logo depois da recuperação podia ficar sem aviso.

@@ -1,9 +1,9 @@
 {
-  "version": "4.6.25",
-  "libraryVersion": 32,
+  "version": "4.6.26",
+  "libraryVersion": 33,
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "loaderFingerprint": "0ef909cd0bf8e18f1b5dd5ac8e02089025e283aac96e92add47b5ff30cca571c",
-  "libraryHash": "7abd30412736a5ab9dff4ca30dfaa7db90f15a52167532ea721578703d1750f5",
-  "notes": "Correção importante: se uma automação falhar, voltar a funcionar e falhar de novo, o aviso chega na hora — antes, uma falha repetida logo depois da recuperação podia ficar sem aviso.\nA conferência de segurança e o status das automações agora ficam totalmente isolados por usuário no modelo novo (SLCore): o resultado de um usuário nunca aparece para outro.",
+  "loaderFingerprint": "be5defa44d82e298d27953d3ae6850a8e7e329db80d789e84ee181ce8aeb30b6",
+  "libraryHash": "7249f542333f30a692fd995dfe4fc77e00dc0f6eb7c5c97ec3056646fefccdf1",
+  "notes": "Com a atualização automática ligada, o dashboard se atualiza sozinho de madrugada para a versão nova — sem você precisar clicar. Se algo falhar, ele volta sozinho para a versão anterior.\nCorreção importante: o botão Atualizar agora de quem já usa o modelo novo (SLCore) podia mostrar o erro \"Não consegui obter o endereço do atualizador\". Agora ele abre o atualizador normalmente.\nAo verificar atualizações e encontrar uma versão nova, a faixa no topo do dashboard aparece na hora.",
   "publishedAt": "2026-12-16"
 }

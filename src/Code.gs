@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.25',
+  VERSION: '4.6.26',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -13167,11 +13167,16 @@ function rollbackUpgrade230_() {
     var url230 = UPGRADE_HOSTED_URL_ + '?mode=rollbackInfo&scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId) + '&t=' + Date.now();
     var resp230 = UrlFetchApp.fetch(url230, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
     var j230 = JSON.parse(resp230.getContentText());
-    if (!j230 || !j230.ok) return vazio230;
+    // 599: o endereço do atualizador é determinístico (URL fixa +
+    // scriptId/deploymentId do host) — ele volta mesmo quando a
+    // leitura do rollback falha; sem isso o cliente SLCore ficava
+    // sem endereço e o "Atualizar agora" morria no erro.
+    var urlUpd599 = UPGRADE_HOSTED_URL_ + '?scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId);
+    if (!j230 || !j230.ok) return { hasRollback: false, rollbackVersion: '', updaterUrl: urlUpd599 };
     return {
       hasRollback: !!j230.hasRollback,
       rollbackVersion: String(j230.rollbackVersion || ''),
-      updaterUrl: UPGRADE_HOSTED_URL_ + '?scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId)
+      updaterUrl: urlUpd599
     };
   } catch (e230) { return vazio230; }
 }
@@ -13192,6 +13197,7 @@ function dashboardUrl563_() {
 }
 function verificarUpgrade(force) {
   exigirDonoWeb_();
+  garantirGatilhoNoturno600_();
   var atual = APP.VERSION;
   var chave218 = chaveCache597_('upgrade_check_218_' + atual); // 597: resultado guarda modelo/pin/URL do usuário
   // 577: guarda a ultima verificacao boa como fallback antes de o
@@ -13219,6 +13225,10 @@ function verificarUpgrade(force) {
         cached218.hasRollback = rbCache230.hasRollback;
         cached218.rollbackVersion = rbCache230.rollbackVersion;
         cached218.updaterUrl = rbCache230.updaterUrl;
+        var a600c = lerAuto600_();
+        cached218.autoRollback600 = a600c.hasRollback;
+        cached218.autoUpdate600 = a600c.ultimo;
+        if (a600c.hasRollback) { cached218.hasRollback = true; cached218.rollbackVersion = a600c.rollbackVersion; }
         var h495c = hostedUpgrade495_();
         cached218.hostedAvailable = h495c.hostedAvailable;
         cached218.hostedUpdaterUrl = h495c.hostedUpdaterUrl;
@@ -13270,6 +13280,8 @@ function verificarUpgrade(force) {
     hasRollback: rb230.hasRollback,
     rollbackVersion: rb230.rollbackVersion,
     updaterUrl: rb230.updaterUrl,
+    autoRollback600: lerAuto600_().hasRollback,
+    autoUpdate600: lerAuto600_().ultimo,
     hostedAvailable: hostedUpgrade495_().hostedAvailable,
     hostedUpdaterUrl: hostedUpgrade495_().hostedUpdaterUrl,
     hostedVersion: hostedUpgrade495_().hostedVersion,
@@ -13284,6 +13296,8 @@ function verificarUpgrade(force) {
     repo: 'https://github.com/eduardodba/satoshi-ledger-guia',
     checkedAt: new Date().toISOString()
   };
+  var a600f = lerAuto600_();
+  if (a600f.hasRollback) { resultado218.hasRollback = true; resultado218.rollbackVersion = a600f.rollbackVersion; }
   // 577: resultado degradado nao entra no cache de 10 min — a
   // proxima abertura/manual tenta o GitHub de novo em vez de
   // repetir o outage cacheado.
@@ -13426,7 +13440,23 @@ function hostedUpgrade495_() {
   try {
     // Na biblioteca o fluxo hospedado ja e o infoUpgrade/faixa; aqui
     // so o standalone precisa da migracao. 562: deteccao pelo pin real.
-    if (migrado562_().migrado) { vazio.hostedMotivo = 'biblioteca'; return vazio; }
+    if (migrado562_().migrado) {
+      // 599: usuário SLCore também precisa do endereço do
+      // atualizador aqui — é este campo que o "Atualizar agora"
+      // da aba consome. Antes voltava vazio ("biblioteca") e o
+      // clique morria em "Não consegui obter o endereço do
+      // atualizador" (tela do Eduardo, 4.6.24 pin 31 → 4.6.25).
+      var dep599 = deploymentIdAtual_();
+      var sid599 = (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.scriptId) ? String(SL_CTX.scriptId) : ScriptApp.getScriptId();
+      if (dep599 && sid599) {
+        return {
+          hostedAvailable: true,
+          hostedUpdaterUrl: UPGRADE_HOSTED_URL_ + '?scriptId=' + encodeURIComponent(sid599) + '&deploymentId=' + encodeURIComponent(dep599),
+          hostedVersion: '', hostedNotes: '', hostedMotivo: 'biblioteca'
+        };
+      }
+      vazio.hostedMotivo = 'biblioteca'; return vazio;
+    }
     var man = manifestoUpgrade495_();
     if (!man) { vazio.hostedMotivo = 'sem-manifesto'; return vazio; }
     var dep = deploymentIdAtual_();
@@ -13506,7 +13536,167 @@ function setAutoUpdate508(enabled) {
     props.setProperty(UPGRADE_ALERTS_PROP_, '1');
   }
   try { CacheService.getScriptCache().remove(chaveCache597_('upgrade_check_218_' + APP.VERSION)); } catch (eC508) {}
+  garantirGatilhoNoturno600_();
   return { ok: true, ativo: enabled === true, alertasAtivos: enabled === true };
+}
+
+/** 600: atualização automática de verdade — de madrugada, sem clique.
+ * Com a chavinha ligada, um gatilho diário (~03:17) no projeto do
+ * próprio usuário troca o pin do SLCore para a versão aprovada no
+ * manifesto, com backup antes, conferência de saúde depois e volta
+ * automática se algo falhar. Sem aviso (decisão do Eduardo): o
+ * resultado fica registrado nas propriedades e o "Voltar para a
+ * versão X" continua disponível na aba Atualizações. Com a
+ * chavinha desligada, nada roda sozinho: a atualização é pelo
+ * botão "Atualizar agora", no fluxo de sempre.
+ * A troca usa a Apps Script API com o token do dono (o gatilho roda
+ * como o dono, no projeto dele — escopos script.projects e
+ * script.deployments já estão no manifesto do projeto). Nenhuma
+ * sessão de navegador é necessária. */
+var AUTO600_HANDLER_ = 'atualizarAutomaticoNoturno600';
+var AUTO600_PREV_PROP_ = 'AUTO600_PREV';
+var AUTO600_ULTIMO_PROP_ = 'AUTO600_ULTIMO';
+
+function garantirGatilhoNoturno600_() {
+  try {
+    var ligado = autoUpdate508_() && migrado562_().migrado;
+    var existentes = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === AUTO600_HANDLER_; });
+    if (ligado && !existentes.length) {
+      ScriptApp.newTrigger(AUTO600_HANDLER_).timeBased().everyDays(1).atHour(3).nearMinute(17).create();
+    } else if (!ligado) {
+      existentes.forEach(function (t) { try { ScriptApp.deleteTrigger(t); } catch (eDel600) {} });
+    }
+  } catch (eG600) {}
+}
+
+function lerAuto600_() {
+  var out = { hasRollback: false, rollbackVersion: '', ultimo: null };
+  try {
+    var prevRaw = props_().getProperty(AUTO600_PREV_PROP_);
+    var ultRaw = props_().getProperty(AUTO600_ULTIMO_PROP_);
+    if (ultRaw) out.ultimo = JSON.parse(ultRaw);
+    if (prevRaw) {
+      var prev = JSON.parse(prevRaw);
+      var pinAtual600 = migrado562_().pin;
+      if (prev && Number(prev.paraPin || 0) === pinAtual600 && Number(prev.dePin || 0) > 0 && Number(prev.dePin) !== pinAtual600) {
+        out.hasRollback = true;
+        out.rollbackVersion = String(prev.deVersao || '');
+      }
+    }
+  } catch (eL600) {}
+  return out;
+}
+
+function registrarAuto600_(registro) {
+  try { props_().setProperty(AUTO600_ULTIMO_PROP_, JSON.stringify(registro)); } catch (eR600) {}
+}
+
+function trocarPin600_(scriptId, deploymentId, pinNovo) {
+  var conteudo = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/content');
+  var files = (conteudo && conteudo.files) || [];
+  var achouManifesto = false, achouPin = false;
+  files.forEach(function (f) {
+    if (f.name === 'appsscript' && f.type === 'JSON') {
+      var man = JSON.parse(f.source);
+      var libs = (man.dependencies && man.dependencies.libraries) || [];
+      libs.forEach(function (l) { if (l.userSymbol === 'SLCore') { l.version = String(pinNovo); achouPin = true; } });
+      if (achouPin) { f.source = JSON.stringify(man, null, 2); achouManifesto = true; }
+    }
+    if (f.name === 'Code' && /var LOADER_PIN = \d+;/.test(f.source)) {
+      f.source = f.source.replace(/var LOADER_PIN = \d+;/, 'var LOADER_PIN = ' + pinNovo + ';');
+    }
+  });
+  if (!achouManifesto) throw new Error('Não localizei a biblioteca SLCore no manifesto do projeto.');
+  scriptApi_('PUT', 'projects/' + encodeURIComponent(scriptId) + '/content', { files: files });
+  var dep = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(deploymentId));
+  var cfg = (dep && dep.deploymentConfig) || {};
+  var versaoImplantacao = Number(cfg.versionNumber || 0);
+  var resultado = { versionado: versaoImplantacao > 0, versaoAnterior: versaoImplantacao, versaoNova: versaoImplantacao };
+  if (versaoImplantacao > 0) {
+    var v = scriptApi_('POST', 'projects/' + encodeURIComponent(scriptId) + '/versions', {});
+    var novaVersao = Number(v.versionNumber || 0);
+    if (!novaVersao) throw new Error('Não consegui criar a versão do projeto para a atualização.');
+    scriptApi_('PUT', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(deploymentId), {
+      deploymentConfig: { scriptId: scriptId, versionNumber: novaVersao, manifestFileName: cfg.manifestFileName || 'appsscript', description: cfg.description || 'Satoshi Ledger' }
+    });
+    resultado.versaoNova = novaVersao;
+  }
+  return resultado;
+}
+
+function conferirSaude600_(scriptId, pinEsperado, versaoEsperada) {
+  var esperas = [0, 3, 6, 10, 15];
+  for (var i = 0; i < esperas.length; i++) {
+    if (esperas[i]) { try { Utilities.sleep(esperas[i] * 1000); } catch (eS600) {} }
+    try {
+      var conteudo = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/content');
+      var files = (conteudo && conteudo.files) || [];
+      var pinLido = 0;
+      files.forEach(function (f) {
+        if (f.name === 'appsscript') { try { var man = JSON.parse(f.source); ((man.dependencies && man.dependencies.libraries) || []).forEach(function (l) { if (l.userSymbol === 'SLCore') pinLido = Number(l.version || 0); }); } catch (eM600) {} }
+      });
+      if (pinLido !== pinEsperado) continue;
+      var url = dashboardUrl563_();
+      if (!url) return pinLido === pinEsperado;
+      var resp = UrlFetchApp.fetch(url + '?satoshiVersion=1&t=' + Date.now(), { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'Cache-Control': 'no-cache' } });
+      var j = JSON.parse(resp.getContentText());
+      if (j && j.ok && String(j.version || '') === String(versaoEsperada)) return true;
+    } catch (eC600) {}
+  }
+  return false;
+}
+
+function atualizarAutomaticoNoturno600() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return { ok: false, motivo: 'ocupado' };
+  try {
+    if (!autoUpdate508_()) return { ok: false, motivo: 'desligado' };
+    var m562 = migrado562_();
+    if (!m562.migrado) return { ok: false, motivo: 'classico' };
+    var man = manifestoUpgrade495_();
+    if (!man || !man.version) return { ok: false, motivo: 'sem-manifesto' };
+    if (compararVersoes_(String(man.version), APP.VERSION) <= 0) return { ok: true, motivo: 'atualizado' };
+    var pinAlvo = Number(man.libraryVersion || 0);
+    if (!pinAlvo || pinAlvo <= m562.pin) return { ok: true, motivo: 'atualizado' };
+    var scriptId = (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.scriptId) ? String(SL_CTX.scriptId) : ScriptApp.getScriptId();
+    var deploymentId = deploymentIdAtual_();
+    if (!scriptId || !deploymentId) return { ok: false, motivo: 'sem-implantacao' };
+    try { backupDiario_(); } catch (eBk600) {
+      registrarAuto600_({ ok: false, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: 'backup-falhou: ' + String(eBk600 && eBk600.message || eBk600) });
+      return { ok: false, motivo: 'backup-falhou' };
+    }
+    var troca = null;
+    try {
+      troca = trocarPin600_(scriptId, deploymentId, pinAlvo);
+      if (!conferirSaude600_(scriptId, pinAlvo, String(man.version))) throw new Error('A conferência pós-atualização não confirmou a versão nova.');
+    } catch (eT600) {
+      try { trocarPin600_(scriptId, deploymentId, m562.pin); } catch (eRb600) {}
+      registrarAuto600_({ ok: false, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: 'revertido: ' + String(eT600 && eT600.message || eT600) });
+      return { ok: false, motivo: 'revertido' };
+    }
+    try {
+      props_().setProperty(AUTO600_PREV_PROP_, JSON.stringify({ dePin: m562.pin, paraPin: pinAlvo, deVersao: APP.VERSION, paraVersao: String(man.version), versaoImplantacaoAnterior: troca ? troca.versaoAnterior : 0, quando: new Date().toISOString() }));
+      props_().deleteProperty('UPGRADE_SNOOZE_UNTIL'); props_().deleteProperty('UPGRADE_SNOOZE_VERSION'); props_().deleteProperty('UPGRADE_SNOOZE_PIN');
+    } catch (eP600) {}
+    registrarAuto600_({ ok: true, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: '' });
+    try { CacheService.getScriptCache().remove(chaveCache597_('upgrade_check_218_' + APP.VERSION)); } catch (eCC600) {}
+    return { ok: true, de: APP.VERSION, para: String(man.version) };
+  } finally { try { lock.releaseLock(); } catch (eF600) {} }
+}
+
+function desfazerAutoUpdate600() {
+  exigirDonoWeb_();
+  var prevRaw = props_().getProperty(AUTO600_PREV_PROP_);
+  if (!prevRaw) throw new Error('Não há atualização automática para desfazer.');
+  var prev = JSON.parse(prevRaw);
+  var scriptId = (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.scriptId) ? String(SL_CTX.scriptId) : ScriptApp.getScriptId();
+  var deploymentId = deploymentIdAtual_();
+  if (!scriptId || !deploymentId) throw new Error('Não localizei esta implantação.');
+  trocarPin600_(scriptId, deploymentId, Number(prev.dePin));
+  if (!conferirSaude600_(scriptId, Number(prev.dePin), String(prev.deVersao || ''))) throw new Error('A volta para a versão anterior não foi confirmada; tente de novo em instantes.');
+  try { props_().deleteProperty(AUTO600_PREV_PROP_); } catch (eD600) {}
+  registrarAuto600_({ ok: true, de: String(prev.paraVersao || ''), para: String(prev.deVersao || ''), quando: new Date().toISOString(), motivo: 'desfeito-pelo-usuario' });
+  return { ok: true, versao: String(prev.deVersao || '') };
 }
 
 function setUpgradeAlerts(enabled) {
