@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 16/12/2026
-**Versão alvo:** 4.6.26
+**Versão alvo:** 4.6.27
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -204,6 +204,9 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.6.26-01 | P1 | Botão Atualizar no SLCore abre o atualizador (599) | Dashboard SLCore pin 32 → Atualizações → Atualizar agora | O atualizador abre (sem o erro "Não consegui obter o endereço do atualizador") e conclui em "Atualizado com sucesso" |
 | R-4.6.26-02 | P1 | Atualização automática de madrugada (600) | Chavinha ligada, versão nova publicada; aguardar o gatilho das 03:17 (ou executar o handler no editor) | Dashboard acorda na versão nova sem clique e sem aviso; "Voltar para a versão anterior" disponível; com a chavinha desligada, nada atualiza sozinho |
 | R-4.6.26-03 | P2 | Verificar atualizações mostra a faixa (601) | Versão nova publicada; Configurações → Atualizações → Verificar atualizações | A faixa "Nova versão disponível" aparece no topo na hora, mesmo sem atualizar agora |
+| R-4.6.27-01 | P1 | Chavinha visível já atualizado (603) | Dashboard na última versão → Configurações → Atualizações | A chavinha "Atualização automática" aparece (Ativada/Desativada), no mesmo formato das opções de Notificações |
+| R-4.6.27-02 | P1 | Alternar a chavinha (603/600) | Desligar e religar a chavinha; recarregar o dashboard | O estado persiste; desligada remove o gatilho das 03:17, ligada recria; a verificação manual continua funcionando |
+| R-4.6.27-03 | P2 | Chavinha com versão nova (603) | Versão nova publicada → Atualizações | A chavinha aparece junto do botão Atualizar agora e das novidades |
 
 ---
 

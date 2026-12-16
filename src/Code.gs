@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.26',
+  VERSION: '4.6.27',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -13164,6 +13164,7 @@ function rollbackUpgrade230_() {
   try {
     if (typeof SL_CTX === 'undefined' || !SL_CTX || !SL_CTX.deploymentId || !SL_CTX.scriptId) return vazio230;
     if (typeof UPGRADE_HOSTED_URL_ === 'undefined' || !UPGRADE_HOSTED_URL_) return vazio230;
+    var urlUpd607 = UPGRADE_HOSTED_URL_ + '?scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId);
     var url230 = UPGRADE_HOSTED_URL_ + '?mode=rollbackInfo&scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId) + '&t=' + Date.now();
     var resp230 = UrlFetchApp.fetch(url230, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
     var j230 = JSON.parse(resp230.getContentText());
@@ -13178,7 +13179,7 @@ function rollbackUpgrade230_() {
       rollbackVersion: String(j230.rollbackVersion || ''),
       updaterUrl: urlUpd599
     };
-  } catch (e230) { return vazio230; }
+  } catch (e230) { return { hasRollback: false, rollbackVersion: '', updaterUrl: (typeof urlUpd607 !== 'undefined' ? urlUpd607 : '') }; } // 607: excecao tambem devolve o endereco deterministico
 }
 
 /**
@@ -13563,6 +13564,8 @@ function garantirGatilhoNoturno600_() {
     var existentes = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === AUTO600_HANDLER_; });
     if (ligado && !existentes.length) {
       ScriptApp.newTrigger(AUTO600_HANDLER_).timeBased().everyDays(1).atHour(3).nearMinute(17).create();
+    } else if (ligado && existentes.length > 1) {
+      existentes.slice(1).forEach(function (t) { try { ScriptApp.deleteTrigger(t); } catch (eDup600) {} }); // 607: sem gatilhos duplicados
     } else if (!ligado) {
       existentes.forEach(function (t) { try { ScriptApp.deleteTrigger(t); } catch (eDel600) {} });
     }

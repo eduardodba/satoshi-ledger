@@ -1,3 +1,7 @@
+## 4.6.27 — Chavinha da atualização automática sempre visível
+
+- A chavinha da atualização automática agora aparece sempre em Configurações → Atualizações, mesmo quando você já está na última versão: ligue ou desligue quando quiser.
+
 ## 4.6.26 — Atualização de madrugada e botão Atualizar corrigido
 
 - Com a atualização automática ligada, o dashboard se atualiza sozinho de madrugada para a versão nova — sem você precisar clicar. Se algo falhar, ele volta sozinho para a versão anterior.

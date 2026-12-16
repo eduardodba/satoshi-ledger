@@ -1,9 +1,9 @@
 {
-  "version": "4.6.26",
-  "libraryVersion": 33,
+  "version": "4.6.27",
+  "libraryVersion": 34,
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
   "loaderFingerprint": "be5defa44d82e298d27953d3ae6850a8e7e329db80d789e84ee181ce8aeb30b6",
-  "libraryHash": "7249f542333f30a692fd995dfe4fc77e00dc0f6eb7c5c97ec3056646fefccdf1",
-  "notes": "Com a atualização automática ligada, o dashboard se atualiza sozinho de madrugada para a versão nova — sem você precisar clicar. Se algo falhar, ele volta sozinho para a versão anterior.\nCorreção importante: o botão Atualizar agora de quem já usa o modelo novo (SLCore) podia mostrar o erro \"Não consegui obter o endereço do atualizador\". Agora ele abre o atualizador normalmente.\nAo verificar atualizações e encontrar uma versão nova, a faixa no topo do dashboard aparece na hora.",
+  "libraryHash": "b9be83edb2e2914654872d6384d67fa829cb7405639731603cb2298892bfaa0d",
+  "notes": "A chavinha da atualização automática agora aparece sempre em Configurações → Atualizações, mesmo quando você já está na última versão: ligue ou desligue quando quiser.",
   "publishedAt": "2026-12-16"
 }
