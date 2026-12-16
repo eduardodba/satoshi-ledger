@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.23',
+  VERSION: '4.6.24',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -4085,7 +4085,9 @@ function buildAutomationStatus_(force, internalToken) {
       execRecentes++;
       if (rrk.status === 'erro') errosRecentes++;
     }
-    var falhaIntermitente = execRecentes >= 3 && (errosRecentes / execRecentes) >= 0.5;
+    // 595: backup não usa o histórico de falhas intermitentes —
+    // o status dele reflete só a última execução (ok/erro).
+    var falhaIntermitente = j.id !== 'backup' && execRecentes >= 3 && (errosRecentes / execRecentes) >= 0.5;
     var firstSeenKey = 'AUTOMATION_JOB_FIRST_SEEN_' + j.id;
     var firstSeen = props.getProperty(firstSeenKey);
     if (!firstSeen) { firstSeen = now.toISOString(); try { props.setProperty(firstSeenKey, firstSeen); } catch (eFirst) {} }
@@ -4193,6 +4195,8 @@ function buildAutomationStatus_(force, internalToken) {
       monthlyPausado = true;
     }
     var desligado = jobNotificacaoDesligado_(j.id) || (j.id === 'aquecimento' && props.getProperty('DASH_WARM_OFF') === '1');
+    // 595: status do backup só pela última execução (ver helper).
+    var stBackup595 = (j.id === 'backup') ? statusUltimaExecucao595_(last, falhasSeguidas, ageH, j.warn) : null;
     if (semDividaAave) {
       light = 'green'; statusText = 'Sem dívida';
     } else if (desligado && !monthlyPendente) {
@@ -4240,6 +4244,11 @@ function buildAutomationStatus_(force, internalToken) {
       light = 'yellow'; statusText = 'Execução degradada';
     } else if (last.status === 'degradado') {
       light = 'red'; statusText = 'Execução degradada e parada';
+    } else if (stBackup595) {
+      // 595: backup falhou na última execução — selo direto, sem
+      // "Falhas intermitentes". Última execução ok não entra aqui:
+      // cai no fluxo normal de idade e fica Ativo.
+      light = stBackup595.light; statusText = stBackup595.statusText;
     } else if (falhaIntermitente) {
       light = 'red'; statusText = 'Falhas intermitentes';
     } else if (last.status === 'erro' && (falhasSeguidas >= 2 || ageH > j.warn)) {
@@ -4345,6 +4354,40 @@ function assinaturaFalha582_(j) {
   return base.toLowerCase().replace(/\d{4}-\d{2}-\d{2}[t ]\d{2}:\d{2}(:\d{2})?/g, ' ').replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 180);
 }
 
+/**
+ * 595: status do backup só pela última execução. Se a última
+ * falhou, o selo diz isso direto ("Falhou na última execução"):
+ * amarelo na falha recente isolada, vermelho se a falha se
+ * repetiu em seguida ou já passou do limite de atenção. Se a
+ * última execução foi ok, devolve null e o status segue o fluxo
+ * normal de idade (Ativo/Atrasado) — o histórico de falhas
+ * antigas não mantém mais o selo "Falhas intermitentes" depois
+ * de um backup bem-sucedido.
+ */
+function statusUltimaExecucao595_(last, falhasSeguidas, ageH, warnH) {
+  if (!last || last.status !== 'erro') return null;
+  var grave = (Number(falhasSeguidas) || 0) >= 2 || (ageH !== null && ageH !== undefined && ageH > (Number(warnH) || 0));
+  return { light: grave ? 'red' : 'yellow', statusText: 'Falhou na última execução' };
+}
+
+/**
+ * 595: backup — no máximo 1 aviso de falha por dia (24h) por
+ * falha, somando Telegram e e-mail. Se qualquer canal já avisou
+ * nas últimas 24h, não avisa de novo — nem se a assinatura da
+ * falha mudar, nem se o backup oscilar entre falha e recuperação
+ * dentro do dia. Depois de 24h, um novo aviso diário é permitido
+ * enquanto a falha persistir (o backup não usa a janela de 72h
+ * do 582). Tentativa sem entrega (attemptAt) não conta como
+ * aviso e continua com a retentativa de 6h do monitor.
+ */
+function podeAvisarBackup595_(rec, agoraMs) {
+  var ultimo = 0;
+  if (typeof rec === 'string') ultimo = Date.parse(rec) || 0;
+  else if (rec && typeof rec === 'object') ultimo = Math.max(Date.parse(rec.telegram || '') || 0, Date.parse(rec.email || '') || 0);
+  if (!ultimo) return true;
+  return ((Number(agoraMs) || Date.now()) - ultimo) >= 24 * 3600000;
+}
+
 function monitorAutomacoes_(forcarTeste) {
   try {
     if (!notifBool_(APP.PROPERTIES.NOTIFY_AUTOMACAO, NOTIF_DEFAULTS.automacao)) return { ok: true, skipped: true, disabled: true, message: 'Aviso de falha em automação desligado.' };
@@ -4388,7 +4431,14 @@ function monitorAutomacoes_(forcarTeste) {
     var idsProblema582 = {};
     jobs.forEach(function (j) { idsProblema582[j.id] = true; });
     var limpou582 = false;
-    Object.keys(sent).forEach(function (k) { if (!idsProblema582[k]) { delete sent[k]; limpou582 = true; } });
+    Object.keys(sent).forEach(function (k) {
+      if (idsProblema582[k]) return;
+      // 595: backup recuperado dentro das 24h do último aviso mantém
+      // o registro até o teto diário vencer — oscilar entre falha e
+      // recuperação no mesmo dia não gera um segundo aviso.
+      if (k === 'backup' && !podeAvisarBackup595_(sent[k], agora)) return;
+      delete sent[k]; limpou582 = true;
+    });
     if (limpou582 && !forcarTeste) { try { props.setProperty('AUTO_ALERT_SENT', JSON.stringify(sent)); } catch (eLimpa582) {} }
     var novos = forcarTeste ? jobs : jobs.filter(function (j) {
       var rec = sent[j.id];
@@ -4399,6 +4449,11 @@ function monitorAutomacoes_(forcarTeste) {
         var ta = Date.parse(rec.attemptAt);
         if (!isNaN(ta) && (agora - ta) < 6 * 3600000) return false;
       }
+      // 595: backup — teto de 1 aviso por dia por falha (24h,
+      // Telegram + e-mail somados). Dentro do dia, nem assinatura
+      // nova reavisa; depois de 24h o aviso diário é permitido
+      // (o backup não usa a janela de 72h do 582 abaixo).
+      if (j.id === 'backup') return podeAvisarBackup595_(rec, agora);
       // 582: mesma falha conhecida já avisada — silêncio por 3
       // dias (não "toda hora" nem todo dia). Falha diferente
       // (assinatura nova) avisa; o teto de 1×/dia por canal acima
@@ -4450,7 +4505,7 @@ function monitorAutomacoes_(forcarTeste) {
           'Impacto: <b>' + esc_(impactoMap[j.id] || 'automação parada') + '</b>';
       }).join('\n\n');
       var texto = tagTeste + '🛠️ <b>FALHA EM AUTOMAÇÃO</b>\n\n<b>' + lista.length + ' job' + (lista.length === 1 ? '' : 's') + '</b> com problema\n\n' +
-        blocos + '\n\nDemais automações: <b>' + demais + '</b>\n\n👉 ' + acao + ' Falha conhecida não repete: novo aviso só se ela mudar ou após 3 dias.';
+        blocos + '\n\nDemais automações: <b>' + demais + '</b>\n\n👉 ' + acao + ' Falha conhecida não repete sem parar: o backup avisa no máximo 1 vez por dia; as demais só se mudarem ou após 3 dias.';
       var secoes = lista.map(function (j) {
         return emailCard_(j.nome, emailLinhas_([['Última execução', ultimaTxt(j)], ['Impacto', impactoMap[j.id] || 'automação parada'], ['Situação', atrasoTxt(j)]]));
       }).join('') + '<div style="margin-top:14px;">' + emailCard_('Demais automações', '<div style="font-size:18px;font-weight:800;color:' + EMAIL_MENSAL.COR.verde + ';">' + demais + '</div>') + '</div>';
@@ -4460,7 +4515,7 @@ function monitorAutomacoes_(forcarTeste) {
         valor: lista.length + (lista.length === 1 ? ' job' : ' jobs'),
         sub: lista.map(function (j) { return j.nome + ' ' + atrasoTxt(j); }).join(' · '),
         secoes: secoes,
-        acao: acao + ' Falha conhecida não repete: novo aviso só se ela mudar ou após 3 dias.',
+        acao: acao + ' Falha conhecida não repete sem parar: o backup avisa no máximo 1 vez por dia; as demais só se mudarem ou após 3 dias.',
         cta: 'Abrir Automações', ctaUrl: urlAutomacoes_(), botao: 'Abrir Automações'
       };
       return { texto: texto, opts: opts };

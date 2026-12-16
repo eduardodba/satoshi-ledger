@@ -1,3 +1,8 @@
+## 4.6.24 — Rentabilidade mensal sem mês destacado ao abrir
+
+- Na Rentabilidade mensal, nenhum mês aparece selecionado ao abrir o dashboard — a borda roxa de destaque saiu do mês atual. Tocar em um mês continua funcionando como antes.
+- O backup agora mostra só como foi a última execução (ok ou erro), sem o selo de falhas intermitentes depois de um backup bem-sucedido, e o aviso de falha de backup chega no máximo uma vez por dia.
+
 ## 4.6.23 — Backup de volta no modelo novo e atualização mais clara
 
 - Correção importante: o backup diário voltou a funcionar no modelo novo (SLCore) — ele busca o código na biblioteca compartilhada, e a restauração continua compatível com os backups antigos.

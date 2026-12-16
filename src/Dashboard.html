@@ -7044,7 +7044,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const visiveis=state.monthlyFull?rev:rev.slice(0,12);
     // 504: colateral roxo só no gráfico BTC×PM — aba Mensal sem bolinha nem linha de colateral.
     // empréstimo) ganham bolinha roxa; clique/toque seleciona o mês e o
-    if(!state.monthlySelected205||!list.some(m=>m.month===state.monthlySelected205))state.monthlySelected205=rev[0].month;
+    // 594: nenhum mes nasce selecionado/destacado — a borda roxa (sel205) so aparece apos clique explicito do usuario.
+    if(state.monthlySelected205&&!list.some(m=>m.month===state.monthlySelected205))state.monthlySelected205='';
     const cells=visiveis.map(m=>{
       const semDados=retOf(m)===null||retOf(m)===undefined;
       const r=semDados?0:n(retOf(m)),a=semDados?0:Math.min(1,Math.abs(r)/maxAbs),up=r>=0;
@@ -10486,6 +10487,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.24',d:'16/12',t:'Rentabilidade mensal sem mês destacado ao abrir',b:['Na Rentabilidade mensal, nenhum mês aparece selecionado ao abrir o dashboard — a borda roxa de destaque saiu do mês atual. Tocar em um mês continua funcionando como antes.','O backup agora mostra só como foi a última execução (ok ou erro), sem o selo de falhas intermitentes depois de um backup bem-sucedido, e o aviso de falha de backup chega no máximo uma vez por dia.']},
     {v:'4.6.23',d:'16/12',t:'Backup de volta no modelo novo e atualização mais clara',b:[
       'Correção importante: o backup diário voltou a funcionar no modelo novo (SLCore) — ele busca o código na biblioteca compartilhada, e a restauração continua compatível com os backups antigos.',
       'O aviso de automação com problema não repete mais sem parar: a mesma falha conhecida avisa uma vez e só volta a avisar se mudar ou depois de três dias.',

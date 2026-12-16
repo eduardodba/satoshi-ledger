@@ -1,9 +1,9 @@
 {
-  "version": "4.6.23",
-  "libraryVersion": 30,
+  "version": "4.6.24",
+  "libraryVersion": 31,
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
   "loaderFingerprint": "0ef909cd0bf8e18f1b5dd5ac8e02089025e283aac96e92add47b5ff30cca571c",
-  "libraryHash": "50e5c80c4b8e6f23524e5ea317694a84955879e937a46ea44396d2e76ccad398",
-  "notes": "Correção importante: o backup diário voltou a funcionar no modelo novo (SLCore) — ele busca o código na biblioteca compartilhada, e a restauração continua compatível com os backups antigos.\nO aviso de automação com problema não repete mais sem parar: a mesma falha conhecida avisa uma vez e só volta a avisar se mudar ou depois de três dias.\nNa aba Atualizações, a caixa de versões ficou elegante (você está nesta versão, vai para esta), o botão Atualizar agora ganhou destaque e a última verificação foi para o canto direito do cabeçalho.\nAo clicar em atualizar, a janela do atualizador abre direto, sem passar por página em branco; ao fechar depois de atualizar, o dashboard carrega sozinho.\nO que muda em cada versão agora aparece em listinha, um item por linha, fácil de ler.\nNo seletor de restauração, cada backup mostra só o nome (que já traz a data), sem cortar o título.\nO card da dívida estimada não mostra mais o aviso de estimativa desatualizada — e a coleta horária dos juros se repara sozinha ao abrir o dashboard.\nNas Novidades, os títulos aparecem inteiros, sem repetir o primeiro item da lista, e a versão que nunca foi publicada foi fundida na anterior.\nO pré-aquecimento volta a registrar suas execuções e o status reflete a última execução real.\nOs cartões de backup ficaram alinhados.\nO botão de desfazer diz para qual versão ele volta.",
+  "libraryHash": "165ed856fde877f6545d53c34f37770a21ffb8bcce624d6b004842fc480f3e7e",
+  "notes": "Na Rentabilidade mensal, nenhum mês aparece selecionado ao abrir o dashboard — a borda roxa de destaque saiu do mês atual. Tocar em um mês continua funcionando como antes.\nO status do backup mostra só a última execução (ok ou erro), sem selo de falhas intermitentes, e o aviso de falha de backup chega no máximo uma vez por dia.",
   "publishedAt": "2026-12-16"
 }
