@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.94',
+  VERSION: '4.5.95',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -12665,6 +12665,11 @@ function verificarUpgrade(force) {
         cached218.hasRollback = rbCache230.hasRollback;
         cached218.rollbackVersion = rbCache230.rollbackVersion;
         cached218.updaterUrl = rbCache230.updaterUrl;
+        var h495c = hostedUpgrade495_();
+        cached218.hostedAvailable = h495c.hostedAvailable;
+        cached218.hostedUpdaterUrl = h495c.hostedUpdaterUrl;
+        cached218.hostedVersion = h495c.hostedVersion;
+        cached218.hostedNotes = h495c.hostedNotes;
         return cached218;
       }
     } catch (eCache218) {}
@@ -12683,6 +12688,10 @@ function verificarUpgrade(force) {
     hasRollback: rb230.hasRollback,
     rollbackVersion: rb230.rollbackVersion,
     updaterUrl: rb230.updaterUrl,
+    hostedAvailable: hostedUpgrade495_().hostedAvailable,
+    hostedUpdaterUrl: hostedUpgrade495_().hostedUpdaterUrl,
+    hostedVersion: hostedUpgrade495_().hostedVersion,
+    hostedNotes: hostedUpgrade495_().hostedNotes,
     notes: changelogRecente_(latest),
     repo: 'https://github.com/eduardodba/satoshi-ledger-guia',
     checkedAt: new Date().toISOString()
@@ -12690,6 +12699,67 @@ function verificarUpgrade(force) {
   try { CacheService.getScriptCache().put(chave218, JSON.stringify(resultado218), 600); } catch (ePut218) {}
   return resultado218;
 }
+
+
+/** 495: migração standalone -> loader+biblioteca pelo atualizador hospedado. */
+var UPGRADE_HOSTED_URL_ = 'https://script.google.com/macros/s/AKfycbwblD1zvO68WxEz-QjV7A20F9ltPe8QyLVdPEkKPiAC51pzZrUddwM_DDpZZRNr-Q34qw/exec';
+function manifestoUpgrade495_() {
+  try {
+    var resp = UrlFetchApp.fetch('https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/main/upgrade-manifest.json?t=' + Date.now(), { muteHttpExceptions: true, headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
+    if (resp.getResponseCode() !== 200) return null;
+    var m = JSON.parse(resp.getContentText());
+    if (!m || typeof m !== 'object') return null;
+    if (!/^\d+\.\d+\.\d+$/.test(String(m.version || ''))) return null;
+    var pin = Number(m.libraryVersion || 0);
+    if (!(pin > 0) || Math.floor(pin) !== pin) return null;
+    if (!/^[A-Za-z0-9_-]{20,}$/.test(String(m.libraryId || ''))) return null;
+    if (!/^[0-9a-f]{64}$/.test(String(m.loaderFingerprint || ''))) return null;
+    return { version: String(m.version), libraryVersion: pin, notes: String(m.notes || '') };
+  } catch (e495) { return null; }
+}
+function hostedUpgrade495_() {
+  var vazio = { hostedAvailable: false, hostedUpdaterUrl: '', hostedVersion: '', hostedNotes: '' };
+  try {
+    // Na biblioteca (SL_CTX com deploymentId) o fluxo hospedado já é o
+    // infoUpgrade/faixa; aqui só o standalone precisa da migração.
+    if (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.deploymentId) return vazio;
+    var man = manifestoUpgrade495_();
+    if (!man) return vazio;
+    var dep = deploymentIdAtual_();
+    if (!dep) return vazio;
+    return {
+      hostedAvailable: true,
+      hostedUpdaterUrl: UPGRADE_HOSTED_URL_ + '?scriptId=' + encodeURIComponent(ScriptApp.getScriptId()) + '&deploymentId=' + encodeURIComponent(dep),
+      hostedVersion: man.version,
+      hostedNotes: man.notes
+    };
+  } catch (eH495) { return vazio; }
+}
+/** 236: contagem de versões do projeto (limite do Google: 200).
+ * A API lista versões (não há exclusão por API — excluir em lote é no
+ * editor, Histórico do projeto). Sem leitura autorizada (API desativada
+ * e atualizador indisponível) a contagem fica "não foi possível" —
+ * nunca um número inventado. */
+function contarVersoesProjeto236_() {
+  var scriptId = hostScriptId213_();
+  if (!scriptId) return { ok: false, motivo: 'sem-script-id' };
+  try {
+    var total = 0, maior = 0, token = '';
+    for (var pg = 0; pg < 6; pg++) {
+      var lista = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/versions?pageSize=50' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+      var vs = (lista && lista.versions) || [];
+      total += vs.length;
+      vs.forEach(function (v) { var n = Number(v.versionNumber || 0); if (n > maior) maior = n; });
+      token = String((lista && lista.nextPageToken) || '');
+      if (!token) break;
+    }
+    return { ok: true, total: total, limite: 200, alerta: total >= 190, critico: total >= 198, maior: maior, fonte: 'api' };
+  } catch (eV236) {
+    var msg = String(eV236 && eV236.message || eV236 || '');
+    return { ok: false, motivo: msg.indexOf('APPS_SCRIPT_API_DISABLED') === 0 ? 'api-desativada' : 'api-erro' };
+  }
+}
+
 
 var UPGRADE_ALERTS_PROP_ = 'UPGRADE_ALERTS_DISABLED';
 
@@ -13147,6 +13217,7 @@ function parteDeployment222_(force) {
       apiDetalhe: api && !api.ok ? (api.detalhe || '') : '',
       probeHttp: probe && probe.http ? probe.http : 0,
       scriptId: scriptId, deploymentId: hostDeploymentId213_(),
+      versoesProjeto: contarVersoesProjeto236_(),
       updaterUrl: (typeof UPGRADE_HOSTED_URL_ !== 'undefined' ? UPGRADE_HOSTED_URL_ : ''),
       url: hostServiceUrl213_(),
       editorUrl: scriptId ? ('https://script.google.com/home/projects/' + scriptId + '/edit') : ''

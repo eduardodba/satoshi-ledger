@@ -3,6 +3,12 @@
 Histórico das atualizações do dashboard e da planilha, da mais recente para a
 mais antiga. Cada item diz **o que mudou** e **onde você vê isso** na prática.
 
+## 4.5.95 — Atualização automática com um clique
+
+- Novo sistema de atualização: quando sair uma versão nova, você atualiza com um clique, sem mexer em código e sem mudar o link do dashboard.
+- Quem já usa o dashboard ativa o novo sistema em Configurações → Atualizações, em menos de um minuto.
+- A aba Segurança agora mostra quantas versões o projeto tem (limite de 200 do Google) e avisa a tempo de apagar as antigas.
+
 Formato: `versão · data`
 
 **Como o número da versão é montado** — `2.REC.PATCH`:

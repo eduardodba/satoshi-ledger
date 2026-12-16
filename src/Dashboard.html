@@ -11144,6 +11144,17 @@ let _settingsPrefetched = false;
         '<button type="button" class="soft-btn" onclick="loadSharingStatus(true)">Verificar de novo</button></div>';
       return;
     }
+    const vp236=st&&st.deployment&&st.deployment.versoesProjeto;
+    if(st&&st.monitorAtivo!==false&&!st.risco&&vp236&&vp236.ok&&vp236.alerta){
+      const faixaNova236=box.classList.contains('hidden');
+      box.className='top-strip top-strip--warn sharing-alert'+(faixaNova236?' strip-enter218':'');
+      box.innerHTML='<span class="ts-ic sa-ic"><svg viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></svg></span>'+
+        '<div class="ts-txt sa-txt"><b>Seu projeto está com '+esc(String(vp236.total))+' de 200 versões.</b> '+
+        '<span class="ts-detail sa-detail">Perto do limite do Google, novas atualizações podem falhar. Apague versões antigas em lote pelo editor — leva um minuto e seus dados não são tocados.</span></div>'+
+        '<div class="ts-actions sa-actions"><button type="button" class="primary-btn" onclick="openSettings(\x27security\x27)">Ver os passos</button>'+
+        '<button type="button" class="soft-btn" onclick="loadSharingStatus(true)">Verificar de novo</button></div>';
+      return;
+    }
     if(!st||st.monitorAtivo===false||!st.risco){esconderFaixa218_(box,'top-strip top-strip--warn sharing-alert hidden');return}
     const faixaNova218=box.classList.contains('hidden');
     const itens=(st.problemas||[]).map(function(p){return '<li>'+esc(p)+'</li>'}).join('');
@@ -11235,6 +11246,15 @@ let _settingsPrefetched = false;
     if(d.verificando222&&!depVerificando222)depCorpo+='<p class="sec-meta">Verificando de novo…</p>';
     if(d.erro)depCorpo+='<p class="sec-meta">Detalhe da leitura: '+esc(d.erro)+'</p>';
     if(d.executeAs)depCorpo+='<p class="sec-meta">Executa como: '+(d.executeAs==='USER_DEPLOYING'?'você (dono)':'usuário que acessa')+' · Verificação: '+(d.fonte==='api'?'Apps Script API':'teste sem login')+'</p>';
+    // 236: versões do projeto (limite 200) + limite honesto da sonda.
+    const vp236c=d.versoesProjeto;
+    if(vp236c&&vp236c.ok){
+      depCorpo+='<p class="sec-meta">Versões do projeto: <b>'+esc(String(vp236c.total))+' de 200</b>'+(vp236c.fonte==='atualizador'?' (lido pelo atualizador)':'')+'.</p>';
+      if(vp236c.alerta)depCorpo+='<p>'+(vp236c.critico?'O projeto está no limite: sem apagar versões antigas, a próxima atualização pode falhar.':'Perto do limite de 200 versões do Google: apague as antigas para as atualizações continuarem funcionando.')+'</p><ol><li>Abra o editor do Apps Script.</li><li>Clique em <b>Histórico do projeto</b> (Project History).</li><li>Clique em <b>Excluir versões em lote</b> (Bulk delete versions).</li><li>Selecione as versões mais antigas e clique em <b>Excluir</b>, confirmando em seguida. A versão em uso pela implantação ativa não entra na lista e fica protegida; mantenha também a versão anterior, para o Desfazer continuar possível.</li><li>Volte aqui e toque em <b>Verificar de novo</b>.</li></ol>';
+    }else if(!depDesativado&&!depVerificando222){
+      depCorpo+='<p class="sec-meta">Versões do projeto: não foi possível contar agora (a contagem usa a leitura autorizada da API ou do atualizador).</p>';
+    }
+    if(!depDesativado&&!d.confirmado)depCorpo+='<p class="sec-meta">Como a verificação funciona: o teste sem login só prova publicação totalmente pública (qualquer pessoa, mesmo sem conta Google). Publicação para "qualquer pessoa com conta Google" ou para um domínio só aparece na leitura autorizada (Apps Script API ou atualizador) — sem ela, o estado fica "Não confirmado", nunca um falso "seguro".</p>';
     if(!depDesativado&&!depVerificando222&&(d.risco||!d.confirmado))depCorpo+='<ol><li>Abra o editor do Apps Script.</li><li><b>Implantar → Gerenciar implantações</b> e edite a implantação ativa.</li><li>Em <b>Quem pode acessar</b>, escolha <b>Somente eu</b> e clique em <b>Implantar</b>.</li><li>Volte aqui e toque em <b>Verificar de novo</b>.</li></ol>';
     const depAcoes=depDesativado?'':((d.editorUrl?'<a class="primary-btn" style="text-decoration:none" href="'+esc(d.editorUrl)+'" target="_blank" rel="noopener">Abrir editor do Apps Script</a>':'')+'<button type="button" class="soft-btn" onclick="loadSharingStatus(true)">Verificar de novo</button>');
     function driveCard(it,titulo,passos){
@@ -11330,6 +11350,7 @@ let _settingsPrefetched = false;
     });
   }
   function aplicarAcessoAtualizador219_(st,r){
+    if(st&&r&&r.projectVersions&&r.projectVersions.ok)st.deployment=Object.assign({},st.deployment,{versoesProjeto:{ok:true,total:r.projectVersions.total,limite:r.projectVersions.limite||200,alerta:!!r.projectVersions.alerta,critico:!!r.projectVersions.critico,maior:r.projectVersions.maior||0,fonte:'atualizador'}});
     if(!st||!r||!r.access)return st;
     const amplo=r.access!=='MYSELF';
     st.deployment=Object.assign({},st.deployment,{access:r.access,executeAs:r.executeAs||'',fonte:'api',confirmado:true,risco:amplo,anonimo:r.access==='ANYONE_ANONYMOUS'||!!st.deployment.anonimo,deploymentVersion:r.versionNumber||st.deployment.deploymentVersion||0,apiMotivo:''});
@@ -11992,10 +12013,32 @@ let _settingsPrefetched = false;
       ? '<div class="upgrade-warning"><span>⚠</span><div><b>Faça um backup antes de atualizar.</b> O Upgrade não cria backup automático. Use Configurações → Backup e restaurar.</div><button type="button" onclick="irParaBackup()">Ir para Backup</button></div>' +
         '<div class="upgrade-available"><h4>Notas da versão v' + esc(r.latest) + '</h4><div class="upgrade-notes">' + esc(r.notes || 'Sem notas publicadas.') + '</div><div class="backup-row"><button type="button" class="primary-btn" id="upgradeApplyBtn" onclick="aplicarUpgradeUI()">Atualizar para v' + esc(r.latest) + '</button></div></div>'
       : '';
-    box.innerHTML = '<div class="upgrade-shell">' + state + update +
+    const hosted495 = r.hostedAvailable
+      ? '<div class="upgrade-available"><h4>Ativar atualização automática</h4><p style="font-size:9.5px;color:var(--soft);line-height:1.55">A partir de agora as atualizações chegam com um clique, sem você precisar mexer em código — e o link do seu dashboard continua o mesmo. A ativação leva menos de um minuto e seus dados não são tocados.</p><div class="backup-row"><button type="button" class="primary-btn" onclick="abrirAtualizador495()">Ativar atualização automática</button></div></div>'
+      : '';
+    box.innerHTML = '<div class="upgrade-shell">' + state + hosted495 + update +
       '<div class="upgrade-actions"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button><a class="soft-btn" href="' + esc(r.repo || REPO_GITHUB_URL) + '" target="_blank" rel="noopener">Abrir repositório ↗</a></div>' +
       '<div class="upgrade-note">O Upgrade baixa os arquivos de <a href="' + REPO_GITHUB_URL + '" target="_blank" rel="noopener">' + REPO_GITHUB_URL.replace('https://','') + '</a> e tenta publicar a implantação atual. Ele NÃO cria backup automático; faça um backup antes. Se o Google pedir reautorização, recarregue o app e repita.</div>' +
       '</div>';
+  }
+
+  // 495: migração para o upgrade hospedado (modal sobre o dashboard)
+  function abrirAtualizador495(){
+    var r=_upgradeCache; if(!r||!r.hostedUpdaterUrl) return;
+    var tema=(document.documentElement.getAttribute('data-theme')==='dark')?'dark':'light';
+    var url=r.hostedUpdaterUrl+'&embedded=1&theme='+tema;
+    var win=null; try{ win=window.open('','_blank'); }catch(eW){}
+    var ov=document.createElement('div'); ov.id='updOverlay495';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';
+    ov.innerHTML='<div style="background:var(--surface,#fff);border-radius:14px;width:min(560px,100%);max-height:92dvh;display:flex;flex-direction:column;overflow:hidden"><div style="display:flex;justify-content:flex-end;padding:6px 6px 0"><button type="button" id="updClose495" aria-label="Fechar" style="border:0;background:transparent;font-size:20px;cursor:pointer;color:inherit">×</button></div><iframe id="updFrame495" title="Atualizar Satoshi Ledger" style="border:0;width:100%;height:min(80dvh,700px)"></iframe></div>';
+    document.body.appendChild(ov);
+    var done495=false, ready495=false;
+    function fechar495(){ window.removeEventListener('message',onMsg495); ov.remove(); if(done495) location.reload(); }
+    function onMsg495(ev){ var d=ev&&ev.data; if(!d||typeof d!=='object')return; var o=String(ev.origin||''); if(o.indexOf('script.google.com')<0&&o.indexOf('googleusercontent.com')<0)return; if(d.type==='sl-updater-ready'){ready495=true; if(win){try{win.close()}catch(eC){}} try{ev.source.postMessage({type:'sl-updater-ack'},ev.origin||'*')}catch(eA){}} else if(d.type==='sl-upgrade-done'){done495=true; ready495=true; try{ev.source.postMessage({type:'sl-updater-ack'},ev.origin||'*')}catch(eA2){}} }
+    window.addEventListener('message',onMsg495);
+    ov.querySelector('#updClose495').addEventListener('click',fechar495);
+    ov.querySelector('#updFrame495').src=url;
+    setTimeout(function(){ if(!ready495){ if(win){ try{win.location.href=url.replace('&embedded=1','')}catch(eL){ location.href=url.replace('&embedded=1',''); } } else location.href=url.replace('&embedded=1',''); fechar495(); } },20000);
   }
   async function aplicarUpgradeUI(){
     if (!_upgradeCache || !_upgradeCache.updateAvailable) { toast('Verifique a versão primeiro.','error'); return; }
