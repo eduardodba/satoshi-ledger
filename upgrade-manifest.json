@@ -1,9 +1,9 @@
 {
-  "version": "4.6.08",
-  "libraryVersion": 15,
+  "version": "4.6.14",
+  "libraryVersion": 21,
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
   "loaderFingerprint": "f9817cc1741e8cd7d4e9530803369c1821dd98341c2975539deb9c21fd0b45d5",
-  "libraryHash": "f578247449832d22c29e51e611e87166263104730be8db346b8c9cecbba343a7",
-  "notes": "O gráfico BTC × preço médio voltou a desenhar em todos os períodos. Quem já está na versão mais recente no modelo clássico vê a etapa como migração para o modelo SLCore, na mesma versão. A migração preserva o acesso da publicação, e a janela do atualizador fecha só pelo X.",
+  "libraryHash": "95f01880c386274a8219efeaa61c6a9c5efc0a838d6d74916a1095b4de0be3f2",
+  "notes": "4.6.14: consolidado 528-542 sobre a 4.6.08 (atualizador sem travamento, resumo mensal na bolinha, maior operacao registrada)",
   "publishedAt": ""
 }
