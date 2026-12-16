@@ -353,6 +353,25 @@
     .backup-result{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface-2);font-size:10px;line-height:1.55}.soft-btn.active{border-color:color-mix(in srgb,var(--btc) 45%,transparent);color:var(--btc);background:color-mix(in srgb,var(--btc) 10%,transparent)}#backupFolderModal .modal-box{max-height:80vh}
     #backupResult:empty{display:none}
     #settingsModal .settings-pane{min-height:0}
+    /* 549: UMA escala tipografica para todas as abas de Configuracoes
+       (Notificacoes, Automacoes, Backup, Seguranca, Atualizacoes).
+       A aba Atualizacoes herdava o tamanho padrao do navegador nos
+       textos sem classe (h3, listas, notas) e destoava das demais.
+       Escala unica: titulo 12px/780, corpo 10.5px/1.55, rotulo
+       8.5px/800 caixa-alta, meta 9.5px, botao 10.5px/750, campo 11px. */
+    #settingsModal{--cfg-titulo:12px;--cfg-corpo:10.5px;--cfg-rotulo:8.5px;--cfg-meta:9.5px;--cfg-botao:10.5px;--cfg-campo:11px}
+    #settingsModal .settings-pane{font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:var(--cfg-corpo);line-height:1.55;color:var(--muted)}
+    #settingsModal .settings-tab{font-family:inherit;font-size:var(--cfg-botao);font-weight:750}
+    #settingsModal .settings-pane h3,#settingsModal .settings-pane h4{font-family:inherit}
+    #settingsModal .upd-head h3,#settingsModal .sec-head b,#settingsModal .nt-info b,#settingsModal .auto-info b,#settingsModal .backup-report-head b,#settingsModal .backup-auto b,#settingsModal .upgrade-state-text h4,#settingsModal .upd-uptodate,#settingsModal .upd-notes-title,#settingsModal .sec-summary b{font-size:var(--cfg-titulo);font-weight:780;letter-spacing:-.1px;line-height:1.35;color:var(--text)}
+    #settingsModal .nt-h,#settingsModal .nt-fields label,#settingsModal .nt-field label,#settingsModal .auto-group h4,#settingsModal .auto-history h4,#settingsModal .backup-card h4,#settingsModal .backup-step h4,#settingsModal .upd-notes-h,#settingsModal .upd-meta span,#settingsModal .upgrade-kicker,#settingsModal .backup-auto .k,#settingsModal .upgrade-version-block>span,#settingsModal .upgrade-versions span,#settingsModal .upgrade-version-pair>div span{font-size:var(--cfg-rotulo);font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+    #settingsModal .settings-pane p,#settingsModal .settings-pane li,#settingsModal .nt-info em,#settingsModal .auto-info em,#settingsModal .auto-hrow .what em,#settingsModal .auto-last-name em,#settingsModal .auto-last-desc,#settingsModal .backup-card p,#settingsModal .upgrade-state-text p,#settingsModal .upd-note,#settingsModal .upd-notes-list li,#settingsModal .form-help,#settingsModal .auto-summary,#settingsModal .backup-result,#settingsModal .backup-validation-light,#settingsModal .backup-report-row,#settingsModal .upgrade-note,#settingsModal .upgrade-notes{font-size:var(--cfg-corpo);line-height:1.55}
+    #settingsModal .sec-meta,#settingsModal .nt-status,#settingsModal .auto-hint,#settingsModal .auto-notice,#settingsModal .auto-empty,#settingsModal .backup-hint,#settingsModal .backup-warning,#settingsModal .backup-item small,#settingsModal .backup-report-head small,#settingsModal .backup-report-detail,#settingsModal .empty{font-size:var(--cfg-meta);line-height:1.5}
+    #settingsModal .settings-pane button,#settingsModal .settings-pane .primary-btn,#settingsModal .settings-pane .soft-btn,#settingsModal .settings-pane .auto-btn,#settingsModal .upd-update-btn,#settingsModal .upd-check-btn{font-family:inherit;font-size:var(--cfg-botao);font-weight:750}
+    #settingsModal .settings-pane input,#settingsModal .settings-pane select,#settingsModal .settings-pane textarea{font-family:inherit;font-size:var(--cfg-campo)}
+    #settingsModal .nt-test,#settingsModal .backup-field .mini-btn,#settingsModal .nt-tag,#settingsModal .backup-tag,#settingsModal .sec-badge,#settingsModal .upgrade-pill,#settingsModal .upgrade-badge,#settingsModal .auto-status,#settingsModal .auto-badge,#settingsModal .nt-ch2{font-family:inherit;font-size:var(--cfg-rotulo);font-weight:800}
+    #settingsModal .upd-meta b,#settingsModal .backup-item b,#settingsModal .auto-hrow .what b,#settingsModal .auto-last-name b,#settingsModal .backup-report-row b,#settingsModal .backup-field b{font-size:var(--cfg-titulo);font-weight:780}
+    #settingsModal .upd-head p{font-size:var(--cfg-meta);color:var(--muted);line-height:1.5}
     .backup-result img{max-width:100%}
     .backup-validation-light{background:var(--surface-2);color:var(--text);border-radius:10px;padding:10px 12px;font-size:10px;line-height:1.55}
     .backup-validation-light table{width:100%}
@@ -1167,15 +1186,27 @@
     .cod514 .cod-row:last-of-type{border-bottom:0}
     .cod514 .cod-k{color:var(--soft);flex:1 1 55%;min-width:150px}
     .cod514 .cod-v{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums;text-align:right;flex:1 1 35%;min-width:0;overflow-wrap:anywhere;word-break:break-word}
-    .cod514 .cod-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}/* 545: grade 2 colunas larguras iguais */
-    .cod514 .cod-links a{display:inline-flex;align-items:center;justify-content:center;text-align:center;gap:5px;padding:9px 10px;border:1px solid var(--border);border-radius:9px;color:var(--text);font-weight:700;text-decoration:none;background:var(--surface-2);transition:border-color .15s,color .15s;min-width:0;overflow-wrap:anywhere}.cod514 .cod-links a:hover{border-color:var(--border-strong);color:var(--btc)}/* 531: botoes no tema (sem amarelo) */
+    .cod514 .cod-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;container-type:inline-size}/* 545: grade 2 colunas larguras iguais; 552: container p/ fonte em cqw */
+    .cod514 .cod-links a{display:inline-flex;align-items:center;justify-content:center;text-align:center;gap:4px;padding:9px 6px;border:1px solid var(--border);border-radius:9px;color:var(--text);font-weight:700;text-decoration:none;background:var(--surface-2);transition:border-color .15s,color .15s;min-width:0;white-space:nowrap;flex-wrap:nowrap;font-size:clamp(6px,1.8vw,10px);font-size:clamp(6px,2.25cqw,10.5px);letter-spacing:-.01em;line-height:1.2}.cod514 .cod-links a:hover{border-color:var(--border-strong);color:var(--btc)}/* 531: botoes no tema (sem amarelo) */
+    /* 551: texto do botao em UMA linha — icone ↗ inline ao lado do
+       rotulo, sem quebrar para a linha de baixo; a grade 2 por
+       linha (545) fica. 552: texto COMPLETO, sem reticencias — a
+       fonte e dimensionada pela largura real da grade (cqw, com
+       fallback vw) para o rotulo mais longo ("Ver codigo da
+       biblioteca oficial", 17,4em na fonte mais larga) caber na
+       coluna no desktop e no celular; nada e cortado. */
+    .cod514 .cod-links a .cod-link-txt{white-space:nowrap}
+    .cod514 .cod-links a .cod-link-ico{flex:none;line-height:1}
     .cod514 .cod-links a:hover{border-color:var(--btc)}
     .cod514 .cod-ok{color:var(--green);font-weight:750}
     .cod514 .cod-alerta{color:var(--amber,#f59e0b);font-weight:750}
     .cod514 .cod-passos{margin:4px 0 4px 18px;padding:0;display:grid;gap:8px}
     .cod514 .cod-passos li{overflow-wrap:anywhere}
     #relModal .sobre-scroll{overflow-y:auto;overflow-x:hidden;min-width:0}
-    @media (max-width:560px){.cod514 .cod-row{flex-direction:column;gap:2px}.cod514 .cod-v{text-align:left}.cod514 .cod-links{gap:7px}.cod514 .cod-links a{padding:8px 6px;font-size:11.5px}}
+    @media (max-width:560px){.cod514 .cod-row{flex-direction:column;gap:2px}.cod514 .cod-v{text-align:left}.cod514 .cod-links{gap:7px}.cod514 .cod-links a{padding:8px 5px}}
+    /* 552: telas muito estreitas — 1 coluna para o texto completo
+       continuar legivel em uma linha, sem reticencias. */
+    @media (max-width:340px){.cod514 .cod-links{grid-template-columns:1fr}.cod514 .cod-links a{font-size:10px;font-size:clamp(8px,4.4cqw,10.5px)}}
     /* ---- Novidades (release notes) ---- */
     #relModal .modal-box{display:flex;flex-direction:column;overflow:hidden;max-height:92vh}
     #relModal .rel-list{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;padding-right:6px;margin-top:4px}
@@ -8707,7 +8738,7 @@ function filterTradeRange(rows){
     if(target==='chart')setActive('chartFullRange','custom');else setActive('chartFullRange',state.fullChart?'custom':'all');
     closeModal('rangeModal');salvarContexto_();render();if(state.fullChart)renderFullChart();
   }
-  function toggleTheme(){state.theme=state.theme==='dark'?'light':'dark';document.body.dataset.theme=state.theme;localStorage.setItem('satoshi-theme',state.theme);if(state.data)render()}
+  function toggleTheme(){state.theme=state.theme==='dark'?'light':'dark';document.body.dataset.theme=state.theme;localStorage.setItem('satoshi-theme',state.theme);try{var fr550=document.getElementById('updFrame495');if(fr550&&fr550.contentWindow)fr550.contentWindow.postMessage({type:'sl-theme',theme:state.theme},'*')}catch(e550){}if(state.data)render()}
   let _privacyApplying=false;
   // Bloco A (B78+B106): privacidade nao e so visual. Com a privacidade
   // ligada, os valores exatos saem do DOM acessivel: textos sensiveis
@@ -10222,6 +10253,13 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.18',d:'16/12',t:'Botões do Sobre com o texto completo',b:[
+      'Os botões da tela Sobre agora mostram o texto inteiro em uma linha só, sem cortar com reticências — a letra se ajusta ao espaço, no computador e no celular.']},
+    {v:'4.6.17',d:'16/12',t:'Atualização sem desistir no meio da conferência',b:[
+      'A janela de atualização agora espera a conferência terminar em projetos grandes: ela acompanha o andamento em vez de desistir por tempo.',
+      'A janela de atualização abre no mesmo tema do seu dashboard, claro ou escuro.',
+      'Todas as abas de Configurações usam a mesma letra, nos mesmos tamanhos.',
+      'Os botões da tela Sobre ficam em uma linha só, dois por linha, sem quebrar o texto.']},
     {v:'4.6.16',d:'16/12',t:'Régua sem espaço vazio de verdade',b:[
       'A régua de bases de custo agora fica compacta de forma permanente: o espaço vazio acima da linha não volta mais ao atualizar a tela.',
       'Na tabela de ciclos Aave, o botão Excluir ciclo não cobre mais a data ao lado — ele se acomoda dentro da própria coluna.'
@@ -11417,13 +11455,13 @@ function filterTradeRange(rows){
     const libId=(inst&&inst.libraryId)||(man&&man.libraryId)||'';
     // 515: rotulo conforme o estado real — classico nao chama a
     // biblioteca oficial de "codigo que esta rodando".
-    if(libId)links.push('<a href="https://script.google.com/home/projects/'+encodeURIComponent(libId)+'/edit" target="_blank" rel="noopener">'+(inst?'Ver código que está rodando ↗':'Ver código da biblioteca oficial ↗')+'</a>');
-    if(c.hostScriptId)links.push('<a href="https://script.google.com/home/projects/'+encodeURIComponent(c.hostScriptId)+'/edit" target="_blank" rel="noopener">Abrir meu projeto ↗</a>');
+    if(libId)links.push('<a href="https://script.google.com/home/projects/'+encodeURIComponent(libId)+'/edit" target="_blank" rel="noopener">'+'<span class="cod-link-txt">'+(inst?'Ver código que está rodando':'Ver código da biblioteca oficial')+'</span><span class="cod-link-ico" aria-hidden="true">↗</span>'+'</a>');
+    if(c.hostScriptId)links.push('<a href="https://script.google.com/home/projects/'+encodeURIComponent(c.hostScriptId)+'/edit" target="_blank" rel="noopener"><span class="cod-link-txt">Abrir meu projeto</span><span class="cod-link-ico" aria-hidden="true">↗</span></a>');
     const vRel=c.versao||versao;
     // 515: link de release so se ela existir de verdade no GitHub;
     // sem confirmacao, aponta para a lista de releases (nunca 404).
-    if(vRel){const relOk515=window._relOk515&&window._relOk515[vRel];links.push(relOk515?'<a href="'+REPO_GITHUB_URL+'/releases/tag/v'+encodeURIComponent(vRel)+'" target="_blank" rel="noopener">Release v'+esc(vRel)+' no GitHub ↗</a>':'<a href="'+REPO_GITHUB_URL+'/releases" target="_blank" rel="noopener">Releases no GitHub ↗</a>');if(!window._relOk515)window._relOk515={};if(window._relOk515[vRel]===undefined){window._relOk515[vRel]=false;fetch('https://api.github.com/repos/eduardodba/satoshi-ledger-guia/releases/tags/v'+encodeURIComponent(vRel)).then(function(r){if(r&&r.ok){window._relOk515[vRel]=true;renderCodigo514_()}}).catch(function(){});}}
-    links.push('<a href="'+REPO_GITHUB_URL+'/blob/main/upgrade-manifest.json" target="_blank" rel="noopener">Manifesto público ↗</a>');
+    if(vRel){const relOk515=window._relOk515&&window._relOk515[vRel];links.push(relOk515?'<a href="'+REPO_GITHUB_URL+'/releases/tag/v'+encodeURIComponent(vRel)+'" target="_blank" rel="noopener"><span class="cod-link-txt">Release v'+esc(vRel)+' no GitHub</span><span class="cod-link-ico" aria-hidden="true">↗</span></a>':'<a href="'+REPO_GITHUB_URL+'/releases" target="_blank" rel="noopener"><span class="cod-link-txt">Releases no GitHub</span><span class="cod-link-ico" aria-hidden="true">↗</span></a>');if(!window._relOk515)window._relOk515={};if(window._relOk515[vRel]===undefined){window._relOk515[vRel]=false;fetch('https://api.github.com/repos/eduardodba/satoshi-ledger-guia/releases/tags/v'+encodeURIComponent(vRel)).then(function(r){if(r&&r.ok){window._relOk515[vRel]=true;renderCodigo514_()}}).catch(function(){});}}
+    links.push('<a href="'+REPO_GITHUB_URL+'/blob/main/upgrade-manifest.json" target="_blank" rel="noopener"><span class="cod-link-txt">Manifesto público</span><span class="cod-link-ico" aria-hidden="true">↗</span></a>');
     rows.push('<div class="cod-links">'+links.join('')+'</div>');
     box.innerHTML=rows.join('');
   }
@@ -12569,7 +12607,10 @@ let _settingsPrefetched = false;
       win.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Atualizar Satoshi Ledger</title></head><body style="font-family:system-ui,sans-serif;padding:24px;line-height:1.6"><h2>Abrindo o atualizador…</h2><p>A ativação continua na aba do Satoshi Ledger. Se esta aba não fechar sozinha em alguns segundos, <a id="sl503link" href="#">clique aqui para abrir o atualizador</a>.</p></body></html>');
       win.document.close();
     }catch(eW2){} try{window.focus();}catch(eF2){} }
-    var tema=(document.documentElement.getAttribute('data-theme')==='dark')?'dark':'light';
+    // 550: o tema vive em body[data-theme]/state.theme — ler do
+    // documentElement devolvia sempre "light" e a janela do
+    // atualizador abria clara mesmo com o dashboard escuro.
+    var tema=((document.body&&document.body.dataset&&document.body.dataset.theme)||state.theme||'dark')==='light'?'light':'dark';
     var ov=document.createElement('div'); ov.id='updOverlay495';
     ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';
     ov.innerHTML='<div style="background:var(--surface,#fff);border-radius:14px;width:min(560px,100%);max-height:92dvh;display:flex;flex-direction:column;overflow:hidden"><div style="display:flex;justify-content:flex-end;padding:6px 6px 0"><button type="button" id="updClose495" aria-label="Fechar" style="border:0;background:transparent;font-size:20px;cursor:pointer;color:inherit">×</button></div><div id="updStatus495" role="status" style="padding:0 16px 8px;font-size:12px;line-height:1.5">Abrindo o atualizador…</div><iframe id="updFrame495" title="Atualizar Satoshi Ledger" style="border:0;width:100%;height:min(80dvh,700px)"></iframe><div style="padding:10px 16px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a id="updDirect495" href="#" target="_blank" rel="noopener" style="font-size:12px">Abrir o atualizador em nova aba ↗</a></div></div>';
@@ -12587,7 +12628,7 @@ let _settingsPrefetched = false;
       restaurarBtn495();
       toast(msg,'error');
     }
-    function onMsg495(ev){ var d=ev&&ev.data; if(!d||typeof d!=='object')return; var o=String(ev.origin||''); if(o.indexOf('script.google.com')<0&&o.indexOf('googleusercontent.com')<0)return; if(d.type==='sl-updater-ready'){ready495=true; if(statusEl495)statusEl495.textContent='Atualizador pronto — siga as instruções na janela.'; if(win){try{win.close()}catch(eC){} win=null;} try{ev.source.postMessage({type:'sl-updater-ack'},ev.origin||'*')}catch(eA){}} else if(d.type==='sl-upgrade-done'){done495=true; ready495=true; if(statusEl495)statusEl495.textContent='Atualizado com sucesso. Feche esta janela para recarregar o dashboard.'; try{ev.source.postMessage({type:'sl-updater-ack'},ev.origin||'*')}catch(eA2){}} }
+    function onMsg495(ev){ var d=ev&&ev.data; if(!d||typeof d!=='object')return; var o=String(ev.origin||''); if(o.indexOf('script.google.com')<0&&o.indexOf('googleusercontent.com')<0)return; if(d.type==='sl-updater-ready'){ready495=true; if(statusEl495)statusEl495.textContent='Atualizador pronto — siga as instruções na janela.'; if(win){try{win.close()}catch(eC){} win=null;} try{ev.source.postMessage({type:'sl-updater-ack',theme:tema},ev.origin||'*')}catch(eA){}} else if(d.type==='sl-upgrade-done'){done495=true; ready495=true; if(statusEl495)statusEl495.textContent='Atualizado com sucesso. Feche esta janela para recarregar o dashboard.'; try{ev.source.postMessage({type:'sl-updater-ack',theme:tema},ev.origin||'*')}catch(eA2){}} }
     window.addEventListener('message',onMsg495);
     // 503: o iframe carregou (atualizador OU tela de autorização
     // do Google) → a pré-aberta não é mais necessária: fecha já,

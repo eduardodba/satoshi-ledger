@@ -1,3 +1,14 @@
+## 4.6.18
+
+- Os botões da tela Sobre ("Código que está rodando") mostram o texto completo em uma linha só, sem reticências: a fonte é dimensionada pela largura da grade (menor no celular, maior no computador) para o rótulo mais longo caber inteiro, dois botões por linha; em telas muito estreitas eles empilham um por linha para continuar legíveis.
+
+## 4.6.17
+
+- A janela de atualização não desiste mais no meio da conferência em projetos grandes: ela acompanha o andamento da conferência (com os segundos na tela) até concluir, em vez de pedir para tentar de novo por tempo esgotado.
+- A janela de atualização agora abre no mesmo tema do seu dashboard, claro ou escuro, e acompanha se você trocar o tema com ela aberta.
+- Todas as abas de Configurações usam a mesma letra, nos mesmos tamanhos — a aba Atualizações não destoa mais das outras.
+- Os botões da tela Sobre ficam em uma linha só, dois por linha, sem quebrar o texto nem derrubar a setinha para a linha de baixo.
+
 ## 4.6.16
 
 - A régua de bases de custo ficou compacta de forma permanente: a medição que remove o espaço vazio acima da linha agora é refeita após o layout, quando as fontes carregam e ao redimensionar — o vão não volta mais ao atualizar a tela.
