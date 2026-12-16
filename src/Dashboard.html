@@ -10487,6 +10487,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.25',d:'16/12',t:'Aviso de falha que volta após a recuperação e dados isolados por usuário',b:['Correção importante: se uma automação falhar, voltar a funcionar e falhar de novo, o aviso chega na hora — antes, uma falha repetida logo depois da recuperação podia ficar sem aviso.','A conferência de segurança e o status das automações agora ficam totalmente isolados por usuário no modelo novo (SLCore): o resultado de um usuário nunca aparece para outro.']},
     {v:'4.6.24',d:'16/12',t:'Rentabilidade mensal sem mês destacado ao abrir',b:['Na Rentabilidade mensal, nenhum mês aparece selecionado ao abrir o dashboard — a borda roxa de destaque saiu do mês atual. Tocar em um mês continua funcionando como antes.','O backup agora mostra só como foi a última execução (ok ou erro), sem o selo de falhas intermitentes depois de um backup bem-sucedido, e o aviso de falha de backup chega no máximo uma vez por dia.']},
     {v:'4.6.23',d:'16/12',t:'Backup de volta no modelo novo e atualização mais clara',b:[
       'Correção importante: o backup diário voltou a funcionar no modelo novo (SLCore) — ele busca o código na biblioteca compartilhada, e a restauração continua compatível com os backups antigos.',
@@ -10511,6 +10512,8 @@ function filterTradeRange(rows){
       'Depois de atualizar, o dashboard reabre direto, sem precisar clicar no endereço de novo.',
       'A aba Atualizações reconhece o modelo SLCore pelo número real da biblioteca instalada.',
       'A mensagem de câmbio do formulário não desloca mais o campo Valor ao aparecer.']},
+    {v:'4.6.21',d:'16/12',t:'Número de versão reservado',b:[
+      'A 4.6.21 nunca foi publicada: o número ficou reservado para testes internos e as correções foram consolidadas na 4.6.22, por isso a sequência pula da 4.6.20 para a 4.6.22.']},
     {v:'4.6.20',d:'16/12',t:'Migração que conclui de verdade',b:[
       'A conferência final da migração para o modelo novo agora compara a impressão digital do código do mesmo jeito dos dois lados — ela não reprova mais uma migração que estava certa.',
       'A janela de atualização usa a mesma letra do dashboard, e o botão de histórico completo da rentabilidade não abre mais o gráfico em tela cheia junto.',

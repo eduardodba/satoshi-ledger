@@ -1,6 +1,6 @@
 # Roteiro de testes — Design/Layout PC e celular
 
-**Versão alvo:** 4.6.23 · **Atualizado em:** 16/12/2026
+**Versão alvo:** 4.6.25 · **Atualizado em:** 16/12/2026
 **Uso:** ambiente de teste, somente dados fictícios. Este arquivo é um roteiro; marcar um item não substitui a evidência da execução.
 **Detalhamento dos mesmos cenários:** `TESTES.md`, seção 11.
 
@@ -25,6 +25,8 @@
   - Esperado: o ponto do dia aparece (não fica vazio) nas séries Patrimônio e Custo.
 - [ ] **Patrimônio × custo**: conferir o último ponto contra os cards do topo, com e sem Aave ativo.
   - Esperado: patrimônio do gráfico = card (posição a mercado + caixa); custo = capital alocado. Linhas internas de Aave não entram como aporte comum nem duplicam.
+- [ ] **Rentabilidade mensal sem mês destacado (594)**: abrir o dashboard e ir à Rentabilidade mensal; depois clicar num mês.
+  - Esperado: nenhum mês nasce com borda de seleção ao abrir; clicar destaca só o mês clicado.
 - [ ] **Gráfico em tela cheia**: abrir, aplicar período normal e Personalizado.
   - Esperado: modal de datas abre acima do gráfico; Aplicar visível; gráfico refiltra sem fechar a tela cheia.
 

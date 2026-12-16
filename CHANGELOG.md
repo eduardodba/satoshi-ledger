@@ -1,3 +1,8 @@
+## 4.6.25 — Aviso de falha que volta após a recuperação e dados isolados por usuário
+
+- Correção importante: se uma automação falhar, voltar a funcionar e falhar de novo, o aviso chega na hora — antes, uma falha repetida logo depois da recuperação podia ficar sem aviso.
+- A conferência de segurança e o status das automações agora ficam totalmente isolados por usuário no modelo novo (SLCore): o resultado de um usuário nunca aparece para outro.
+
 ## 4.6.24 — Rentabilidade mensal sem mês destacado ao abrir
 
 - Na Rentabilidade mensal, nenhum mês aparece selecionado ao abrir o dashboard — a borda roxa de destaque saiu do mês atual. Tocar em um mês continua funcionando como antes.
@@ -31,6 +36,10 @@
 - Recarregamento após a atualização abre o dashboard direto.
 - Aba Atualizações reconhece o modelo SLCore pela leitura real do pin instalado.
 - A mensagem de câmbio do formulário não desloca mais o campo Valor ao aparecer.
+
+## 4.6.21 — Versão nunca publicada
+
+- Versão nunca publicada: o número 4.6.21 (biblioteca pin 28) foi usado apenas como referência interna de testes; as correções dele foram consolidadas na 4.6.22, por isso a sequência pública salta da 4.6.20 para a 4.6.22.
 
 ## 4.6.20
 

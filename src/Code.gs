@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.24',
+  VERSION: '4.6.25',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -231,6 +231,42 @@ function props_() {
     deleteAllProperties: function () { real.deleteAllProperties(); _propsCache = {}; }
   };
 }
+
+// 597 (D-N2): escopo por usuário das chaves de cache com dados do
+// usuário. No modo biblioteca (SLCore), o cache de script executado
+// pela biblioteca é o da biblioteca — compartilhado entre todos os
+// usuários do pin (mesma premissa do write-back de propriedades do
+// 591). Chave fixa de dado por usuário (Segurança, status de
+// automações, payload do dashboard, diário, dedup de requisições,
+// checagem de atualização) podia servir o dado de um usuário a
+// outro — inclusive um falso "Somente eu" na Segurança. Toda chave
+// de dado por usuário leva o sufixo deste escopo: hash do
+// spreadsheetId + scriptId do host (SL_CTX no SLCore; propriedades
+// e ScriptApp no clássico, onde o cache já é do próprio projeto —
+// o sufixo é inofensivo e mantém um caminho só). Caches de dados
+// públicos idênticos para todos (mercado, on-chain, halving, Aave,
+// câmbio PTAX, fechamentos BTC, novidades do CHANGELOG público,
+// hash da biblioteca por libraryId+pin) seguem compartilhados de
+// propósito: não carregam dado de usuário.
+var ESCOPO_CACHE_597_ = '';
+function escopoCache597_() {
+  if (ESCOPO_CACHE_597_) return ESCOPO_CACHE_597_;
+  var idPlanilha = '';
+  try { if (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.spreadsheetId) idPlanilha = String(SL_CTX.spreadsheetId); } catch (e597a) {}
+  if (!idPlanilha) { try { idPlanilha = String(props_().getProperty(APP.PROPERTIES.SPREADSHEET_ID) || ''); } catch (e597b) {} }
+  var idScript = '';
+  try { if (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.scriptId) idScript = String(SL_CTX.scriptId); } catch (e597c) {}
+  if (!idScript) { try { idScript = String(ScriptApp.getScriptId() || ''); } catch (e597d) {} }
+  var base597 = idPlanilha + '|' + idScript;
+  // Sem identidade nesta execução (não memoiza): sufixo neutro —
+  // no pior caso um cache miss, nunca dado de outro usuário.
+  if (base597 === '|') return 'sem-escopo';
+  var h597 = 5381;
+  for (var i597 = 0; i597 < base597.length; i597++) h597 = ((h597 << 5) + h597 + base597.charCodeAt(i597)) >>> 0;
+  ESCOPO_CACHE_597_ = h597.toString(16);
+  return ESCOPO_CACHE_597_;
+}
+function chaveCache597_(base) { return String(base) + '_' + escopoCache597_(); }
 
 // -----------------------------------------------------------------------------
 // WEB APP E MENU
@@ -2157,7 +2193,7 @@ function saveAaveLoan_(payload) {
     throw eSaveLoan;
   }
   try { props_().deleteProperty('AAVE_SETTLEMENT_PENDING'); } catch (ePendClear) {}
-  try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheA) {}
+  try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCacheA) {}
   registrarAaveDebt_(normalized.rate, normalized.debtUsd, 'conferência manual');
   if (rebuildDe) { try { rebuildHistoriesFrom_(ss, rebuildDe); } catch (eRbSupply) { console.warn('Rebuild supply: ' + eRbSupply.message); } }
   return comLedgerAtual_(ss, { success: true, message: 'Empréstimo salvo.' + avisoLtvSave, aaveLoan: normalized, aaveHistory: lerHistoricoAave_(), aavePending: false });
@@ -2208,7 +2244,7 @@ function removerAporteAave(lotId) {
       throw eRem;
     }
     if (parRemovido && lotRem.date) { try { rebuildHistoriesFrom_(ssRem, lotRem.date); } catch (eRbRem) { console.warn('Rebuild remover aporte: ' + eRbRem.message); } }
-    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheRem) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCacheRem) {}
     return comLedgerAtual_(ssRem, { success: true, message: 'Aporte removido do empréstimo.' + (btcDevolvido211 > 0 ? ' ' + btcDevolvido211.toFixed(8) + ' BTC (restante do lote) voltou às movimentações.' : ''), btcDevolvido: btcDevolvido211, aaveLoan: getAaveLoan_(true), aaveHistory: lerHistoricoAave_(), aavePending: false });
   } finally { lock.releaseLock(); }
 }
@@ -2230,7 +2266,7 @@ function clearAaveLoan() {
     props_().deleteProperty(APP.PROPERTIES.AAVE_LOAN);
     props_().deleteProperty('AAVE_SETTLEMENT_PENDING');
     if (rebuildClear) { try { rebuildHistoriesFrom_(ssClear, rebuildClear); } catch (eRbClear) { console.warn('Rebuild clear supply: ' + eRbClear.message); } }
-    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheC) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCacheC) {}
     return comLedgerAtual_(ssClear, { success: true, message: 'Empréstimo removido.', aaveLoan: null, aaveHistory: lerHistoricoAave_(), aavePending: false });
   } finally { lock.releaseLock(); }
 }
@@ -2315,7 +2351,7 @@ function restaurarParesSupplyOrfaos() {
         props.setProperty('IRPF_SHEET_DIRTY', '1');
       } catch (eDirtyOrf) {}
     }
-    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheOrf) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCacheOrf) {}
     return comLedgerAtual_(ss, {
       success: true,
       removidos: removidos,
@@ -2446,7 +2482,7 @@ function settleAaveLoan(payload) {
         }
         props.deleteProperty(APP.PROPERTIES.AAVE_LOAN);
         props.deleteProperty('AAVE_SETTLEMENT_PENDING');
-        try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheP) {}
+        try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCacheP) {}
         return comLedgerAtual_(ss, { success: true, already: true, message: 'Liquidação já registrada; pós-processamento concluído.', aaveLoan: null, aaveHistory: lerHistoricoAave_(), aavePending: false });
       }
     }
@@ -2614,7 +2650,7 @@ function settleAaveLoan(payload) {
       }
       throw new Error('Liquidação não concluída: ' + eMut209.message + ' Nada foi alterado (rollback concluído); tente novamente.');
     }
-    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheS) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCacheS) {}
     return comLedgerAtual_(ss, {
       success: true,
       message: 'Dívida quitada: ' + plural_(rows.length, 'movimentação registrada', 'movimentações registradas') + '.' + (shortfallUsd > 0.005 ? ' O colateral não cobriu toda a dívida: faltaram US$ ' + shortfallUsd.toFixed(2) + ' pagos fora do colateral (equity negativa no histórico).' : ''),
@@ -2667,7 +2703,7 @@ function cancelarAavePendente() {
       try { rebuildHistoriesFrom_(ss, pp.date); } catch (eRbPend) { throw new Error('Linhas removidas, mas o rebuild dos históricos falhou. O pendente foi mantido: ' + eRbPend.message); }
       try { if (pp.irpf || irpfTemDados_()) rebuildIrpfSheet_(ss); } catch (eIrpfPend) { throw new Error('Históricos refeitos, mas a aba IRPF falhou. O pendente foi mantido: ' + eIrpfPend.message); }
       props.deleteProperty('AAVE_PARTIAL_PENDING');
-      try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eC) {}
+      try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eC) {}
       return comLedgerAtual_(ss, { success: true, message: parcialAplicada ? 'Parcial já aplicada; pós-processamento e histórico concluídos.' : 'Parcial pendente cancelada e históricos reconstruídos.', aaveLoan: getAaveLoan_(), aaveHistory: lerHistoricoAave_(), aavePending: false });
     }
     var totalRaw = props.getProperty('AAVE_SETTLEMENT_PENDING');
@@ -2691,7 +2727,7 @@ function cancelarAavePendente() {
       try { rebuildHistoriesFrom_(ss, tp.earliest || toIsoDate_(new Date())); } catch (eRbT) { throw new Error('Linhas removidas, mas o rebuild dos históricos falhou. O pendente foi mantido: ' + eRbT.message); }
       try { if (tp.irpf || irpfTemDados_()) rebuildIrpfSheet_(ss); } catch (eIrpfT) { throw new Error('Históricos refeitos, mas a aba IRPF falhou. O pendente foi mantido: ' + eIrpfT.message); }
       props.deleteProperty('AAVE_SETTLEMENT_PENDING');
-      try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCT) {}
+      try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCT) {}
       return comLedgerAtual_(ss, { success: true, message: 'Liquidação pendente cancelada e históricos reconstruídos.', aaveLoan: loan, aaveHistory: lerHistoricoAave_(), aavePending: false });
     }
     return { success: true, skipped: true, message: 'Nenhuma liquidação pendente.' };
@@ -2913,7 +2949,7 @@ function excluirCicloAaveEncerrado(payload) {
     rebuildHistoriesFrom_(ss, earliest || String(alvo.liquidadoEm || ''));
     if (irpfTemDados_()) rebuildIrpfSheet_(ss);
     try { reconcileCash_(ss, getMarketSnapshot_()); } catch (eCash192) { console.warn('Reconciliação de caixa 192: ' + eCash192.message); }
-    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCache192) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCache192) {}
     return comLedgerAtual_(ss, {
       success: true,
       message: 'Ciclo Aave encerrado excluído: ' + plural_(histRows.length, 'linha de histórico', 'linhas de histórico') + ' e ' + plural_(rowsRemover.length, 'movimentação do ciclo removida', 'movimentações do ciclo removidas') + '. Posição, caixa, fiscal e históricos recalculados.',
@@ -3209,7 +3245,7 @@ function settleAaveLoanPartial(payload) {
       }
     }
     try { props_().deleteProperty('AAVE_PARTIAL_PENDING'); } catch (ePP2) {}
-    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCachePar) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCachePar) {}
     return comLedgerAtual_(ss, {
       success: true,
       message: 'Parcial de ' + formatMoney_(amount, 'USD') + ' registrada. Dívida restante: ' + formatMoney_(newDebt, 'USD') + '.',
@@ -3320,7 +3356,7 @@ function alternarReportarParcialAave(payload) {
         } catch (eSyncAlt) { console.warn('Sincronizar parcial: ' + eSyncAlt.message); }
       }
     }
-    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheAlt) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCacheAlt) {}
     return comLedgerAtual_(ss, {
       success: true,
       reportar: reportar,
@@ -3381,7 +3417,7 @@ function alternarReportarParcialPorLinha_(ss, contrib, linha, reportar) {
       } catch (eSyncL) { console.warn('Sincronizar parcial (linha): ' + eSyncL.message); }
     }
   }
-  try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheL) {}
+  try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCacheL) {}
   return comLedgerAtual_(ss, {
     success: true,
     reportar: reportar,
@@ -4036,7 +4072,7 @@ function buildAutomationStatus_(force, internalToken) {
   garantirTriggerMonitor_();
   try { garantirTriggerBackup_(); } catch (eBackupTrigger) { console.warn('Trigger de backup: ' + eBackupTrigger.message); }
   var cache = CacheService.getScriptCache();
-  var statusKey = APP.CACHE.AUTO_STATUS;
+  var statusKey = chaveCache597_(APP.CACHE.AUTO_STATUS); // 597: status é dado do usuário — chave com escopo
   if (!force && statusKey) {
     try {
       var cached = cache.get(statusKey);
@@ -4400,10 +4436,13 @@ function monitorAutomacoes_(forcarTeste) {
       if (j.id === 'aaveDebt' && !temDividaAave) return false;
       return !!j.triggerOk && !!j.scheduleText && (j.light === 'red' || (j.light === 'yellow' && (j.id === 'snapshot' || j.id === 'backup')));
     });
-    if (!jobs.length) {
-      return { ok: true, skipped: true, message: forcarTeste ? 'Nenhum job com problema no momento; teste de falha não enviado.' : 'Nenhuma automação com scheduler com problema.' };
-    }
-
+    // 596 (D-N1): a carga/limpeza do AUTO_ALERT_SENT roda ANTES do
+    // retorno de lista vazia. Antes, sem nenhum job em problema o
+    // monitor retornava sem limpar o registro de um job recuperado
+    // (limpeza do 582 só rodava com outro job em problema): uma
+    // recaída com a mesma assinatura dentro das 72h ficava sem
+    // aviso. Agora a recuperação limpa (e persiste) mesmo sem
+    // problemas — respeitando o teto de 24h do backup (595).
     var props = props_();
     var hoje = toIsoDate_(new Date());
     var agora = Date.now();
@@ -4418,12 +4457,13 @@ function monitorAutomacoes_(forcarTeste) {
       if (typeof rec === 'string') return recente(rec);
       return recente(rec[ch]);
     };
+    var mudou596 = false;
     Object.keys(sent).forEach(function (k) {
       var rec = sent[k];
       var refs = rec && typeof rec === 'object' ? [rec.telegram, rec.email, rec.attemptAt].filter(Boolean) : [rec];
       var maxTs = 0;
       refs.forEach(function (x) { var t = Date.parse(x); if (!isNaN(t) && t > maxTs) maxTs = t; });
-      if (!maxTs || (agora - maxTs) > 7 * 86400000) delete sent[k];
+      if (!maxTs || (agora - maxTs) > 7 * 86400000) { delete sent[k]; mudou596 = true; }
     });
     // 582: job fora da lista de problemas se recuperou — limpa o
     // registro para uma recaída avisar na hora, sem carregar a
@@ -4439,7 +4479,10 @@ function monitorAutomacoes_(forcarTeste) {
       if (k === 'backup' && !podeAvisarBackup595_(sent[k], agora)) return;
       delete sent[k]; limpou582 = true;
     });
-    if (limpou582 && !forcarTeste) { try { props.setProperty('AUTO_ALERT_SENT', JSON.stringify(sent)); } catch (eLimpa582) {} }
+    if ((limpou582 || mudou596) && !forcarTeste) { try { props.setProperty('AUTO_ALERT_SENT', JSON.stringify(sent)); } catch (eLimpa582) {} }
+    if (!jobs.length) {
+      return { ok: true, skipped: true, message: forcarTeste ? 'Nenhum job com problema no momento; teste de falha não enviado.' : 'Nenhuma automação com scheduler com problema.' };
+    }
     var novos = forcarTeste ? jobs : jobs.filter(function (j) {
       var rec = sent[j.id];
       var pendTg = canais.tg && !recCanal(rec, 'telegram');
@@ -4580,7 +4623,7 @@ function runAutomationNow(jobId) {
     result.message = result.ok
       ? 'Pré-aquecimento concluído. Caches atualizados para a primeira abertura.'
       : (result.motivo === 'ocupado' ? 'O servidor estava ocupado e o aquecimento não concluiu. Toque em Executar agora de novo.' : ('Falha no pré-aquecimento: ' + (result.detalhe || 'erro desconhecido')));
-    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheAq) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCacheAq) {}
     result.status = getAutomationStatus(true);
     return result;
   }
@@ -4590,7 +4633,7 @@ function runAutomationNow(jobId) {
   // aquecimento devolvia; os demais dependiam de uma segunda leitura que
   // podia mostrar o status antigo em cache).
   try { SpreadsheetApp.flush(); } catch (eFlush) {}
-  try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCache) {}
+  try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCache) {}
   if (result && typeof result === 'object') {
     try { result.status = getAutomationStatus(true); } catch (eSt) {}
   }
@@ -4611,7 +4654,7 @@ function reinstalarGatilhos() {
   try { aquecerHalving(); } catch (e4) { failed.push('aquecerHalving: ' + e4.message); }
   try { garantirTriggerAaveDebt_(); } catch (e5) { failed.push('accrualAaveDebt: ' + e5.message); }
   try { garantirTriggerMonitor_(); } catch (e6) { failed.push('monitorAutomacoes: ' + e6.message); }
-  try { if (APP.CACHE.AUTO_STATUS) CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCache) {}
+  try { if (APP.CACHE.AUTO_STATUS) CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCache) {}
   return { success: failed.length === 0, created: created, failed: failed, status: getAutomationStatus(true) };
 }
 
@@ -6017,7 +6060,7 @@ function migrarParciaisAave(payload) {
     try { backfillAaveHistoryBrl_(lerHistoricoAave_()); } catch (eBfMig2) { console.warn('Backfill na migração: ' + eBfMig2.message); }
     try { rebuildHistoriesFrom_(ss, earliest); } catch (eRbMig) { throw new Error('Parciais reclassificadas, mas o rebuild dos históricos falhou: ' + eRbMig.message); }
     try { if (irpfTemDados_()) rebuildIrpfSheet_(ss); } catch (eIrpfMig) { throw new Error('Parciais reclassificadas, mas o IRPF falhou: ' + eIrpfMig.message); }
-    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eCacheMig) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eCacheMig) {}
     result.preview = false;
     result.message = plural_(matches.length, 'par migrado para Aave parcial', 'pares migrados para Aave parcial') + '; ' + plural_(historicoCorrigido, 'linha de histórico corrigida', 'linhas de histórico corrigidas') + '. PM corrigido de US$ ' + before.averagePrice.toFixed(2) + ' para US$ ' + after.averagePrice.toFixed(2) + '.';
     return result;
@@ -6505,7 +6548,7 @@ function dashCacheKey_() {
   var texto = chaves.map(function (k) { return k + '=' + (p[k] || ''); }).join('|') + '|HOJE=' + toIsoDate_(new Date()) + '|APP=' + APP.VERSION;
   var h = 5381;
   for (var i = 0; i < texto.length; i++) h = ((h << 5) + h + texto.charCodeAt(i)) >>> 0;
-  return 'DASH_PAYLOAD_V2_' + h.toString(16) + '_' + texto.length;
+  return 'DASH_PAYLOAD_V2_' + h.toString(16) + '_' + texto.length + '_' + escopoCache597_(); // 597: payload é dado do usuário
 }
 function dashPayloadCacheGet_() {
   try {
@@ -6564,13 +6607,13 @@ function aquecerDashboard(manual) {
     try { registrarExecucao_('job', 'aquecimento', 'ok', 'Caches precomputados para a primeira abertura.', '', dur); } catch (eReg) {}
     try { props_().setProperty('DASH_WARM_AT', String(Date.now())); } catch (e) {}
     try { props_().setProperty('DASH_WARM_STATUS', JSON.stringify({ when: new Date().toISOString(), status: 'ok', detalhe: 'Caches precomputados para a primeira abertura.', duracaoMs: dur })); } catch (eS) {}
-    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eC) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eC) {}
     return { ok: true, status: 'ok', detalhe: 'Caches precomputados para a primeira abertura.', ms: dur };
   } catch (e) {
     var durErro = Date.now() - t0;
     try { registrarExecucao_('job', 'aquecimento', 'erro', e.message, '', durErro); } catch (eReg2) {}
     try { props_().setProperty('DASH_WARM_STATUS', JSON.stringify({ when: new Date().toISOString(), status: 'erro', detalhe: e.message, duracaoMs: durErro })); } catch (eS2) {}
-    try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eC2) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eC2) {}
     return { ok: false, status: 'erro', detalhe: e.message, ms: durErro };
   } finally { lk.releaseLock(); }
 }
@@ -6617,7 +6660,7 @@ function setAquecimentoAtivo(ativo) {
       });
     } catch (eT) {}
   }
-  try { CacheService.getScriptCache().remove(APP.CACHE.AUTO_STATUS); } catch (eC) {}
+  try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eC) {}
   return { success: true, ativo: ligar, aquecimento: aquecimento, status: getAutomationStatus(true) };
 }
 function garantirTriggerAquecerDashboard_() {
@@ -6654,7 +6697,7 @@ function lerDiarioLite_(ss) {
   var lastRow = sheet.getLastRow();
   var versao = '0';
   try { versao = props_().getProperty('DAILY_VERSION') || '0'; } catch (e) {}
-  var keyBase = 'DAILY_LITE_V1_' + versao + '_' + lastRow;
+  var keyBase = 'DAILY_LITE_V1_' + versao + '_' + lastRow + '_' + escopoCache597_(); // 597: diário é dado do usuário
   var texto = cacheGetChunked_(keyBase);
   if (texto) {
     try {
@@ -9315,7 +9358,7 @@ function saveContribution_(payload, rowNumber) {
     }
     if (requestId) {
       try {
-        var jaFeita = reqCache.get('contrib_req_' + requestId);
+        var jaFeita = reqCache.get('contrib_req_' + escopoCache597_() + '_' + requestId);
         if (jaFeita) {
           var anterior = JSON.parse(jaFeita);
           if (anterior._hash && anterior._hash !== requestHash) throw new Error('Esta solicitação já foi concluída com outros valores. Recarregue a página e tente novamente.');
@@ -9483,7 +9526,7 @@ function saveContribution_(payload, rowNumber) {
           (!(cleanNumber_(oldItemIrpf.usdBrl) > 0) || Math.abs(dolarDia - cleanNumber_(oldItemIrpf.usdBrl)) < 0.0002);
         if (soIrpf) {
           var resultadoIrpf = alternarReportarParcialPorLinha_(ss, ledger, oldItemIrpf, payload.irpf === true || String(payload.irpf) === 'true');
-          if (requestId) { try { reqCache.put('contrib_req_' + requestId, JSON.stringify(Object.assign({ _hash: requestHash }, resultadoIrpf)), 21600); } catch (eCacheIrpf) {} }
+          if (requestId) { try { reqCache.put('contrib_req_' + escopoCache597_() + '_' + requestId, JSON.stringify(Object.assign({ _hash: requestHash }, resultadoIrpf)), 21600); } catch (eCacheIrpf) {} }
           return resultadoIrpf;
         }
         throw new Error('Movimentação de liquidação Aave é gerenciada pelo empréstimo e não pode ser editada aqui. Para mudar só o reporte à Receita, altere apenas o "Reportar" (ou use o botão Reportar na tabela Fiscal Aave).');
@@ -9583,7 +9626,7 @@ function saveContribution_(payload, rowNumber) {
     // resultado em vez de duplicar a movimentação.
     if (requestId) {
       try {
-        var pendenteRaw = reqCache.get('contrib_pending_' + requestId);
+        var pendenteRaw = reqCache.get('contrib_pending_' + escopoCache597_() + '_' + requestId);
         if (pendenteRaw) {
           var pendente;
           try { pendente = JSON.parse(pendenteRaw); } catch (ePendJson) { throw new Error('Marcador de retry inválido. Recarregue a página e confira as Movimentações.'); }
@@ -9719,7 +9762,7 @@ function saveContribution_(payload, rowNumber) {
 
     if (requestId) {
       var specialBeforePend = (retryNovo && pendente && pendente.specialBefore !== undefined) ? pendente.specialBefore : (useSpecial ? getSpecialCashUsd_() : undefined);
-      try { reqCache.put('contrib_pending_' + requestId, JSON.stringify({row:rowNumber||targetRow,date:payload.date,amountUsd:amountUsd,quantity:quantity,investor:investor,origin:origin,hash:requestHash,specialDone:retrySpecialDone,specialBefore:specialBeforePend}), 21600); } catch (ePendPut) {}
+      try { reqCache.put('contrib_pending_' + escopoCache597_() + '_' + requestId, JSON.stringify({row:rowNumber||targetRow,date:payload.date,amountUsd:amountUsd,quantity:quantity,investor:investor,origin:origin,hash:requestHash,specialDone:retrySpecialDone,specialBefore:specialBeforePend}), 21600); } catch (ePendPut) {}
     }
     _pmark('validacao');
     // 198: a partir daqui a operação pode gravar; o status permite ao
@@ -9756,8 +9799,8 @@ function saveContribution_(payload, rowNumber) {
     reconcileCash_(ss, market);
     if (requestId && useSpecial) {
       try {
-        var pAtual = JSON.parse(reqCache.get('contrib_pending_' + requestId) || 'null');
-        if (pAtual) { pAtual.specialDone = true; reqCache.put('contrib_pending_' + requestId, JSON.stringify(pAtual), 21600); }
+        var pAtual = JSON.parse(reqCache.get('contrib_pending_' + escopoCache597_() + '_' + requestId) || 'null');
+        if (pAtual) { pAtual.specialDone = true; reqCache.put('contrib_pending_' + escopoCache597_() + '_' + requestId, JSON.stringify(pAtual), 21600); }
       } catch (ePendDone) {}
     }
 
@@ -9806,8 +9849,8 @@ function saveContribution_(payload, rowNumber) {
       }
       if (requestId) {
         try {
-          var pNotif = JSON.parse(reqCache.get('contrib_pending_' + requestId) || 'null');
-          if (pNotif) { pNotif.notified = true; reqCache.put('contrib_pending_' + requestId, JSON.stringify(pNotif), 21600); }
+          var pNotif = JSON.parse(reqCache.get('contrib_pending_' + escopoCache597_() + '_' + requestId) || 'null');
+          if (pNotif) { pNotif.notified = true; reqCache.put('contrib_pending_' + escopoCache597_() + '_' + requestId, JSON.stringify(pNotif), 21600); }
         } catch (eNotifPend) {}
       }
     }
@@ -9829,8 +9872,8 @@ function saveContribution_(payload, rowNumber) {
     var avisoSanidade = avisosSanidade.join(' ');
     var resultado = { success: true, message: (rowNumber && !retryNovo) ? 'Movimentação atualizada.' : 'Movimentação registrada.', warning: avisoSanidade || undefined, _hash: requestHash };
     if (requestId) {
-      try { reqCache.put('contrib_req_' + requestId, JSON.stringify(resultado), 21600); } catch (eReqPut) {}
-      try { reqCache.remove('contrib_pending_' + requestId); } catch (ePendDel) {}
+      try { reqCache.put('contrib_req_' + escopoCache597_() + '_' + requestId, JSON.stringify(resultado), 21600); } catch (eReqPut) {}
+      try { reqCache.remove('contrib_pending_' + escopoCache597_() + '_' + requestId); } catch (ePendDel) {}
     }
     // Perf (183): ack rapido — devolve o ledger pos-salvamento montado
     // em memoria (sem reler a planilha nem recomputar o dashboard
@@ -11108,13 +11151,13 @@ function saveIrpfExtra_(payload) {
   var idPendente = '';
   if (requestId) {
     try {
-      var jaFeita = reqCache.get('irpf_req_' + requestId);
+      var jaFeita = reqCache.get('irpf_req_' + escopoCache597_() + '_' + requestId);
       if (jaFeita) {
         var anterior = JSON.parse(jaFeita);
         if (anterior._hash && anterior._hash !== requestHash) throw new Error('Esta solicitação já foi concluída com outros valores. Recarregue a página e tente novamente.');
         return anterior;
       }
-      var pendAntes = reqCache.get('irpf_pending_' + requestId);
+      var pendAntes = reqCache.get('irpf_pending_' + escopoCache597_() + '_' + requestId);
       if (pendAntes) {
         var pa = JSON.parse(pendAntes);
         if (pa.hash && pa.hash !== requestHash) throw new Error('Esta solicitação já foi iniciada com outros valores. Recarregue a página e tente novamente.');
@@ -11156,7 +11199,7 @@ function saveIrpfExtra_(payload) {
   var lista = lerIrpfExtra_();
   if (requestId) {
     try {
-      var pendRaw = reqCache.get('irpf_pending_' + requestId);
+      var pendRaw = reqCache.get('irpf_pending_' + escopoCache597_() + '_' + requestId);
       if (pendRaw) {
         var pend = JSON.parse(pendRaw);
         var hit = lista.filter(function (x) {
@@ -11166,7 +11209,7 @@ function saveIrpfExtra_(payload) {
         if (hit) {
           marcarIrpfSheetDirty_();
           var repetido = { success: true, message: 'Compra fiscal já registrada (retry).', irpfExtra: lista, id: hit.id, _hash: requestHash };
-          try { reqCache.put('irpf_req_' + requestId, JSON.stringify(repetido), 21600); } catch (eRep) {}
+          try { reqCache.put('irpf_req_' + escopoCache597_() + '_' + requestId, JSON.stringify(repetido), 21600); } catch (eRep) {}
           return repetido;
         }
       }
@@ -11190,12 +11233,12 @@ function saveIrpfExtra_(payload) {
     if (String(lista[i].id) === item.id) { lista[i] = item; achou = true; break; }
   }
   if (!achou) lista.push(item);
-  if (requestId) { try { reqCache.put('irpf_pending_' + requestId, JSON.stringify({id:item.id,date:data,priceUsd:preco,quantity:qtd,hash:requestHash}), 21600); } catch (ePendPut) {} }
+  if (requestId) { try { reqCache.put('irpf_pending_' + escopoCache597_() + '_' + requestId, JSON.stringify({id:item.id,date:data,priceUsd:preco,quantity:qtd,hash:requestHash}), 21600); } catch (ePendPut) {} }
   salvarIrpfExtra_(lista);
   marcarIrpfSheetDirty_();
   var resultado = { success: true, message: achou ? 'Compra fiscal atualizada.' : 'Compra fiscal registrada. Sua carteira não foi alterada.', irpfExtra: lista, id: item.id, _hash: requestHash };
   if (requestId) {
-    try { reqCache.put('irpf_req_' + requestId, JSON.stringify(resultado), 21600); } catch (eReqPut) {}
+    try { reqCache.put('irpf_req_' + escopoCache597_() + '_' + requestId, JSON.stringify(resultado), 21600); } catch (eReqPut) {}
   }
   return resultado;
 }
@@ -13150,7 +13193,7 @@ function dashboardUrl563_() {
 function verificarUpgrade(force) {
   exigirDonoWeb_();
   var atual = APP.VERSION;
-  var chave218 = 'upgrade_check_218_' + atual;
+  var chave218 = chaveCache597_('upgrade_check_218_' + atual); // 597: resultado guarda modelo/pin/URL do usuário
   // 577: guarda a ultima verificacao boa como fallback antes de o
   // force limpar o cache — outage nao apaga o que ja se sabia.
   var cacheAnterior577 = null;
@@ -13462,7 +13505,7 @@ function setAutoUpdate508(enabled) {
     props.setProperty(AUTO_UPDATE_PROP_, '1');
     props.setProperty(UPGRADE_ALERTS_PROP_, '1');
   }
-  try { CacheService.getScriptCache().remove('upgrade_check_218_' + APP.VERSION); } catch (eC508) {}
+  try { CacheService.getScriptCache().remove(chaveCache597_('upgrade_check_218_' + APP.VERSION)); } catch (eC508) {}
   return { ok: true, ativo: enabled === true, alertasAtivos: enabled === true };
 }
 
@@ -13476,7 +13519,7 @@ function setUpgradeAlerts(enabled) {
   }
   // O verificarUpgrade cacheia o estado dos alertas junto do
   // resultado; invalida para a próxima leitura já vir atualizada.
-  try { CacheService.getScriptCache().remove('upgrade_check_218_' + APP.VERSION); } catch (eC221) {}
+  try { CacheService.getScriptCache().remove(chaveCache597_('upgrade_check_218_' + APP.VERSION)); } catch (eC221) {}
   return { ok: true, alertasAtivos: enabled === true };
 }
 
@@ -13894,6 +13937,10 @@ function classificarDeployment_(api, probe) {
 }
 
 var SHARING_CACHE_KEY_ = 'SATOSHI_SHARING_STATUS_V5'; // 219: sem confirmação manual; API prevalece
+// 597 (D-N2): as três chaves acima são bases — o uso é sempre via
+// chaveCache597_(base), com o escopo do usuário. Sem escopo, no
+// SLCore o status confirmado de um usuário podia ser servido a
+// outro por até 600s (falso "Somente eu").
 var SHARING_DEP_CACHE_KEY_222 = 'SATOSHI_SHARING_DEP_V1'; // 222: cache da parte deployment
 var SHARING_PLAN_CACHE_KEY_222 = 'SATOSHI_SHARING_PLAN_V1'; // 222: cache da parte planilha
 var SHARING_MONITOR_PROP_ = 'SHARING_MONITOR_DISABLED';
@@ -13914,18 +13961,18 @@ function setSharingMonitor(enabled, confirmacao) {
   var props = props_();
   if (enabled === true) {
     props.deleteProperty(SHARING_MONITOR_PROP_);
-    try { CacheService.getScriptCache().remove(SHARING_CACHE_KEY_); } catch (eC) {}
-    try { CacheService.getScriptCache().remove(SHARING_DEP_CACHE_KEY_222); } catch (eC222) {}
-    try { CacheService.getScriptCache().remove(SHARING_PLAN_CACHE_KEY_222); } catch (eC222b) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(SHARING_CACHE_KEY_)); } catch (eC) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(SHARING_DEP_CACHE_KEY_222)); } catch (eC222) {}
+    try { CacheService.getScriptCache().remove(chaveCache597_(SHARING_PLAN_CACHE_KEY_222)); } catch (eC222b) {}
     return { ok: true, monitorAtivo: true, status: getSharingStatus(true) };
   }
   if (String(confirmacao || '') !== 'RISCO_POR_MINHA_CONTA') {
     throw new Error('Para desativar o monitoramento, confirme explicitamente que o risco de exposição é por sua conta e risco.');
   }
   props.setProperty(SHARING_MONITOR_PROP_, '1');
-  try { CacheService.getScriptCache().remove(SHARING_CACHE_KEY_); } catch (eC2) {}
-  try { CacheService.getScriptCache().remove(SHARING_DEP_CACHE_KEY_222); } catch (eC222c) {}
-  try { CacheService.getScriptCache().remove(SHARING_PLAN_CACHE_KEY_222); } catch (eC222d) {}
+  try { CacheService.getScriptCache().remove(chaveCache597_(SHARING_CACHE_KEY_)); } catch (eC2) {}
+  try { CacheService.getScriptCache().remove(chaveCache597_(SHARING_DEP_CACHE_KEY_222)); } catch (eC222c) {}
+  try { CacheService.getScriptCache().remove(chaveCache597_(SHARING_PLAN_CACHE_KEY_222)); } catch (eC222d) {}
   return { ok: true, monitorAtivo: false, message: 'Monitoramento de compartilhamento desativado por sua conta e risco. Você pode reativar em Configurações → Notificações.' };
 }
 
@@ -13933,10 +13980,10 @@ function setSharingMonitor(enabled, confirmacao) {
 function parteDeployment222_(force) {
   var cache = CacheService.getScriptCache();
   if (force === true) {
-    try { cache.remove(SHARING_DEP_CACHE_KEY_222); } catch (eForceDep) {}
+    try { cache.remove(chaveCache597_(SHARING_DEP_CACHE_KEY_222)); } catch (eForceDep) {}
   } else {
     try {
-      var hitDep = cache.get(SHARING_DEP_CACHE_KEY_222);
+      var hitDep = cache.get(chaveCache597_(SHARING_DEP_CACHE_KEY_222));
       if (hitDep) return JSON.parse(hitDep);
     } catch (eCacheDep) {}
   }
@@ -13973,7 +14020,7 @@ function parteDeployment222_(force) {
   // o transitorio fazia a faixa "nao foi possivel confirmar" persistir
   // ate o "Verificar de novo", inconsistente com o "Somente eu" da
   // leitura seguinte. Sem cache, a proxima abertura rele a API.
-  if (dep.confirmado) { try { cache.put(SHARING_DEP_CACHE_KEY_222, JSON.stringify(res), 600); } catch (ePutDep) {} }
+  if (dep.confirmado) { try { cache.put(chaveCache597_(SHARING_DEP_CACHE_KEY_222), JSON.stringify(res), 600); } catch (ePutDep) {} }
   return res;
 }
 
@@ -13981,10 +14028,10 @@ function parteDeployment222_(force) {
 function partePlanilha222_(force) {
   var cache = CacheService.getScriptCache();
   if (force === true) {
-    try { cache.remove(SHARING_PLAN_CACHE_KEY_222); } catch (eForcePlan) {}
+    try { cache.remove(chaveCache597_(SHARING_PLAN_CACHE_KEY_222)); } catch (eForcePlan) {}
   } else {
     try {
-      var hitPlan = cache.get(SHARING_PLAN_CACHE_KEY_222);
+      var hitPlan = cache.get(chaveCache597_(SHARING_PLAN_CACHE_KEY_222));
       if (hitPlan) return JSON.parse(hitPlan);
     } catch (eCachePlan) {}
   }
@@ -14003,7 +14050,7 @@ function partePlanilha222_(force) {
   };
   // 578: mesmo cuidado da parte deployment — planilha sem confirmacao
   // (erro transitorio do Drive) nao fica 600s no cache.
-  if (planilha && planilha.confirmado && !planilha.erro) { try { cache.put(SHARING_PLAN_CACHE_KEY_222, JSON.stringify(res), 600); } catch (ePutPlan) {} }
+  if (planilha && planilha.confirmado && !planilha.erro) { try { cache.put(chaveCache597_(SHARING_PLAN_CACHE_KEY_222), JSON.stringify(res), 600); } catch (ePutPlan) {} }
   return res;
 }
 
@@ -14033,10 +14080,10 @@ function getSharingStatus(force, parte) {
   if (force === true) {
     // 219: "Verificar de novo" ignora TODOS os caches (cliente já
     // força; aqui removemos o do servidor antes de reler a API).
-    try { cache.remove(SHARING_CACHE_KEY_); } catch (eForce) {}
+    try { cache.remove(chaveCache597_(SHARING_CACHE_KEY_)); } catch (eForce) {}
   } else {
     try {
-      var hit = cache.get(SHARING_CACHE_KEY_);
+      var hit = cache.get(chaveCache597_(SHARING_CACHE_KEY_));
       if (hit) return JSON.parse(hit);
     } catch (eCache) {}
   }
@@ -14062,7 +14109,7 @@ function getSharingStatus(force, parte) {
   };
   // 578: o status completo so cacheia estado confirmado (ok ou risco
   // confirmado); "desconhecido" transitorio nao congela por 600s.
-  if (res.nivel !== 'desconhecido') { try { cache.put(SHARING_CACHE_KEY_, JSON.stringify(res), 600); } catch (ePut) {} }
+  if (res.nivel !== 'desconhecido') { try { cache.put(chaveCache597_(SHARING_CACHE_KEY_), JSON.stringify(res), 600); } catch (ePut) {} }
   return res;
 }
 

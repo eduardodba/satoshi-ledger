@@ -1,9 +1,9 @@
 {
-  "version": "4.6.24",
-  "libraryVersion": 31,
+  "version": "4.6.25",
+  "libraryVersion": 32,
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
   "loaderFingerprint": "0ef909cd0bf8e18f1b5dd5ac8e02089025e283aac96e92add47b5ff30cca571c",
-  "libraryHash": "165ed856fde877f6545d53c34f37770a21ffb8bcce624d6b004842fc480f3e7e",
-  "notes": "Na Rentabilidade mensal, nenhum mês aparece selecionado ao abrir o dashboard — a borda roxa de destaque saiu do mês atual. Tocar em um mês continua funcionando como antes.\nO status do backup mostra só a última execução (ok ou erro), sem selo de falhas intermitentes, e o aviso de falha de backup chega no máximo uma vez por dia.",
+  "libraryHash": "7abd30412736a5ab9dff4ca30dfaa7db90f15a52167532ea721578703d1750f5",
+  "notes": "Correção importante: se uma automação falhar, voltar a funcionar e falhar de novo, o aviso chega na hora — antes, uma falha repetida logo depois da recuperação podia ficar sem aviso.\nA conferência de segurança e o status das automações agora ficam totalmente isolados por usuário no modelo novo (SLCore): o resultado de um usuário nunca aparece para outro.",
   "publishedAt": "2026-12-16"
 }
