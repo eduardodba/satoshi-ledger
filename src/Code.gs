@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.05',
+  VERSION: '4.6.08',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',

@@ -1,8 +1,24 @@
+## 4.6.08
+- Gráfico BTC × preço médio desenha de novo em todos os períodos e moedas.
+- Na mesma versão, a janela de atualização explica que a etapa é migrar do modelo clássico para o modelo SLCore.
+- A migração preserva o acesso da publicação e só reverte com mudança real confirmada.
+- A janela do atualizador não tem mais link de volta: fecha só pelo X.
+
+## 4.6.07
+- No zoom de um mês, cada bolinha fica na sua data de verdade, sem pilha no canto direito.
+- Card de rentabilidade mensal sem informações de fluxo do mês.
+- Se a atualização falhar, a mensagem explica a causa e o que fazer.
+
+## 4.6.06
+- Zoom do mês mostra só as operações do mês.
+- Conferência do código em Sobre fecha com o manifesto.
+- Rodapé de fluxo removido da rentabilidade mensal.
+
 # Novidades — Satoshi Ledger
 
 Textos em linguagem simples, os mesmos exibidos em Sobre → Novidades
-e na aba Atualizações. A release publicada deste pacote é a **4.6.05**
-(as versões 4.6.00–4.6.04 foram incrementos de teste, consolidados
+e na aba Atualizações. A release publicada deste pacote é a **4.6.08**
+(as versões 4.6.00–4.6.07 foram incrementos de teste, consolidados
 nela).
 
 ## 4.6.05 — Preço de cada operação fiel ao gravado
