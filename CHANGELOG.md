@@ -1,3 +1,37 @@
+## 4.6.14
+
+- No resumo do mês do gráfico BTC × preço médio, a maior operação (e o maior lote do colateral) agora mostra o valor que foi registrado na operação — não um valor recalculado pelo fechamento do dia.
+
+## 4.6.13
+
+- O resumo do mês agora pertence à própria bolinha: passar o mouse nela mostra aportes, total e preço médio do mês mesmo com as linhas do BTC e do preço médio desligadas.
+- A linha do gráfico não rouba mais o destaque da bolinha, no card e no gráfico expandido.
+
+## 4.6.12
+
+- Passar o mouse numa bolinha do mês mostra o resumo do mês também no gráfico expandido (tela cheia), sem a linha do BTC roubar o destaque.
+- A área de captura das bolinhas ficou maior e usa a posição do cursor nas coordenadas do gráfico, então o resumo aparece sem precisar acertar o centro exato da bolinha.
+
+## 4.6.11
+
+- Passar o mouse numa bolinha do mês mostra o resumo do mês — a linha do BTC nunca mais rouba o destaque.
+- Um clique simples expande qualquer gráfico, e clicar numa bolinha continua abrindo o mês.
+- As bolinhas mensais cobrem todo o histórico, desde 2022, sem mês faltando.
+
+## 4.6.09
+
+## v4.6.10
+
+- Passar o mouse numa bolinha do mês mostra o resumo do mês, sem a linha do BTC atrapalhar.
+- Expandir um gráfico agora é um clique só.
+- O rótulo do gráfico do patrimônio não repete o período.
+
+- A janela de atualização não trava mais em "Verificando seu projeto": a migração para o modelo SLCore conclui com "Atualizado com sucesso" e o Desfazer volta ao modelo anterior.
+- Gráfico BTC × preço médio: até 2 anos, uma bolinha por dia; acima de 2 anos, uma por mês; ampliar um mês volta ao diário.
+- Bolinhas do mês separadas por tipo (compra no começo, venda no meio, colateral no fim) e resumo do mês com aportes, total e preço médio.
+- Sem o botão "Mostrar operações": as legendas clicáveis controlam cada série.
+- Aba Atualizações com a mesma tipografia da aba Segurança; Sobre com respiro e botões no tema; card do empréstimo Aave sem espaço vazio; gráfico do DCA sem texto duplicado.
+
 ## 4.6.08
 - Gráfico BTC × preço médio desenha de novo em todos os períodos e moedas.
 - Na mesma versão, a janela de atualização explica que a etapa é migrar do modelo clássico para o modelo SLCore.
