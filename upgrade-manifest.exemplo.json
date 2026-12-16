@@ -1,9 +1,9 @@
 {
   "libraryHash": "<recalcular>",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 38,
+  "libraryVersion": 39,
   "loaderFingerprint": "be5defa44d82e298d27953d3ae6850a8e7e329db80d789e84ee181ce8aeb30b6",
-  "notes": "A tela que aparece ao terminar de atualizar ficou mais simples: ela só avisa que a atualização finalizou, com o botão para recarregar o dashboard.",
+  "notes": "Os links para o GitHub passaram a apontar para o endereço atual do projeto.",
   "publishedAt": "",
-  "version": "4.6.31"
+  "version": "4.6.32"
 }

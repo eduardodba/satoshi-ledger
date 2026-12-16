@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.31',
+  VERSION: '4.6.32',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -12498,7 +12498,7 @@ function codigoBackup581_() {
         var lista581 = ['Code.gs', 'Cotacao.gs', 'Dashboard.html', 'Email.gs', 'GravaHistoricoMensal.gs', 'appsscript.json'];
         var blobsTag581 = [];
         for (var ti581 = 0; ti581 < lista581.length; ti581++) {
-          var r581 = UrlFetchApp.fetch('https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/v' + APP.VERSION + '/src/' + lista581[ti581], { muteHttpExceptions: true });
+          var r581 = UrlFetchApp.fetch('https://raw.githubusercontent.com/eduardodba/satoshi-ledger/v' + APP.VERSION + '/src/' + lista581[ti581], { muteHttpExceptions: true });
           if (r581.getResponseCode() !== 200) { blobsTag581 = []; break; }
           blobsTag581.push(Utilities.newBlob(r581.getContentText(), 'text/plain', lista581[ti581]));
         }
@@ -12551,7 +12551,7 @@ function blobsCodigo_() {
       'GravaHistoricoMensal.gs', 'appsscript.json'];
     var blobs = [];
     for (var i = 0; i < lista.length; i++) {
-      var r = UrlFetchApp.fetch('https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/v' + APP.VERSION + '/src/' + lista[i], { muteHttpExceptions: true });
+      var r = UrlFetchApp.fetch('https://raw.githubusercontent.com/eduardodba/satoshi-ledger/v' + APP.VERSION + '/src/' + lista[i], { muteHttpExceptions: true });
       if (r.getResponseCode() !== 200) return [];
       blobs.push(Utilities.newBlob(r.getContentText(), 'text/plain', lista[i]));
     }
@@ -12960,8 +12960,8 @@ function makeBackupPontual(folderId, label) {
 // -----------------------------------------------------------------------------
 
 var UPGRADE = Object.freeze({
-  REPO: 'https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/main/',
-  SRC: 'https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/main/src/'
+  REPO: 'https://raw.githubusercontent.com/eduardodba/satoshi-ledger/main/',
+  SRC: 'https://raw.githubusercontent.com/eduardodba/satoshi-ledger/main/src/'
 });
 
 var UPGRADE_FILES = Object.freeze([
@@ -13284,7 +13284,7 @@ function verificarUpgrade(force) {
   try {
     var reqs612 = [
       { url: UPGRADE.SRC + 'Code.gs' + '?t=' + Date.now(), muteHttpExceptions: true },
-      { url: 'https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/main/upgrade-manifest.json?t=' + Date.now(), muteHttpExceptions: true, headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' } },
+      { url: 'https://raw.githubusercontent.com/eduardodba/satoshi-ledger/main/upgrade-manifest.json?t=' + Date.now(), muteHttpExceptions: true, headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' } },
       { url: UPGRADE.REPO + 'CHANGELOG.md' + '?t=' + Date.now(), muteHttpExceptions: true }
     ];
     var idxRb612 = -1;
@@ -13343,7 +13343,7 @@ function verificarUpgrade(force) {
     modelo562: mig612.migrado ? 'slcore' : 'classico',
     codigo514: codigoRodando514_(man612, inst612),
     notes: erro577 ? '' : changelogDeTexto612_(changelogTxt612, latest),
-    repo: 'https://github.com/eduardodba/satoshi-ledger-guia',
+    repo: 'https://github.com/eduardodba/satoshi-ledger',
     checkedAt: new Date().toISOString()
   };
   var a600f = lerAuto600_();
@@ -13376,7 +13376,7 @@ function manifestoUpgrade495_(force612) {
   // a leitura e regrava; dado publico, igual para todos).
   try {
     if (force612 !== true) { try { var hitM612 = CacheService.getScriptCache().get('upgrade_manifesto612'); if (hitM612) { var parsedM612 = JSON.parse(hitM612); if (parsedM612 && parsedM612.version) return parsedM612; } } catch (eHitM612) {} }
-    var resp = UrlFetchApp.fetch('https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/main/upgrade-manifest.json?t=' + Date.now(), { muteHttpExceptions: true, headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
+    var resp = UrlFetchApp.fetch('https://raw.githubusercontent.com/eduardodba/satoshi-ledger/main/upgrade-manifest.json?t=' + Date.now(), { muteHttpExceptions: true, headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
     if (resp.getResponseCode() !== 200) return null;
     var man612 = parseManifesto612_(resp.getContentText());
     if (man612) { try { CacheService.getScriptCache().put('upgrade_manifesto612', JSON.stringify(man612), 120); } catch (ePutM612) {} }

@@ -1,3 +1,7 @@
+## 4.6.32 — Links do GitHub no endereço atual
+
+- Os links para o GitHub (manifesto, releases, código e guia de atualização) passaram a apontar para o endereço atual do projeto.
+
 ## 4.6.31 — Tela de atualização mais simples
 
 - A tela que aparece ao terminar de atualizar ficou mais simples: ela só avisa que a atualização finalizou, com o botão para recarregar o dashboard.
