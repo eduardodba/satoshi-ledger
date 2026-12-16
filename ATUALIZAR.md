@@ -4,10 +4,33 @@ Este guia vale para **qualquer versão de origem**: com selo, sem selo, de ontem
 ou de meses atrás. Atualizar é **trocar o código**; seus dados (Aportes,
 Histórico, IRPF, Caixa, Moedas e Propriedades do script) **não são tocados**.
 
-> A partir da **4.5.0** o botão **Upgrade** dentro do dashboard foi removido.
-> A atualização é manual e independente da versão instalada.
+---
+
+## Caminho principal: atualização automática (SLCore)
+
+Desde a linha 4.6, o caminho recomendado é o automático, dentro do próprio
+dashboard — sem colar código:
+
+1. Abra o dashboard e vá em **Configurações → Atualizações**.
+2. A aba mostra a versão instalada e, no modelo SLCore, o número da biblioteca
+   (pin) lido do projeto.
+3. Havendo versão nova, clique em **Atualizar agora** e autorize uma única vez.
+   A janela acompanha as etapas em linguagem simples, faz backup de segurança
+   antes da troca, confere o resultado e só então mostra **"Atualizado com
+   sucesso"** — com **Desfazer** disponível para voltar à versão anterior.
+4. Quem ainda está no **modelo clássico** (código colado no projeto) vê na
+   mesma aba a **migração assistida** para o SLCore: o endereço do dashboard
+   continua o mesmo, o acesso da publicação é preservado e conferido, e o
+   Desfazer volta ao modelo anterior.
+
+Se a aba disser que você já está atualizado, nada a fazer. O caminho manual
+abaixo continua válido como alternativa e como reserva. Detalhes de
+implantação, migração e recuperação:
+[docs/IMPLANTACAO-E-ATUALIZACAO.md](docs/IMPLANTACAO-E-ATUALIZACAO.md).
 
 ---
+
+## Caminho alternativo: atualização manual
 
 ## Receita rápida
 

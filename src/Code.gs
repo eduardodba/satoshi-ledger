@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.20',
+  VERSION: '4.6.22',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -1684,10 +1684,9 @@ function reduzirParSupplyAave_(ss, pairId, btcVendido) {
   if (removidas.length) ajustarFiscalAposRemoverLinhas_(removidas);
 }
 
-// 211: sincroniza o par de supply com a quantidade RESTANTE do lote
-// (alvo). A parcial vende pro-rata e reduz o lote, mas o par no ledger
-// continuava com a quantidade original: remover o aporte depois
-// devolvia à carteira também a parcela já vendida. Alvo 0 apaga o par.
+// Ajusta as duas pontas do par de supply para a quantidade alvo
+// (saída -alvo, entrada +alvo); alvo zero remove o par. Usado pelo
+// reparo 566 (voltar ao original) e pelo residual vendido.
 function sincronizarParSupplyAave_(ss, pairId, btcAlvo) {
   if (!pairId) return;
   btcAlvo = Math.round(cleanNumber_(btcAlvo) * 1e8) / 1e8;
@@ -1702,17 +1701,131 @@ function sincronizarParSupplyAave_(ss, pairId, btcAlvo) {
   });
 }
 
-// 211: após uma parcial, cada par de supply passa a refletir o lote
-// restante (original menos o vendido pro-rata). Idempotente por alvo:
-// o retry da parcial sincroniza de novo sem reduzir duas vezes.
-function sincronizarParesEmprestimo211_(ss, loanAntes, loanDepois) {
-  var depoisPorId = {};
-  ((loanDepois && loanDepois.lots) || []).forEach(function (l) { if (l && l.id) depoisPorId[String(l.id)] = l; });
-  ((loanAntes && loanAntes.lots) || []).forEach(function (l) {
-    if (!l || l.source !== 'supply' || !l.supplyPairId) return;
-    var resto = depoisPorId[String(l.id || '')];
-    sincronizarParSupplyAave_(ss, l.supplyPairId, resto ? cleanNumber_(resto.btc) : 0);
+// 566: o par de supply representa o BTC FORA da carteira na
+// quantidade SUPRIDA ORIGINAL enquanto o empréstimo vive. A parcial
+// vende parte do colateral, mas o vendido também está fora da
+// carteira para sempre — encolher o par para o lote restante (211)
+// ressuscitava o BTC vendido na quantidade/custo/patrimônio da
+// carteira (as linhas da parcial são isoladas e não movem a
+// quantidade comum). O par só encolhe quando o lote sai do
+// empréstimo (remover/converter/excluir): aí ele fica com o
+// RESIDUAL vendido, e a carteira recebe só o restante.
+function qtdParSupply566_(contributions, pairId) {
+  var out = (contributions || []).filter(function (c) { return c.isSupplyOut && c.originRaw && c.originRaw.indexOf('#' + pairId) >= 0; })[0];
+  return out ? Math.abs(cleanNumber_(out.quantity)) : null;
+}
+
+// Quantidade ORIGINAL suprida de cada lote do empréstimo ativo: as
+// parciais vendem pro-rata dos lotes existentes na data; a
+// reconstrução reversa (da última parcial para a primeira) devolve o
+// original de cada lote a partir do restante gravado.
+function originaisSupply566_(loan) {
+  var lots = ((loan && loan.lots) || []).map(function (l) {
+    return { id: String(l.id || ''), date: String(l.date || '').slice(0, 10), btc: cleanNumber_(l.btc), source: l.source || 'novo', supplyPairId: l.supplyPairId || '', investor: String(l.investor || 'Principal') };
   });
+  var parts = ((loan && loan.partials) || []).slice().sort(function (a, b) {
+    return String(a.date || '').localeCompare(String(b.date || '')) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+  });
+  for (var i = parts.length - 1; i >= 0; i--) {
+    var sold = cleanNumber_(parts[i].btcSold);
+    if (!(sold > 0)) continue;
+    var pdate = String(parts[i].date || '').slice(0, 10);
+    var existentes = lots.filter(function (l) { return !pdate || !l.date || l.date <= pdate; });
+    var soma = existentes.reduce(function (a, l) { return a + l.btc; }, 0);
+    if (!(soma > 0)) continue;
+    var f = sold / (soma + sold);
+    if (!(f > 0 && f < 1)) continue;
+    existentes.forEach(function (l) { l.btc = Math.round((l.btc / (1 - f)) * 1e8) / 1e8; });
+  }
+  return lots;
+}
+
+// Reparo de ledgers já sincronizados pelo 211: devolve cada par à
+// quantidade suprida original. Empréstimo ativo: reconstrução pelas
+// parciais do empréstimo. Ciclos encerrados: o total suprido
+// original por investidor vem das linhas Parcial do histórico
+// (btcProprio) e é rateado pelos pares do ciclo. Idempotente: par já
+// original não é tocado. Devolve {reparados, desde}.
+function repararParesSupply566_(ss) {
+  var resultado = { reparados: 0, desde: '' };
+  var todas = readContributions_(ss);
+  var pares = {};
+  todas.forEach(function (c) {
+    if (!(c.isSupplyOut || c.isSupplyIn)) return;
+    var m = String(c.originRaw || '').match(/#([A-Za-z0-9_-]+)/);
+    if (!m) return;
+    if (!pares[m[1]]) pares[m[1]] = { pairId: m[1], investor: String(c.investor || 'Principal'), date: String(c.date || '').slice(0, 10), qtd: 0 };
+    if (c.isSupplyOut) { pares[m[1]].qtd = Math.abs(cleanNumber_(c.quantity)); pares[m[1]].date = String(c.date || '').slice(0, 10); pares[m[1]].investor = String(c.investor || 'Principal'); }
+  });
+  function aplicar566_(pairId, alvo) {
+    var par = pares[pairId];
+    if (!par || !(alvo > 0)) return;
+    if (Math.abs(par.qtd - alvo) <= 1e-8) return;
+    sincronizarParSupplyAave_(ss, pairId, alvo);
+    resultado.reparados++;
+    if (!resultado.desde || par.date < resultado.desde) resultado.desde = par.date;
+    par.qtd = alvo;
+  }
+  var loan = null;
+  try { loan = getAaveLoan_(true); } catch (eLoan566) {}
+  var paresAtivos = {};
+  if (loan) {
+    originaisSupply566_(loan).forEach(function (l) {
+      if (l.source !== 'supply' || !l.supplyPairId) return;
+      paresAtivos[l.supplyPairId] = true;
+      aplicar566_(l.supplyPairId, l.btc);
+    });
+  }
+  // Ciclos encerrados com parcial: pares fora do empréstimo ativo.
+  var hist = [];
+  try { hist = lerHistoricoAave_(); } catch (eHist566) {}
+  var ciclos = {};
+  hist.forEach(function (h) {
+    if (String(h.tipo || '') !== 'Parcial') return;
+    var chave = String(h.investor || 'Principal') + '|' + String(h.cicloUid || h.abertoEm || '');
+    if (!ciclos[chave]) ciclos[chave] = { investor: String(h.investor || 'Principal'), abertura: String(h.abertoEm || ''), proprio: 0, fim: '' };
+    if (cleanNumber_(h.btcProprio) > ciclos[chave].proprio) ciclos[chave].proprio = cleanNumber_(h.btcProprio);
+  });
+  hist.forEach(function (h) {
+    if (String(h.tipo || '') === 'Parcial') return;
+    var chave = String(h.investor || 'Principal') + '|' + String(h.cicloUid || h.abertoEm || '');
+    if (ciclos[chave] && String(h.liquidadoEm || '') > ciclos[chave].fim) ciclos[chave].fim = String(h.liquidadoEm || '');
+  });
+  Object.keys(ciclos).forEach(function (chave) {
+    var ciclo = ciclos[chave];
+    if (!(ciclo.proprio > 0)) return;
+    var doCiclo = Object.keys(pares).map(function (pid) { return pares[pid]; }).filter(function (par) {
+      if (paresAtivos[par.pairId]) return false;
+      if (par.investor !== ciclo.investor) return false;
+      if (ciclo.abertura && par.date < ciclo.abertura) return false;
+      if (ciclo.fim && par.date > ciclo.fim) return false;
+      return true;
+    });
+    var totalAtual = doCiclo.reduce(function (a, par) { return a + par.qtd; }, 0);
+    if (!(totalAtual > 0) || Math.abs(totalAtual - ciclo.proprio) <= 1e-8) return;
+    doCiclo.forEach(function (par) { aplicar566_(par.pairId, Math.round((par.qtd * ciclo.proprio / totalAtual) * 1e8) / 1e8); });
+  });
+  return resultado;
+}
+
+// Residual vendido de um lote supply: original do par menos o
+// restante do lote. É a parcela já vendida em parciais, que nunca
+// volta à carteira quando o lote sai do empréstimo.
+function residualVendidoSupply566_(ss, lotEx) {
+  if (!lotEx || !lotEx.supplyPairId) return 0;
+  var pairQ = qtdParSupply566_(readContributions_(ss), lotEx.supplyPairId);
+  if (pairQ === null) return 0;
+  return Math.max(0, Math.round((pairQ - cleanNumber_(lotEx.btc)) * 1e8) / 1e8);
+}
+
+// Desfaz o par devolvendo só o restante: com residual vendido, o par
+// encolhe para o residual (o vendido fica fora da carteira); sem
+// residual, o par some e o lote inteiro volta.
+function desfazerParSupply566_(ss, lotEx) {
+  var residual = residualVendidoSupply566_(ss, lotEx);
+  if (residual > 1e-10) { sincronizarParSupplyAave_(ss, lotEx.supplyPairId, residual); return residual; }
+  removerParSupplyAave_(ss, lotEx.supplyPairId);
+  return 0;
 }
 
 function removerParSupplyAave_(ss, pairId) {
@@ -1980,18 +2093,32 @@ function saveAaveLoan_(payload) {
     });
   }
 
+  // 566: o par guarda a quantidade suprida ORIGINAL. Lote editado
+  // recria o par e volta ao original (novo restante + residual
+  // vendido); lote excluído/convertido encolhe o par para o residual
+  // vendido — o BTC vendido em parcial nunca volta à carteira.
+  try { repararParesSupply566_(ss); } catch (eRepSave566) {}
+  var residuais566 = {};
+  removidosSupply.forEach(function (l) { if (l.supplyPairId) residuais566[l.supplyPairId] = residualVendidoSupply566_(ss, l); });
+  var idsEditados566 = {};
+  novosSupply.forEach(function (l) { if (l.id) idsEditados566[l.id] = true; });
   var criados = [];
   try {
-    removidosSupply.forEach(function (l) { removerParSupplyAave_(ss, l.supplyPairId); });
+    removidosSupply.forEach(function (l) {
+      if (idsEditados566[l.id]) removerParSupplyAave_(ss, l.supplyPairId);
+      else desfazerParSupply566_(ss, l);
+    });
     novosSupply.forEach(function (l) {
       var pid = criarParSupplyAave_(ss, l);
       l.supplyPairId = pid;
       criados.push(pid);
+      var resNovo566 = residuais566[pid] || 0;
+      if (resNovo566 > 1e-10) sincronizarParSupplyAave_(ss, pid, Math.round((cleanNumber_(l.btc) + resNovo566) * 1e8) / 1e8);
     });
   } catch (ePair) {
     criados.forEach(function (pid) { removerParSupplyAave_(ss, pid); });
     var falhasRecriacao = [];
-    removidosSupply.forEach(function (l) { try { l.keepPrice = true; criarParSupplyAave_(ss, l); } catch (eRe) { falhasRecriacao.push(eRe.message); } });
+    removidosSupply.forEach(function (l) { try { l.keepPrice = true; criarParSupplyAave_(ss, l); var resRb566 = residuais566[l.supplyPairId] || 0; if (resRb566 > 1e-10) sincronizarParSupplyAave_(ss, l.supplyPairId, Math.round((cleanNumber_(l.btc) + resRb566) * 1e8) / 1e8); } catch (eRe) { falhasRecriacao.push(eRe.message); } });
     if (falhasRecriacao.length) throw new Error(ePair.message + ' Atenção: a reversão não conseguiu recriar ' + plural_(falhasRecriacao.length, 'par de supply removido', 'pares de supply removidos') + ': ' + falhasRecriacao.join(' | ') + ' Confira as Movimentações antes de salvar de novo.');
     throw ePair;
   }
@@ -2025,7 +2152,7 @@ function saveAaveLoan_(payload) {
   } catch (eSaveLoan) {
     criados.forEach(function (pid) { removerParSupplyAave_(ss, pid); });
     var falhasRecriacao2 = [];
-    removidosSupply.forEach(function (l) { try { l.keepPrice = true; criarParSupplyAave_(ss, l); } catch (eRe2) { falhasRecriacao2.push(eRe2.message); } });
+    removidosSupply.forEach(function (l) { try { l.keepPrice = true; criarParSupplyAave_(ss, l); var resRb2566 = residuais566[l.supplyPairId] || 0; if (resRb2566 > 1e-10) sincronizarParSupplyAave_(ss, l.supplyPairId, Math.round((cleanNumber_(l.btc) + resRb2566) * 1e8) / 1e8); } catch (eRe2) { falhasRecriacao2.push(eRe2.message); } });
     if (falhasRecriacao2.length) throw new Error(eSaveLoan.message + ' Atenção: a reversão não conseguiu recriar ' + plural_(falhasRecriacao2.length, 'par de supply removido', 'pares de supply removidos') + ': ' + falhasRecriacao2.join(' | ') + ' Confira as Movimentações antes de salvar de novo.');
     throw eSaveLoan;
   }
@@ -2058,15 +2185,16 @@ function removerAporteAave(lotId) {
     var ssRem = getSpreadsheet_();
     var restantesRem = (loanRem.lots || []).filter(function (l) { return l && String(l.id || '') !== idRem; });
     var parRemovido = false;
-    // 211: com parcial registrada, parte do lote já foi vendida
-    // pro-rata. Sincroniza o par para a quantidade RESTANTE do lote
-    // antes de remover — a carteira recebe só o que ainda é dela,
-    // nunca a parcela vendida de volta.
+    // 566: com parcial registrada, parte do lote já foi vendida
+    // pro-rata. O par (na quantidade suprida original) encolhe para o
+    // RESIDUAL vendido — a carteira recebe só o restante do lote,
+    // nunca a parcela vendida de volta. Sem parcial, o par some.
     var btcDevolvido211 = lotRem.source === 'supply' ? cleanNumber_(lotRem.btc) : 0;
+    var residualRem566 = 0;
     try {
       if (lotRem.source === 'supply' && lotRem.supplyPairId) {
-        sincronizarParSupplyAave_(ssRem, lotRem.supplyPairId, btcDevolvido211);
-        removerParSupplyAave_(ssRem, lotRem.supplyPairId); parRemovido = true;
+        repararParesSupply566_(ssRem);
+        residualRem566 = desfazerParSupply566_(ssRem, lotRem); parRemovido = true;
       }
       if (!restantesRem.length) {
         props_().deleteProperty(APP.PROPERTIES.AAVE_LOAN);
@@ -2076,7 +2204,7 @@ function removerAporteAave(lotId) {
         props_().setProperty(APP.PROPERTIES.AAVE_LOAN, JSON.stringify(aaveLoanBase_(novoLoanRem)));
       }
     } catch (eRem) {
-      if (parRemovido) { try { lotRem.keepPrice = true; criarParSupplyAave_(ssRem, lotRem); } catch (eReRem) { throw new Error(eRem.message + ' Atenção: não consegui recriar o par de supply: ' + eReRem.message); } }
+      if (parRemovido) { try { lotRem.keepPrice = true; criarParSupplyAave_(ssRem, lotRem); if (residualRem566 > 1e-10) sincronizarParSupplyAave_(ssRem, lotRem.supplyPairId, Math.round((btcDevolvido211 + residualRem566) * 1e8) / 1e8); } catch (eReRem) { throw new Error(eRem.message + ' Atenção: não consegui recriar o par de supply: ' + eReRem.message); } }
       throw eRem;
     }
     if (parRemovido && lotRem.date) { try { rebuildHistoriesFrom_(ssRem, lotRem.date); } catch (eRbRem) { console.warn('Rebuild remover aporte: ' + eRbRem.message); } }
@@ -2228,6 +2356,9 @@ function settleAaveLoan(payload) {
     var props = props_();
     var loan = getAaveLoan_(true);
     if (!loan) return { success: true, skipped: true, message: 'Sem empréstimo cadastrado.' };
+    // 566: par na quantidade suprida original antes de liquidar (o
+    // rebuild da liquidação cobre a data do lote/par).
+    try { repararParesSupply566_(ss); } catch (eRepSettle566) {}
     if (props_().getProperty('AAVE_PARTIAL_PENDING')) throw new Error('Há uma parcial Aave pendente. Cancele ou conclua antes da liquidação total.');
 
     var register = payload.register !== false && String(payload.register) !== 'false';
@@ -2869,11 +3000,11 @@ function settleAaveLoanPartial(payload) {
       }
       try {
         registrarParcialAave_(loan, jaExiste);
-        // 211: retry também sincroniza os pares (alvo = lote restante,
-        // idempotente — não reduz de novo o que já foi reduzido).
-        sincronizarParesEmprestimo211_(ss, loan, loan);
+        // 566: o par de supply fica na quantidade suprida original; o
+        // retry só repara pares encolhidos pelo 211 (idempotente).
+        var repRetry566 = repararParesSupply566_(ss);
         if (jaExiste.register) {
-          rebuildHistoriesFrom_(ss, jaExiste.date);
+          rebuildHistoriesFrom_(ss, repRetry566.desde && repRetry566.desde < jaExiste.date ? repRetry566.desde : jaExiste.date);
           if (jaExiste.irpf || irpfTemDados_()) rebuildIrpfSheet_(ss);
         }
       } catch (eRetryPar) {
@@ -3062,13 +3193,15 @@ function settleAaveLoanPartial(payload) {
     try { registrarParcialAave_(normalized, partial); } catch (eHistPar) {
       return { success: false, aavePending: true, message: 'Parcial gravada no empréstimo, mas o histórico falhou. O empréstimo foi mantido; tente novamente: ' + eHistPar.message, aaveLoan: normalized };
     }
-    // 211: o par de supply acompanha o lote restante já nesta operação
-    // (antes só o lote encolhia e o par devolvia o vendido na remoção).
-    try { sincronizarParesEmprestimo211_(ss, loan, normalized); } catch (eSyncPar211) {
-      return { success: false, aavePending: true, message: 'Parcial gravada, mas a sincronização do par de supply falhou. Tente novamente: ' + eSyncPar211.message, aaveLoan: normalized };
+    // 566: o par de supply NÃO encolhe na parcial — ele guarda o BTC
+    // fora da carteira na quantidade suprida original (o vendido
+    // também está fora). Só repara pares encolhidos pelo 211.
+    var repPar566 = { desde: '' };
+    try { repPar566 = repararParesSupply566_(ss); } catch (eRepPar566) {
+      return { success: false, aavePending: true, message: 'Parcial gravada, mas o reparo do par de supply falhou. Tente novamente: ' + eRepPar566.message, aaveLoan: normalized };
     }
     if (register) {
-      try { rebuildHistoriesFrom_(ss, dateIso); } catch (eRbP) {
+      try { rebuildHistoriesFrom_(ss, repPar566.desde && repPar566.desde < dateIso ? repPar566.desde : dateIso); } catch (eRbP) {
         return { success: false, aavePending: true, message: 'Parcial gravada, mas o rebuild falhou. Tente novamente: ' + eRbP.message, aaveLoan: normalized };
       }
       try { if (irpf || irpfTemDados_()) rebuildIrpfSheet_(ss); } catch (eIrpfP) {
@@ -5943,6 +6076,10 @@ function getDashboardData_() {
   garantirTriggersDashboard_();
   _mark('triggers');
   var ss = getSpreadsheet_();
+  // 566: reparo unico dos pares de supply encolhidos pelo 211 (a
+  // parcial ressuscitava o BTC vendido na carteira). Roda uma vez,
+  // antes da leitura, e reconstrói os históricos da data do par.
+  try { var pp566 = props_(); if (pp566.getProperty('REPARO_566') !== '1') { var lk566 = LockService.getScriptLock(); if (lk566.tryLock(2000)) { try { var rep566 = repararParesSupply566_(ss); if (rep566.reparados) rebuildHistoriesFrom_(ss, rep566.desde || '2020-01-01'); pp566.setProperty('REPARO_566', '1'); } finally { lk566.releaseLock(); } } } } catch (eRep566) { console.warn('Reparo 566: ' + eRep566.message); }
   var market = getMarketSnapshot_(true);
   _mark('mercado');
   var aaveMarket = getAaveMarket_(market.btcUsd);
@@ -10013,8 +10150,21 @@ function validateContributionPayload_(payload) {
   if (String(payload.date) > toIsoDate_(new Date())) {
     throw new Error('Data futura não é permitida. Use a data do aporte (hoje ou anterior).');
   }
-  var price = cleanNumber_(payload.price);
-  var amount = cleanNumber_(payload.amount);
+  // 573 (D2): texto digitado passa pelo parser antes da faixa —
+  // "abc" virava 0 no cleanNumber_ e caia na mensagem generica de
+  // faixa; agora recebe a mensagem especifica do campo, como ja
+  // acontecia com "12a34". Numero (JSON) e vazio mantem o caminho
+  // antigo e as mensagens de faixa.
+  function numDigitado573_(v, rotulo) {
+    if (typeof v === 'string' && v.trim() !== '') {
+      var p573 = parseNumberInput_(v);
+      if (!p573.ok) throw new Error(rotulo + ': ' + p573.error);
+      return p573.value;
+    }
+    return cleanNumber_(v);
+  }
+  var price = numDigitado573_(payload.price, 'Cotação');
+  var amount = numDigitado573_(payload.amount, 'Valor');
   if (!(price > 0)) throw new Error('A cotação deve ser maior que zero.');
   if (!(amount > 0)) throw new Error('O valor deve ser maior que zero.');
   var currency = String(payload.currency || 'USD').toUpperCase();
@@ -11822,6 +11972,13 @@ function parseNumberInput_(value) {
   var raw = String(value === null || value === undefined ? '' : value).trim();
   if (!raw) return { ok: false, empty: true, error: 'Informe um número.' };
   var s = raw.replace(/\s/g, '').replace(/R\$|US\$|\$/gi, '');
+  // 573 (D3): mesma notacao exponencial que o cliente aceita desde o
+  // 211 ("1e-8" do dataset.full de 1 sat) — servidor e cliente
+  // concordam; o cleanNumber_ ja aceitava.
+  if (/^[+-]?[0-9]+(\.[0-9]+)?[eE][+-]?[0-9]+$/.test(s)) {
+    var expVal573 = Number(s);
+    return isFinite(expVal573) ? { ok: true, value: expVal573 } : { ok: false, error: 'Número inválido.' };
+  }
   var sign = 1;
   if (s.charAt(0) === '-') { sign = -1; s = s.slice(1); }
   else if (s.charAt(0) === '+') { s = s.slice(1); }
@@ -12245,11 +12402,18 @@ function validarConteudoBackup_(blob) {
       else if (lower.indexOf('appsscript') === 0) assinatura = /"timeZone"/.test(txt) && /"runtimeVersion"/.test(txt);
       else if (lower.indexOf('code') === 0) assinatura = /getDashboardData/.test(txt) && /saveContribution/.test(txt) && /addContribution/.test(txt) && /APP\.SHEETS/.test(txt) && /function rebuildHistories/.test(txt);
       else if (lower.indexOf('email') === 0) assinatura = /function enviarEmail/.test(txt) && /emailTabelaMov_/.test(txt);
+      // 567: GravaHistoricoMensal virou stub delegante (204: 12
+      // linhas, 2 chaves) e os limiares genericos reprovavam todo
+      // backup do codigo atual (e o restore morria no backup de
+      // seguranca interno). Assinatura e limiares proprios do stub;
+      // a implementacao legada longa continua aceita pela assinatura.
+      else if (lower.indexOf('gravahistoricomensal') === 0) assinatura = /function\s+gravarHistoricoMensal\s*\(/.test(txt);
       else assinatura = /function\s+\w+|const\s+\w+|var\s+\w+/i.test(txt);
       var linhasCod = txt.split('\n').length;
       var chavesCod = (txt.match(/[{}]/g) || []).length;
-      var minLinhas = lower.indexOf('appsscript') === 0 ? 5 : (lower.indexOf('code') === 0 || lower.indexOf('dashboard') === 0 ? 300 : 20);
-      var minChaves = (lower.indexOf('code') === 0 || lower.indexOf('dashboard') === 0) ? 20 : 5;
+      var ehStubMensal567 = lower.indexOf('gravahistoricomensal') === 0;
+      var minLinhas = lower.indexOf('appsscript') === 0 || ehStubMensal567 ? 5 : (lower.indexOf('code') === 0 || lower.indexOf('dashboard') === 0 ? 300 : 20);
+      var minChaves = (lower.indexOf('code') === 0 || lower.indexOf('dashboard') === 0) ? 20 : (ehStubMensal567 ? 2 : 5);
       if (txt.trim().length >= min && assinatura && linhasCod >= minLinhas && chavesCod >= minChaves) codigo.push(n);
     }
   });
@@ -12577,7 +12741,7 @@ function compararVersoes_(a, b) {
 function changelogRecente_(versao) {
   try {
     var s = publicRaw_(UPGRADE.REPO + 'CHANGELOG.md');
-    var re = new RegExp('##\\s*' + String(versao).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|$)');
+    var re = new RegExp('##\\s*v?' + String(versao).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|$)'); // 571: prefixo v opcional
     var m = s.match(re);
     if (!m) return '';
     return m[1].trim().replace(/\n{3,}/g, '\n\n').slice(0, 1200);
@@ -12596,7 +12760,10 @@ function limparLinhaChangelog_(s) {
 
 /**
  * Converte o CHANGELOG.md público nas entradas da tela "Sobre → Novidades".
- * Formato esperado de cada entrada:
+ * Formatos aceitos de cada entrada (571):
+ *   ## 4.6.21            (titulo vem do primeiro item)
+ *   ## v4.6.10
+ *   ## 4.6.05 — Título
  *   ## 4.5.55 · 14/12/2026 — Título
  *   - item
  * Retorna no máximo `limite` entradas, da mais recente para a mais antiga.
@@ -12606,24 +12773,57 @@ function parseChangelogNovidades_(md, limite) {
   var entradas = [];
   var atual = null;
   var linhas = String(md || '').split(/\r?\n/);
+  function fechar571_() {
+    if (!atual) return;
+    // 571: cabecalho sem titulo ganha o titulo da primeira frase do
+    // primeiro item; entrada sem itens (cabecalho vazio) e ignorada.
+    if (!atual.t && atual.b.length) {
+      var primeira = atual.b[0];
+      var corte = primeira.indexOf('. ');
+      atual.t = limparLinhaChangelog_(corte > 12 ? primeira.slice(0, corte + 1) : primeira.slice(0, 80));
+    }
+    if (atual.v && atual.t && atual.b.length) entradas.push(atual);
+    atual = null;
+  }
   for (var i = 0; i < linhas.length; i++) {
     var linha = linhas[i];
-    var cab = linha.match(/^##\s+(\d+\.\d+(?:\.\d+)?)\s+·\s+(\d{2}\/\d{2})\/\d{4}\s+—\s+(.+?)\s*$/);
+    // 571: aceita os formatos reais do CHANGELOG publico —
+    // "## 4.6.21", "## v4.6.10", "## 4.6.05 — Titulo" e o formato
+    // antigo "## 4.5.55 · 14/12/2026 — Titulo". Antes so o formato
+    // antigo casava (0 matches no arquivo atual) e a sincronizacao
+    // com o GitHub morria no fallback embutido.
+    var cab = linha.match(/^##\s+v?(\d+\.\d+(?:\.\d+)?)\s*(?:·\s*(\d{2}\/\d{2})\/\d{4}\s*)?(?:—|–|-)\s*(.+?)\s*$/) ||
+      linha.match(/^##\s+v?(\d+\.\d+(?:\.\d+)?)\s*$/);
     if (cab) {
-      if (atual) entradas.push(atual);
-      if (entradas.length >= max) { atual = null; break; }
-      atual = { v: cab[1], d: cab[2], t: limparLinhaChangelog_(cab[3]), b: [] };
+      fechar571_();
+      atual = { v: cab[1], d: cab[2] || '', t: cab[3] ? limparLinhaChangelog_(cab[3]) : '', b: [] };
       continue;
     }
+    if (/^#\s/.test(linha)) { fechar571_(); continue; }
     if (!atual) continue;
     var item = linha.match(/^\s*-\s+(.+?)\s*$/);
     if (item) {
       var texto = limparLinhaChangelog_(item[1]);
       if (texto && atual.b.length < 6) atual.b.push(texto.length > 240 ? texto.slice(0, 239).replace(/\s+\S*$/, '') + '…' : texto);
+      continue;
+    }
+    // Linha de continuacao de item quebrado no arquivo (indentada):
+    // junta ao item anterior em vez de descartar o resto da frase.
+    if (atual.b.length && /^\s{2,}\S/.test(linha)) {
+      var cont = limparLinhaChangelog_(linha);
+      if (cont) {
+        var junto = atual.b[atual.b.length - 1] + ' ' + cont;
+        atual.b[atual.b.length - 1] = junto.length > 240 ? junto.slice(0, 239).replace(/\s+\S*$/, '') + '…' : junto;
+      }
     }
   }
-  if (atual && entradas.length < max) entradas.push(atual);
-  return entradas.filter(function (e) { return e.v && e.t; });
+  fechar571_();
+  // Sem duplicar versao (fica a entrada com mais itens) e da mais
+  // recente para a mais antiga, mesmo se o arquivo sair de ordem.
+  var porVersao = {};
+  entradas.forEach(function (e) { if (!porVersao[e.v] || e.b.length > porVersao[e.v].b.length) porVersao[e.v] = e; });
+  return Object.keys(porVersao).map(function (v) { return porVersao[v]; })
+    .sort(function (a, b) { return compararVersoes_(b.v, a.v); }).slice(0, max);
 }
 
 /**
@@ -12637,7 +12837,7 @@ function parseChangelogNovidades_(md, limite) {
 function novidadesRecentes(force) {
   exigirDonoWeb_();
   var cache = CacheService.getScriptCache();
-  var chave = 'novidades_changelog_v3_228';
+  var chave = 'novidades_changelog_v4_571'; // 571: parser novo, cache antigo nao vale
   if (!force) {
     try {
       var emCache = cache.get(chave);
@@ -12650,9 +12850,26 @@ function novidadesRecentes(force) {
       }
     } catch (eCache) {}
   }
-  var md = publicRaw_(UPGRADE.REPO + 'CHANGELOG.md');
-  var entries = parseChangelogNovidades_(md, 10);
-  if (!entries.length) throw new Error('CHANGELOG público sem entradas legíveis.');
+  // 577: falha do GitHub (404/outage) ou CHANGELOG ilegivel degrada
+  // para o fallback da versao instalada — nunca lanca para o cliente
+  // (o boot mantem a lista estatica embutida do Dashboard).
+  var md577 = '';
+  try { md577 = publicRaw_(UPGRADE.REPO + 'CHANGELOG.md'); } catch (eNov577) { md577 = ''; }
+  var entries = md577 ? parseChangelogNovidades_(md577, 10) : [];
+  if (!entries.length) {
+    return {
+      ok: false,
+      degradado577: true,
+      motivo577: 'github-indisponivel',
+      message: 'Não consegui ler as novidades no GitHub agora. Mostrando a lista embutida desta versão.',
+      current: APP.VERSION,
+      latest: APP.VERSION,
+      updateAvailable: false,
+      entries: [{ v: APP.VERSION, d: '', t: 'Versão instalada neste dashboard', b: ['Você está usando esta versão. As novidades abaixo são das versões anteriores.'] }],
+      source: 'fallback',
+      checkedAt: new Date().toISOString()
+    };
+  }
   // 228 (D4): GitHub atras da versao instalada (ex.: versao de teste a
   // frente do publico) nao pode deixar Novidades indisponivel: entra uma
   // entrada da versao instalada no topo e a lista carrega como fallback.
@@ -12701,10 +12918,31 @@ function rollbackUpgrade230_() {
   } catch (e230) { return vazio230; }
 }
 
+/**
+ * 563: URL publica do dashboard para o recarregamento pos-update.
+ * O cliente navega o topo para ela (equivalente ao Enter na barra
+ * de endereco); location.reload() dentro do iframe do Apps Script
+ * servia pagina em branco apos a troca de conteudo.
+ */
+function dashboardUrl563_() {
+  try {
+    var dep563 = deploymentIdAtual_();
+    if (dep563) return 'https://script.google.com/macros/s/' + dep563 + '/exec';
+    var u563 = String(ScriptApp.getService().getUrl() || '');
+    return u563 ? u563.replace(/\/dev(\?|$)/, '/exec$1') : '';
+  } catch (e563) { return ''; }
+}
 function verificarUpgrade(force) {
   exigirDonoWeb_();
   var atual = APP.VERSION;
   var chave218 = 'upgrade_check_218_' + atual;
+  // 577: guarda a ultima verificacao boa como fallback antes de o
+  // force limpar o cache — outage nao apaga o que ja se sabia.
+  var cacheAnterior577 = null;
+  try {
+    var hitAnt577 = CacheService.getScriptCache().get(chave218);
+    if (hitAnt577) { var parsedAnt577 = JSON.parse(hitAnt577); if (parsedAnt577 && /^\d+\.\d+\.\d+$/.test(String(parsedAnt577.latest || ''))) cacheAnterior577 = parsedAnt577; }
+  } catch (eAnt577) {}
   if (force === true) { try { CacheService.getScriptCache().remove(chave218); } catch (eForce219) {} }
   else {
     try {
@@ -12729,18 +12967,43 @@ function verificarUpgrade(force) {
         cached218.hostedVersion = h495c.hostedVersion;
         cached218.hostedNotes = h495c.hostedNotes;
         cached218.hostedMotivo = h495c.hostedMotivo || '';
-        cached218.autoUpdate508 = { ativo: autoUpdate508_(), migrado: cached218.hostedMotivo === 'biblioteca' };
+        var m562c = migrado562_();
+        cached218.autoUpdate508 = { ativo: autoUpdate508_(), migrado: m562c.migrado, pin: m562c.pin };
+        cached218.pin562 = m562c.pin;
+        cached218.dashboardUrl563 = dashboardUrl563_();
+        cached218.modelo562 = m562c.migrado ? 'slcore' : 'classico';
         cached218.codigo514 = codigoRodando514_();
         return cached218;
       }
     } catch (eCache218) {}
   }
-  var src = publicRaw_(UPGRADE.SRC + 'Code.gs');
-  var latest = versionDe_(src);
-  if (!latest) throw new Error('Não consegui ler a versão no Code.gs público.');
+  // 577: falha do GitHub (404/outage/versao ilegivel) NUNCA lanca
+  // para o cliente — degrada com ok:false + motivo e fallback em
+  // cadeia: manifesto publico -> ultima verificacao boa (cache) ->
+  // versao instalada (embutido). A aba Atualizacoes e o boot seguem
+  // com versao/modelo/pin/Desfazer reais; so a confirmacao de
+  // "ultima versao" fica pendente ate o GitHub responder.
+  var latest = '';
+  var erro577 = '';
+  try {
+    var src = publicRaw_(UPGRADE.SRC + 'Code.gs');
+    latest = versionDe_(src);
+    if (!latest) erro577 = 'Não consegui ler a versão no Code.gs público.';
+  } catch (e577) { erro577 = String((e577 && e577.message) || e577 || 'GitHub indisponível.'); }
+  var fonte577 = 'github';
+  if (!latest) {
+    try { var man577 = manifestoUpgrade495_(); if (man577 && man577.version) { latest = man577.version; fonte577 = 'manifesto'; } } catch (eMan577) {}
+  }
+  if (!latest && cacheAnterior577) { latest = String(cacheAnterior577.latest); fonte577 = 'cache'; }
+  if (!latest) { latest = atual; fonte577 = 'embutido'; }
   var rb230 = rollbackUpgrade230_();
   var resultado218 = {
-    ok: true,
+    ok: !erro577,
+    degradado577: !!erro577,
+    fonte577: fonte577,
+    motivo577: erro577 ? 'github-indisponivel' : '',
+    message: erro577 ? ('Não consegui verificar agora: o GitHub público não respondeu (' + erro577 + '). Mostrando a versão instalada; toque em Verificar atualizações para tentar de novo.') : '',
+    error: erro577,
     current: atual,
     latest: latest,
     updateAvailable: compararVersoes_(latest, atual) > 0,
@@ -12754,13 +13017,19 @@ function verificarUpgrade(force) {
     hostedVersion: hostedUpgrade495_().hostedVersion,
     hostedNotes: hostedUpgrade495_().hostedNotes,
     hostedMotivo: hostedUpgrade495_().hostedMotivo || '',
-    autoUpdate508: { ativo: autoUpdate508_(), migrado: (hostedUpgrade495_().hostedMotivo || '') === 'biblioteca' },
+    autoUpdate508: (function () { var m562 = migrado562_(); return { ativo: autoUpdate508_(), migrado: m562.migrado, pin: m562.pin }; })(),
+    pin562: migrado562_().pin,
+    dashboardUrl563: dashboardUrl563_(),
+    modelo562: migrado562_().migrado ? 'slcore' : 'classico',
     codigo514: codigoRodando514_(),
-    notes: changelogRecente_(latest),
+    notes: erro577 ? '' : changelogRecente_(latest),
     repo: 'https://github.com/eduardodba/satoshi-ledger-guia',
     checkedAt: new Date().toISOString()
   };
-  try { CacheService.getScriptCache().put(chave218, JSON.stringify(resultado218), 600); } catch (ePut218) {}
+  // 577: resultado degradado nao entra no cache de 10 min — a
+  // proxima abertura/manual tenta o GitHub de novo em vez de
+  // repetir o outage cacheado.
+  if (!erro577) { try { CacheService.getScriptCache().put(chave218, JSON.stringify(resultado218), 600); } catch (ePut218) {} }
   return resultado218;
 }
 
@@ -12875,12 +13144,31 @@ function codigoRodando514_() {
     motivo: motivo
   };
 }
+/**
+ * 562: modelo real do projeto (SLCore x classico) pela leitura do
+ * pin — nunca so pelo SL_CTX.deploymentId, que no HEAD vinha vazio
+ * (o loader extraia o deploymentId de uma URL /exec e o HEAD serve
+ * /dev): a aba Atualizacoes dizia "modelo classico" apos a
+ * migracao, enquanto o Sobre (514, leitura via API) mostrava o pin.
+ * Fontes, nesta ordem: pin do loader (SL_CTX.pin), leitura real do
+ * manifesto do projeto hospedeiro (bibliotecaInstalada514_).
+ */
+function migrado562_() {
+  try {
+    if (typeof SL_CTX !== 'undefined' && SL_CTX && Number(SL_CTX.pin) > 0) return { migrado: true, pin: Number(SL_CTX.pin), fonte: 'loader' };
+  } catch (ePin562) {}
+  try {
+    var inst562 = bibliotecaInstalada514_();
+    if (inst562 && Number(inst562.pin) > 0) return { migrado: true, pin: Number(inst562.pin), fonte: 'api' };
+  } catch (eApi562) {}
+  return { migrado: false, pin: 0, fonte: '' };
+}
 function hostedUpgrade495_() {
   var vazio = { hostedAvailable: false, hostedUpdaterUrl: '', hostedVersion: '', hostedNotes: '', hostedMotivo: '' };
   try {
-    // Na biblioteca (SL_CTX com deploymentId) o fluxo hospedado já é o
-    // infoUpgrade/faixa; aqui só o standalone precisa da migração.
-    if (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.deploymentId) { vazio.hostedMotivo = 'biblioteca'; return vazio; }
+    // Na biblioteca o fluxo hospedado ja e o infoUpgrade/faixa; aqui
+    // so o standalone precisa da migracao. 562: deteccao pelo pin real.
+    if (migrado562_().migrado) { vazio.hostedMotivo = 'biblioteca'; return vazio; }
     var man = manifestoUpgrade495_();
     if (!man) { vazio.hostedMotivo = 'sem-manifesto'; return vazio; }
     var dep = deploymentIdAtual_();
@@ -13374,9 +13662,13 @@ function deploymentEProbeParalelo222_() {
 function classificarDeployment_(api, probe) {
   if (api && api.ok && api.access) {
     var amplo = api.access !== 'MYSELF';
+    // 568: probe anonimo positivo e evidencia dura de acesso sem
+    // login — se a API disser MYSELF nesse estado (leitura
+    // velha/divergente), o risco prevalece: nunca falso seguro.
+    var risco568 = amplo || !!(probe && probe.anonimo);
     return {
       access: api.access, executeAs: api.executeAs || '', fonte: 'api',
-      confirmado: true, risco: amplo,
+      confirmado: true, risco: risco568,
       anonimo: api.access === 'ANYONE_ANONYMOUS' || !!(probe && probe.anonimo)
     };
   }
@@ -13461,7 +13753,12 @@ function parteDeployment222_(force) {
     },
     tempos222: { totalMs: Date.now() - t0, modo: par.modo }
   };
-  try { cache.put(SHARING_DEP_CACHE_KEY_222, JSON.stringify(res), 600); } catch (ePutDep) {}
+  // 578: estado NAO confirmado (fonte indisponivel, falha transitoria
+  // da API na primeira carga) nunca entra no cache de 600s — cachear
+  // o transitorio fazia a faixa "nao foi possivel confirmar" persistir
+  // ate o "Verificar de novo", inconsistente com o "Somente eu" da
+  // leitura seguinte. Sem cache, a proxima abertura rele a API.
+  if (dep.confirmado) { try { cache.put(SHARING_DEP_CACHE_KEY_222, JSON.stringify(res), 600); } catch (ePutDep) {} }
   return res;
 }
 
@@ -13489,7 +13786,9 @@ function partePlanilha222_(force) {
     planilha: planilha,
     tempos222: { totalMs: Date.now() - t0, modo: 'drive' }
   };
-  try { cache.put(SHARING_PLAN_CACHE_KEY_222, JSON.stringify(res), 600); } catch (ePutPlan) {}
+  // 578: mesmo cuidado da parte deployment — planilha sem confirmacao
+  // (erro transitorio do Drive) nao fica 600s no cache.
+  if (planilha && planilha.confirmado && !planilha.erro) { try { cache.put(SHARING_PLAN_CACHE_KEY_222, JSON.stringify(res), 600); } catch (ePutPlan) {} }
   return res;
 }
 
@@ -13546,7 +13845,9 @@ function getSharingStatus(force, parte) {
     projeto: null,
     tempos222: { deploymentMs: depParte.tempos222 ? depParte.tempos222.totalMs : 0, planilhaMs: planParte.tempos222 ? planParte.tempos222.totalMs : 0, modo: depParte.tempos222 ? depParte.tempos222.modo : '' }
   };
-  try { cache.put(SHARING_CACHE_KEY_, JSON.stringify(res), 600); } catch (ePut) {}
+  // 578: o status completo so cacheia estado confirmado (ok ou risco
+  // confirmado); "desconhecido" transitorio nao congela por 600s.
+  if (res.nivel !== 'desconhecido') { try { cache.put(SHARING_CACHE_KEY_, JSON.stringify(res), 600); } catch (ePut) {} }
   return res;
 }
 
@@ -13578,6 +13879,11 @@ function backupSegurancaUpgrade_() {
 function aplicarUpgrade() {
   exigirDonoWeb_();
   var check = verificarUpgrade();
+  // 577: verificacao degradada nao vira "ja esta na ultima versao"
+  // nem tenta baixar do GitHub fora do ar — devolve o motivo.
+  if (!check.ok) {
+    return { ok: false, degradado577: true, current: check.current, latest: check.latest, message: check.message || 'Não consegui verificar agora. Tente de novo em instantes.' };
+  }
   if (!check.updateAvailable) {
     return { ok: true, alreadyLatest: true, current: check.current, latest: check.latest, message: 'Você já está na última versão (' + check.current + ').' };
   }

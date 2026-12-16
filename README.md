@@ -366,10 +366,21 @@ Exemplo: `4.5.0` → `4.5.1` (correção) → `4.5.2` (acabamento).
 Vale para **qualquer versão**, da mais antiga à penúltima: atualizar é trocar o
 código — seus dados não são tocados.
 
-> A partir da **4.5.0**, o botão **Upgrade** dentro do dashboard foi removido.
-> A atualização é **manual** e funciona de qualquer versão. Use o guia:
-> **[ATUALIZAR.md](ATUALIZAR.md)**.
->
+**Caminho principal — atualização automática (modelo SLCore):** abra
+**Configurações → Atualizações** no dashboard. Se houver versão nova, o botão
+**Atualizar agora** faz a troca com backup de segurança, conferência e
+**Desfazer** disponível ao final — você só autoriza uma vez, dentro do próprio
+dashboard. Quem ainda está no modelo clássico (código colado no projeto) vê na
+mesma aba a **migração assistida** para o modelo SLCore, que mantém o mesmo
+endereço do dashboard. O modelo SLCore usa uma biblioteca central numerada
+(o "pin") mantida pelo projeto; o seu projeto guarda só um carregador pequeno,
+e a atualização troca o número da biblioteca.
+
+**Caminho alternativo — manual:** continua valendo para qualquer versão e é o
+reserva se algo impedir o automático. Use o guia **[ATUALIZAR.md](ATUALIZAR.md)**
+e, para os detalhes de implantação, migração e recuperação,
+**[docs/IMPLANTACAO-E-ATUALIZACAO.md](docs/IMPLANTACAO-E-ATUALIZACAO.md)**.
+
 > **Fonte oficial e sempre atual:** [`main/src`](https://github.com/eduardodba/satoshi-ledger-guia/tree/main/src)
 > — não use uma release antiga.
 >

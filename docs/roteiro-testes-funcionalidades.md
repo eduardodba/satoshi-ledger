@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 4.5.94 · **Atualizado em:** 13/12/2026
+**Versão alvo:** 4.6.22 · **Atualizado em:** 16/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação
@@ -81,8 +81,14 @@
 - **Restaurar** pede confirmação, cria backup de segurança na pasta automática e aplica.
 - **Backup pontual** salva na pasta escolhida (seletor ou link/ID); os automáticos continuam na mesma pasta `Backup`.
 
-## Upgrade (removido na 4.5.0)
-- O botão/aba **Upgrade** não existe mais no dashboard.
+## Atualizações e SLCore (4.6.22)
+- A antiga aba **Upgrade** não existe; a atualização mora em **Configurações → Atualizações**.
+- No modelo SLCore, a aba mostra o pin real lido do projeto e o botão **Atualizar agora** conclui com "Atualizado com sucesso" e **Desfazer** disponível (também em publicação sem versões numeradas).
+- No modelo clássico, a mesma aba oferece a **migração assistida** para o SLCore mantendo o endereço e o acesso "Somente eu"; após atualizar, o dashboard reabre direto.
+- Segurança: publicação acessível a qualquer pessoa com o link nunca aparece como "Somente eu".
+- Aave: quitar parte do empréstimo não ressuscita o BTC vendido na carteira/patrimônio.
+- Backup: gerar e restaurar completa todos os arquivos, inclusive o histórico mensal.
+- Nova movimentação com valor em letras ("abc") recebe a mensagem específica do campo.
 - A atualização passou a ser **manual**, de qualquer versão, por `main/src` + publicar nova versão do web app.
 - Guia: **[ATUALIZAR.md](../ATUALIZAR.md)**.
 

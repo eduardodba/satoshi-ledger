@@ -321,7 +321,7 @@
     /* 212: modal de Configurações com corpo rolável de verdade —
        altura fixa no teto, pane rola sozinho, rodapé fora da área
        rolável (nunca cobre cards), inclusive no mobile. */
-    #settingsModal .modal-box{width:min(900px,96vw);height:min(92dvh,92vh);max-height:min(92dvh,92vh);display:flex;flex-direction:column;overflow:hidden}
+    #settingsModal .modal-box{width:min(900px,100%);height:min(92dvh,92vh);max-height:min(92dvh,92vh);display:flex;flex-direction:column;overflow:hidden}
     #settingsModal .modal-head{flex:none;margin-bottom:12px}
     #settingsModal .settings-tabs{flex:none;overflow-x:auto;scrollbar-width:none}
     #settingsModal .settings-tabs::-webkit-scrollbar{display:none}
@@ -375,6 +375,11 @@
     #tradeModal .field label{font-size:var(--cfg-rotulo);font-weight:800;letter-spacing:.8px}
     #tradeModal .field input,#tradeModal .field select,#tradeModal .field textarea{font-family:inherit;font-size:var(--cfg-campo)}
     #tradeModal .form-help{font-size:var(--cfg-meta);line-height:1.5}
+    /* 564: a mensagem de cambio (retry/provisorio) reserva altura
+       fixa — aparecer ou sumir nunca desloca o Valor da compra */
+    #tradeFxHint{display:block;margin-top:4px;min-height:calc(4*1.5em);visibility:hidden}
+    #tradeFxHint.tem-msg564{visibility:visible}
+    @media(max-width:560px){#tradeFxHint{min-height:calc(3*1.5em)}}
     #tradeModal .modal-actions button,#tradeModal .primary-btn,#tradeModal .soft-btn{font-family:inherit;font-size:var(--cfg-botao);font-weight:750}
     #activity .data-table{font-size:var(--cfg-corpo)}
     #activity .data-table th{font-size:var(--cfg-rotulo);font-weight:800;letter-spacing:.8px}
@@ -540,8 +545,11 @@
     .privacy .auto-last-desc{filter:blur(8px);-webkit-filter:blur(8px);pointer-events:none;user-select:none}
     .privacy .auto-info em,.privacy .auto-hrow .what em{filter:blur(8px);-webkit-filter:blur(8px);pointer-events:none;user-select:none}
     @media(max-width:560px){
-      .settings-tabs{padding:0 14px 10px}
-      .settings-tab{flex:0 0 auto;white-space:nowrap;padding:7px 10px;font-size:10px}
+      /* 565: no celular as abas de Configuracoes QUEBRAM em duas
+         linhas em vez de rolar de lado — nenhuma aba nasce cortada
+         na lateral (Notificacoes/Seguranca a 390px). */
+      #settingsModal .settings-tabs{flex-wrap:wrap;overflow-x:visible;padding:0 2px 10px;row-gap:6px}
+      .settings-tab{flex:0 1 auto;white-space:nowrap;padding:7px 10px;font-size:10px}
       .auto-list{grid-template-columns:1fr}
       .auto-job{grid-template-columns:10px 1fr}
       .auto-status{grid-column:2;justify-self:start}
@@ -1843,7 +1851,7 @@
       </label>
     </div>
     <div class="field" id="tradeCurrencyField"><label>Moeda informada</label><select id="tradeCurrency" onchange="onTradeCurrencyChange()"><option value="USD">USD</option><option value="BRL">BRL</option></select></div><div class="field"><label>Investidor</label><input id="tradeInvestor" list="investorList" maxlength="50" placeholder="Ex.: João"><datalist id="investorList"></datalist></div>
-    <div class="field" id="tradePriceField"><label id="tradePriceLabel">Cotação do Bitcoin em dólar</label><input type="text" inputmode="decimal" autocomplete="off" id="tradePrice" placeholder="Ex.: 65000" oninput="tradePriceEdited();updateEstimate()"></div><div class="field" id="tradeFxField"><label>Câmbio real/dólar</label><input type="text" inputmode="decimal" autocomplete="off" id="tradeFx" placeholder="Ex.: 5,4321" oninput="tradeFxEdited();updateEstimate()"><div class="form-help" id="tradeFxHint" style="margin-top:4px;display:none"></div></div><div class="field" id="tradeAmountField"><label id="tradeAmountLabel">Valor da movimentação (US$)</label><input type="text" inputmode="decimal" autocomplete="off" id="tradeAmount" placeholder="Ex.: 500" oninput="updateEstimate()"></div>
+    <div class="field" id="tradePriceField"><label id="tradePriceLabel">Cotação do Bitcoin em dólar</label><input type="text" inputmode="decimal" autocomplete="off" id="tradePrice" placeholder="Ex.: 65000" oninput="tradePriceEdited();updateEstimate()"></div><div class="field" id="tradeFxField"><label>Câmbio real/dólar</label><input type="text" inputmode="decimal" autocomplete="off" id="tradeFx" placeholder="Ex.: 5,4321" oninput="tradeFxEdited();updateEstimate()"><div class="form-help" id="tradeFxHint" aria-live="polite"></div></div><div class="field" id="tradeAmountField"><label id="tradeAmountLabel">Valor da movimentação (US$)</label><input type="text" inputmode="decimal" autocomplete="off" id="tradeAmount" placeholder="Ex.: 500" oninput="updateEstimate()"></div>
     <div class="field full" id="tradeCoinFields" style="display:none">
       <div class="form-help" style="margin:0 0 10px">Use quando alguns sats se perdem em taxas de transferência (ou sobra poeira) e a posição do ledger diverge do saldo real da carteira. O ajuste <b>não mexe no caixa</b>. O preço médio é mantido e o custo investido acompanha a quantidade; o lançamento fica no histórico com motivo e efeito.</div>
       <div class="form-grid" style="padding:0">
@@ -2308,6 +2316,20 @@
   function privateText(v){return `<span class="private">${v}</span>`}
   function chartColors(){const light=state.theme==='light';return{grid:light?'rgba(100,116,139,.12)':'rgba(148,163,184,.09)',text:light?'#64748b':'#8c96a8',tooltip:light?'#fff':'#171c27',tooltipText:light?'#111827':'#f8fafc'}}
   function destroyChart(name){if(state.charts[name]){try{esconderPriceTooltip203_(state.charts[name])}catch(e203){}state.charts[name].destroy();delete state.charts[name]}}
+  // 561: grafico atualizado em lugar — mesmo canvas e mesmo tipo
+  // reaproveitam a instancia (dados/opcoes novos, update sem animacao);
+  // destruir e recriar a cada tick redesenhava a tela (piscada).
+  function grafico561_(key,el,cfg){
+    const atual=state.charts[key];
+    if(atual&&el&&atual.canvas===el&&atual.config&&atual.config.type===cfg.type){
+      atual.data=cfg.data;atual.options=cfg.options;
+      if(cfg.plugins)atual.config.plugins=cfg.plugins;
+      try{atual.update('none')}catch(e561){try{atual.update()}catch(e561b){}}
+      return atual;
+    }
+    destroyChart(key);
+    return new Chart(el,cfg);
+  }
 
 
   // Data EFETIVA para ordenação cronológica: a compra da liquidação Aave é
@@ -5546,8 +5568,24 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const custoSold=parts.reduce((a,pp)=>a+(n(pp.custoProprio)+n(pp.custoNovo))*ratio,0);
     const principalExt=parts.reduce((a,pp)=>a+(n(pp.principalExtUsd)>0?n(pp.principalExtUsd):n(pp.principalUsd))*ratio,0);
     const interestPaid=parts.reduce((a,pp)=>a+n(pp.interestUsd)*ratio,0);
-    const collateralAt=Math.max(0,lots.filter(l=>String(l.date||'')<=dateIso).reduce((a,l)=>a+l.btc,0)-btcSold);
-    const costAt=Math.max(0,lots.filter(l=>String(l.date||'')<=dateIso).reduce((a,l)=>a+l.usd,0)-custoSold);
+    // 566: os lotes gravados sao os RESTANTES apos as parciais. O
+    // colateral numa data e o ORIGINAL dos lotes existentes nela
+    // menos o vendido ate ela — reconstrucao reversa (da ultima
+    // parcial para a primeira) devolve o original de cada lote.
+    // Antes: restante - vendido subtraia o vendido duas vezes e a
+    // serie historica so fechava com a carteira inflada pelo 211.
+    const lots566=lots.map(l=>({date:String(l.date||'').slice(0,10),btc:l.btc,usd:l.usd,brl:l.usd*fxCustoLoteAave_(l)}));
+    const partsAll566=(loan.partials||[]).slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+    for(let i566=partsAll566.length-1;i566>=0;i566--){
+      const pp566=partsAll566[i566];const sold566=n(pp566.btcSold)*ratio;if(!(sold566>0))continue;
+      const pd566=String(pp566.date||'').slice(0,10);
+      const ex566=lots566.filter(l=>!pd566||!l.date||l.date<=pd566);
+      const soma566=ex566.reduce((a,l)=>a+l.btc,0);if(!(soma566>0))continue;
+      const f566=sold566/(soma566+sold566);if(!(f566>0&&f566<1))continue;
+      ex566.forEach(l=>{l.btc=l.btc/(1-f566);l.usd=l.usd/(1-f566);l.brl=l.brl/(1-f566);});
+    }
+    const collateralAt=Math.max(0,lots566.filter(l=>l.date<=dateIso).reduce((a,l)=>a+l.btc,0)-btcSold);
+    const costAt=Math.max(0,lots566.filter(l=>l.date<=dateIso).reduce((a,l)=>a+l.usd,0)-custoSold);
     const principalTotal=n(loan.borrowedUsd)+ (loan.partials||[]).reduce((a,pp)=>a+(n(pp.principalExtUsd)>0?n(pp.principalExtUsd):n(pp.principalUsd))*ratio,0);
     const principalAt=Math.max(0,principalTotal-principalExt);
     const rate=n(loan.rate);
@@ -5560,10 +5598,11 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const price=n(priceDay)>0?n(priceDay):n(state.data.market&&state.data.market.btcUsd);
     const equityUsd=collateralAt*price-debtAt;
     const fxOpen=fxDaDataHistory_(start)||n(state.data.market&&state.data.market.usdBrl)||1;
-    const costBrlAt=lots.filter(l=>String(l.date||'')<=dateIso).reduce((a,l)=>a+l.usd*fxCustoLoteAave_(l),0);
+    const custoSoldBrl=parts.reduce((a,pp)=>a+(n(pp.custoSoldBrl)>0?n(pp.custoSoldBrl):(n(pp.custoProprio)+n(pp.custoNovo))*(n(pp.fx)>0?n(pp.fx):fxOpen))*ratio,0);
+    const costBrlAt=Math.max(0,lots566.filter(l=>l.date<=dateIso).reduce((a,l)=>a+l.brl,0)-custoSoldBrl);
     const interestPaidBrl=parts.reduce((a,pp)=>a+n(pp.interestUsd)*ratio*(n(pp.fx)>0?n(pp.fx):fxOpen),0);
     const ownUsd=costAt-principalAt+interestPaid;
-    const ownBrl=Math.max(0,costBrlAt-custoSold*(costAt>0?costBrlAt/Math.max(costAt,0.01):fxOpen))-principalAt*fxOpen+interestPaidBrl;
+    const ownBrl=costBrlAt-principalAt*fxOpen+interestPaidBrl;
     return {usd:equityUsd,btc:price>0?equityUsd/price:0,ownUsd:ownUsd,ownBrl:ownBrl};
   }
   // 209: liquidação total já gravada no ledger com empréstimo ainda
@@ -5795,7 +5834,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   }
   function baseChartOptions(){const c=chartColors();return{responsive:true,maintainAspectRatio:false,animation:{duration:450},interaction:{intersect:false,mode:'index'},plugins:{legend:{display:false},tooltip:{enabled:!state.privacy,backgroundColor:c.tooltip,titleColor:c.tooltipText,bodyColor:c.tooltipText,borderColor:c.grid,borderWidth:1,padding:11,cornerRadius:10}},scales:{x:{grid:{display:false},ticks:{color:c.text,font:{size:9},maxTicksLimit:(window.innerWidth<=520?4:9)}},y:{grid:{color:c.grid},ticks:{color:c.text,font:{size:9}}}}}}
   function renderCharts(){renderHeroSpark();try{renderWealthChart()}catch(e){console.warn('Gráfico de patrimônio indisponível: '+e.message)}try{renderPriceChart()}catch(e){console.warn('Gráfico de preço indisponível: '+e.message)}}
-  function renderHeroSpark(){destroyChart('spark');const el=$('heroSpark');if(!el)return;
+  function renderHeroSpark(){const el=$('heroSpark');if(!el)return;
     // B84: a sparkline acompanha o periodo selecionado (serie ja filtrada);
     // o historico completo so entra se o periodo tiver menos de 2 pontos.
     const filtrada=(state.view&&state.view.history)||[];
@@ -5814,7 +5853,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     // Amplia a variação: base no mínimo, com folga de 8% da amplitude, para a linha
     // não colar no fundo quando o patrimônio varia pouco proporcionalmente.
     const mn=Math.min(...vals),mx=Math.max(...vals),span=(mx-mn)||Math.abs(mx)||1,yMin=mn-span*0.08,yMax=mx+span*0.12;
-    state.charts.spark=new Chart(el,{type:'line',data:{labels:series.map((_,i)=>i),datasets:[{data:vals,borderColor:color,borderWidth:2.2,pointRadius:0,fill:true,tension:0,backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,120);g.addColorStop(0,_sinal196>0?'rgba(32,201,151,.34)':(_sinal196<0?'rgba(251,100,118,.34)':'rgba(154,164,178,.28)'));g.addColorStop(1,'rgba(0,0,0,0)');return g}}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:window.__primeiraRevelacaoPendente?0:500},plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false},y:{display:false,min:yMin,max:yMax}},elements:{line:{capBezierPoints:true}}}})}
+    state.charts.spark=grafico561_('spark',el,{type:'line',data:{labels:series.map((_,i)=>i),datasets:[{data:vals,borderColor:color,borderWidth:2.2,pointRadius:0,fill:true,tension:0,backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,120);g.addColorStop(0,_sinal196>0?'rgba(32,201,151,.34)':(_sinal196<0?'rgba(251,100,118,.34)':'rgba(154,164,178,.28)'));g.addColorStop(1,'rgba(0,0,0,0)');return g}}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:window.__primeiraRevelacaoPendente?0:500},plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false},y:{display:false,min:yMin,max:yMax}},elements:{line:{capBezierPoints:true}}}})}
   // Caixa TOTAL (USD, normal+especial) acumulado até uma data: é o limite
   // cronológico do aporte, não o sub-saldo normal/especial de hoje.
   // 204: simulação cronológica do candidato igual à do servidor
@@ -5961,7 +6000,125 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   // Escala X dos gráficos de linha: com 1 ponto só (período personalizado
   // de 1 dia), min=max=0 faz o Chart.js gerar x inválido e o ponto some.
   // Folga de ±0,5 centra o ponto e mantém o tooltip.
-  function escalaXGrafico_(h,c){const um=(h||[]).length<=1;return{type:'linear',min:um?-0.5:0,max:um?0.5:Math.max(0,(h||[]).length-1),grid:{display:false},ticks:{color:c.text,font:{size:9},stepSize:1,maxTicksLimit:(window.innerWidth<=520?4:8),maxRotation:0,autoSkip:true,callback:v=>(Number.isInteger(v)&&v>=0&&v<(h||[]).length)?monthYearTick_(v,0,h):''}}}
+  // 560: meses distribuidos pelo eixo X — o autoSkip do Chart.js
+  // com rotulos mm/aaaa repetidos deixava so o primeiro e o ultimo
+  // mes. Agora os meses sao escolhidos por passo (quantos couberem
+  // sem sobrepor, pela largura da tela) e rotulados no primeiro
+  // ponto de cada mes escolhido; o ultimo mes sempre entra.
+  // 579/580: espacamento minimo de 8px entre rotulos vizinhos
+  // do eixo X. O 579 selecionava sobre largura estimada antes
+  // do layout e falhou na tela real @357; o 580 seleciona apos
+  // o layout, sobre a geometria desenhada (detalhe abaixo).
+  // 580: a selecao do 579 calculava os rotulos ANTES do layout,
+  // com uma largura ESTIMADA (clientWidth do canvas ainda no
+  // tamanho padrao 300px antes da criacao do grafico, ou o
+  // fallback por innerWidth). Na tela real @357 a estimativa
+  // (716px) era maior que a area desenhada (~570-610px): o
+  // 10/2022 entrava na selecao e nascia colado no 04/2022
+  // (~1px). O autoSkip nao era o culpado (autoSkip:false); o
+  // problema era selecionar sobre uma geometria que nao e a
+  // desenhada. Agora a selecao roda DEPOIS do layout do
+  // Chart.js (afterUpdate da escala + afterLayout do plugin),
+  // sobre os ticks reais, com x = getPixelForValue e largura
+  // do texto medida no canvas: a folga de 8px vale para os
+  // intervalos efetivamente desenhados, em qualquer largura
+  // (card, tela cheia, celular) e apos resize. Candidatos
+  // nascem dos ticks existentes (passo >1 em series >1000
+  // pontos nao apaga mais o mes), o primeiro rotulo ancora na
+  // borda esquerda e o do ultimo mes no ultimo tick (align
+  // 'inner' ancora os dois para dentro).
+  function selecionarRotulosEixo580_(candidatos,larguraPlot,divisorDensidade){
+    const folga=8;
+    const W=Math.max(0,Number(larguraPlot)||0);
+    const largMax=candidatos.reduce(function(m,c){return Math.max(m,c.larg||0)},0);
+    const gapCentro=Math.max(largMax+folga,W/(divisorDensidade||10.5));
+    const intervalo=function(c){
+      if(c.ancora==='esq')return{esq:0,dir:c.larg,x:c.x};
+      if(c.ancora==='dir')return{esq:W-c.larg,dir:W,x:c.x};
+      return{esq:c.x-c.larg/2,dir:c.x+c.larg/2,x:c.x};
+    };
+    const sel={};let dirAnt=-Infinity,xAnt=-Infinity;
+    candidatos.forEach(function(c,i){
+      const iv=intervalo(c);
+      if(i===0||(iv.esq>=dirAnt+folga&&(iv.x-xAnt)>=gapCentro)){sel[c.tick]=1;dirAnt=iv.dir;xAnt=iv.x}
+    });
+    const ultimo=candidatos[candidatos.length-1];
+    if(ultimo&&!sel[ultimo.tick]){
+      const ivU=intervalo(ultimo);
+      candidatos.forEach(function(c,i){
+        if(i>0&&c!==ultimo&&sel[c.tick]){const iv=intervalo(c);if(iv.dir>ivU.esq-folga||(ivU.x-iv.x)<gapCentro)delete sel[c.tick]}
+      });
+      sel[ultimo.tick]=1;
+    }
+    return sel;
+  }
+  function aplicarRotulosEixo580_(scale,h,curto){
+    try{
+      if(!scale||!scale.ticks||!scale.ticks.length||!(scale.width>0))return;
+      const ticks=scale.ticks,n=(h||[]).length;if(!n)return;
+      const ctx=scale.ctx;let fonte='9px Arial, sans-serif';
+      try{const f=scale._resolveTickFontOptions&&scale._resolveTickFontOptions(0);if(f&&f.string)fonte=f.string}catch(e580){}
+      const medir=function(txt){try{ctx.font=fonte;return ctx.measureText(String(txt||'')).width}catch(e580){return 44}};
+      const L=scale.left||0,W=scale.width;
+      const xDe=function(v){const px=scale.getPixelForValue(v);return isFinite(px)?px-L:NaN};
+      const ancoraDe=function(i){return i===0?'esq':(i===ticks.length-1?'dir':'centro')};
+      const candidatos=[];
+      if(curto){
+        ticks.forEach(function(t,i){
+          const v=t.value;
+          if(!Number.isInteger(v)||v<0||v>=n)return;
+          const rotulo=monthYearTick_(v,0,h);if(!rotulo)return;
+          const x=xDe(v);if(!isFinite(x))return;
+          candidatos.push({tick:i,v:v,x:x,larg:medir(rotulo),ancora:ancoraDe(i),rotulo:rotulo});
+        });
+      }else{
+        const meses=[],primeiro={};
+        (h||[]).forEach(function(d,i){const m=String(d&&d.date||'').slice(0,7);if(m&&primeiro[m]===undefined){primeiro[m]=i;meses.push(m)}});
+        meses.forEach(function(m,mi){
+          const ini=primeiro[m],fim=mi+1<meses.length?primeiro[meses[mi+1]]:Infinity;
+          let ti=-1;
+          if(mi===meses.length-1){ti=ticks.length-1}
+          else{for(let i=0;i<ticks.length;i++){if(ticks[i].value>=ini&&ticks[i].value<fim){ti=i;break}}}
+          if(ti<0)return;
+          const rotulo=monthYearTick_(ini,0,h);if(!rotulo)return;
+          const x=xDe(ticks[ti].value);if(!isFinite(x))return;
+          candidatos.push({tick:ti,v:ticks[ti].value,x:x,larg:medir(rotulo),ancora:ancoraDe(ti),rotulo:rotulo});
+        });
+      }
+      if(!candidatos.length)return;
+      const sel=selecionarRotulosEixo580_(candidatos,W,curto?9.5:10.5);
+      const porTick={};candidatos.forEach(function(c){porTick[c.tick]=c.rotulo});
+      ticks.forEach(function(t,i){t.label=sel[i]?porTick[i]:''});
+      scale._labelItems=null;
+    }catch(e580){}
+  }
+  const EIXO_X_PLUGIN_580={id:'eixoX580',afterLayout:function(chart){
+    const s=chart&&chart.scales&&chart.scales.x;const cfg=s&&s.options&&s.options.eixo580;
+    if(cfg&&cfg.h)aplicarRotulosEixo580_(s,cfg.h,cfg.curto);
+  }};
+  function escalaXGrafico_(h,c,largura579){
+    const um=(h||[]).length<=1;
+    let spanDias=null;
+    if(h&&h.length>=2){const d0=h[0]&&h[0].date?parseDate(h[0].date):null,d1=h[h.length-1]&&h[h.length-1].date?parseDate(h[h.length-1].date):null;if(d0&&d1&&!isNaN(d0)&&!isNaN(d1))spanDias=Math.round((d1-d0)/86400000);}
+    // 574: align 'inner' ancora o primeiro/ultimo rotulo para
+    // dentro da area do grafico — o rotulo final da miniatura de
+    // Patrimonio nao nasce cortado na borda direita.
+    // 575: janela curta (~30 dias) usa rotulos dd/mm distribuidos.
+    // 580: o callback inicial rotula todos os candidatos (para a
+    // medicao de tamanho do Chart.js enxergar o texto real); a
+    // selecao final, com folga de 8px sobre a geometria
+    // desenhada, roda em aplicarRotulosEixo580_ apos o layout.
+    const curto=spanDias!==null&&spanDias<=62;
+    const primeiro580={};
+    if(!curto)(h||[]).forEach(function(d,i){const m=String(d&&d.date||'').slice(0,7);if(m&&primeiro580[m]===undefined)primeiro580[m]=i});
+    return{type:'linear',min:um?-0.5:0,max:um?0.5:Math.max(0,(h||[]).length-1),grid:{display:false},eixo580:{h:h,curto:curto},afterUpdate:function(scale){aplicarRotulosEixo580_(scale,h,curto)},ticks:{color:c.text,font:{size:9},stepSize:1,maxRotation:0,autoSkip:false,align:'inner',callback:function(v){
+      if(um)return monthYearTick_(v,0,h);
+      if(!Number.isInteger(v)||v<0||v>=(h||[]).length)return '';
+      if(curto)return monthYearTick_(v,0,h);
+      const m=String(h[v].date||'').slice(0,7);
+      return primeiro580[m]===v?monthYearTick_(v,0,h):'';
+    }}};
+  }
   // 512: cálculo patrimônio×custo fatorado — a renderização e o tick ao
   // vivo do gráfico expandido usam exatamente a mesma conta.
   function seriesPatrimonio512_(h,curr){
@@ -5975,7 +6132,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     }
     return {wealth:wealth,cost:cost};
   }
-  function renderWealthChart(target){const key=target?'full':'wealth';destroyChart(key);document.querySelectorAll('#wealthScale button').forEach(function(b){b.classList.toggle('active',b.dataset.scale===state.wealthScale)});const h=state.view.history,c=chartColors(),opts=baseChartOptions(),curr=state.currency,_sp512=seriesPatrimonio512_(h,curr),wealth=_sp512.wealth,cost=_sp512.cost;
+  function renderWealthChart(target){const key=target?'full':'wealth';document.querySelectorAll('#wealthScale button').forEach(function(b){b.classList.toggle('active',b.dataset.scale===state.wealthScale)});const h=state.view.history,c=chartColors(),opts=baseChartOptions(),curr=state.currency,_sp512=seriesPatrimonio512_(h,curr),wealth=_sp512.wealth,cost=_sp512.cost;
     opts.scales.y.ticks.callback=v=>compactDirect(v,curr);
     // Escala padrão: LINEAR no período, com o mínimo perto do menor valor
     // (não zero) para a queda recente não sumir. Log só por escolha do usuário.
@@ -5995,11 +6152,15 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     opts.scales.y.ticks.padding=6;
     opts.scales.x.ticks.maxTicksLimit=(window.innerWidth<=520?4:8);
     opts.scales.x.ticks.maxRotation=0;
-    opts.scales.x.ticks.callback=function(v,index){return monthYearTick_(v,index,h)};opts.scales.x=escalaXGrafico_(h,c);
+    opts.scales.x.ticks.callback=function(v,index){return monthYearTick_(v,index,h)};opts.scales.x=escalaXGrafico_(h,c,0);/* 580: rotulos recalculados apos o layout */
+    // 574: folga lateral para metade do rotulo das pontas (mm/aaaa
+    // a 9px ~ 40px) — o rotulo do ultimo mes, centrado perto da
+    // borda, nao e cortado pelo canvas da miniatura.
+    opts.layout={padding:{left:24,right:24,top:4,bottom:0}};
     // 511: tooltip só em pontos reais da série (nearest no eixo x),
     // nunca valor interpolado entre dois dias.
     opts.interaction={mode:'nearest',axis:'x',intersect:false};
-    opts.plugins.tooltip.callbacks={title:function(items){const d=h[Math.round(items[0].parsed.x)];return d?fmtDate(d.date):''},label:ctx=>ctx.dataset.label+': '+directMoney(ctx.parsed.y,curr)};state.charts[key]=new Chart($(target||'wealthChart'),{type:'line',data:{labels:h.map(d=>fmtDate(d.date)),datasets:[{label:'Patrimônio',data:wealthPlot.map(function(y,i){return {x:i,y:y}}),borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.1)',fill:true,borderWidth:2.5,pointRadius:h.length<=2?4:0,pointHoverRadius:5,tension:0},{label:'Custo',data:costPlot.map(function(y,i){return {x:i,y:y}}),borderColor:'#a78bfa',borderDash:[6,5],borderWidth:1.8,pointRadius:h.length<=2?4:0,pointHoverRadius:5,tension:0,stepped:'after'}]},plugins:target?[RULER_PLUGIN]:[],options:opts});
+    opts.plugins.tooltip.callbacks={title:function(items){const d=h[Math.round(items[0].parsed.x)];return d?fmtDate(d.date):''},label:ctx=>ctx.dataset.label+': '+directMoney(ctx.parsed.y,curr)};state.charts[key]=grafico561_(key,$(target||'wealthChart'),{type:'line',data:{labels:h.map(d=>fmtDate(d.date)),datasets:[{label:'Patrimônio',data:wealthPlot.map(function(y,i){return {x:i,y:y}}),borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.1)',fill:true,borderWidth:2.5,pointRadius:h.length<=2?4:0,pointHoverRadius:5,tension:0},{label:'Custo',data:costPlot.map(function(y,i){return {x:i,y:y}}),borderColor:'#a78bfa',borderDash:[6,5],borderWidth:1.8,pointRadius:h.length<=2?4:0,pointHoverRadius:5,tension:0,stepped:'after'}]},plugins:[EIXO_X_PLUGIN_580].concat(target?[RULER_PLUGIN]:[]),options:opts});
     if(target){const ch=state.charts[key];ch.$dates=h.map(d=>fmtDate(d.date));ch.$datesIso=h.map(d=>String(d.date).slice(0,10));ch.$tipo='valor';ch.$rulerDataset=0;ch.$rulerCurrency=curr;ligarRegua_(ch);if(state.ruler.on){opts.plugins.tooltip.enabled=false;ch.options.plugins.tooltip.enabled=false;ch.update('none');}}}
   // ---- Bolhas por volume: raio proporcional à raiz do volume (área ~ volume)
   // Referência = percentil 85 das movimentações (196): com a mediana,
@@ -6126,7 +6287,11 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     if(!hit539&&chart.$cursor540)hit539=hitPriceMarker203_(chart,chart.$cursor540.x,chart.$cursor540.y,false);
     const modelo541=modeloDoHit541_(chart,hit539);
     const hitFresco541=!!(hit539&&chart.$hit541At&&(Date.now()-chart.$hit541At<2000));
-    if(state.privacy||rulerOn||!tooltip||!chart.$priceTooltipModel||(tooltip.opacity===0&&!(modelo541&&hitFresco541))){el.classList.remove('show');return}
+    // 576: marcador tem prioridade sobre a regua — com hit numa
+    // bolinha, o resumo dela aparece mesmo com a regua ligada; sem
+    // hit, a regua e dona do hover (sem tooltip).
+    if(rulerOn&&!hit539){el.classList.remove('show');return}
+    if(state.privacy||!tooltip||!chart.$priceTooltipModel||(tooltip.opacity===0&&!(modelo541&&hitFresco541))){el.classList.remove('show');return}
     const pts539=hit539?[{datasetIndex:hit539.datasetIndex,index:hit539.index,raw:chart.data.datasets[hit539.datasetIndex].data[hit539.index],parsed:{x:chart.data.datasets[hit539.datasetIndex].data[hit539.index].x,y:chart.data.datasets[hit539.datasetIndex].data[hit539.index].y},dataset:chart.data.datasets[hit539.datasetIndex],element:hit539.element}]:(tooltip.dataPoints||[]);
     const model=chart.$priceTipPinnedModel||modelo541||chart.$priceTooltipModel(pts539);
     if(!model){el.classList.remove('show');return}
@@ -6246,7 +6411,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   function raioPonto_(ctx){
     return (ctx.raw && ctx.raw.raio) || (window.innerWidth<=520?3:BOLHA_MIN);
   }
-  function renderPriceChart(target){const key=target?'full':'price';destroyChart(key);const h=state.view.history,idx={},curr=state.currency==='BRL'?'BRL':'USD';const fxPonto=function(d){if(curr!=='BRL')return 1;const f=n(d&&d.fxUsdBrl)||n(d&&d.fx)||(n(d&&d.balanceUsd)>0?n(d.balanceBrl)/n(d.balanceUsd):0);return f>0?f:n(state.data.market.usdBrl)||1};const mult=1;h.forEach((d,i)=>idx[isoDia_(d.date)]=i);/* 537: periodo de ate 2 anos mostra bolinhas por dia; acima de 2 anos agrupa por mes. O zoom de um mes (janela curta) desce para o diario mesmo num historico longo. */const span537=spanDiasHistorico_(h);const janDias537=(function(){if(state.period==='custom'&&state.rangeStart&&state.rangeEnd)return Math.round((parseDate(state.rangeEnd)-parseDate(state.rangeStart))/86400000)+1;if(state.period==='all')return span537;const p537=Number(state.period);return p537>0?p537:span537})();const agregado202=janDias537>730;/* janela visivel >2 anos: mensal; janela <=2 anos (inclui zoom de mes): diario *//* 526: helpers de janela/x por data no escopo de renderPriceChart — o 521 os definiu dentro da IIFE de compras e o colateral/guarda final (fora dela) lancava ReferenceError, deixando o grafico em branco em todos os periodos/moedas. */const datas513=h.map(function(d){return isoDia_(d.date)});const janela521=(function(){let ini,fim;if(state.period==='custom'){ini=state.rangeStart||datas513[0];fim=state.rangeEnd||datas513[datas513.length-1]}else if(state.period==='all'){ini=datas513[0];fim=todayIso()}else{const c=parseDate(todayIso());c.setDate(c.getDate()-(Number(state.period)-1));ini=isoDia_(c);fim=todayIso()}return{ini:ini,fim:fim}})();const diasEntre521_=function(a,b){return Math.round((parseDate(b)-parseDate(a))/86400000)};const xData521_=function(dia){if(!datas513.length)return -1;if(dia<janela521.ini||dia>janela521.fim)return -1;if(idx[dia]!==undefined)return idx[dia];const ult=datas513.length-1;if(dia<datas513[0]){const gap521=ult>0?Math.max(1,diasEntre521_(datas513[0],datas513[1])):1;return -diasEntre521_(dia,datas513[0])/gap521}if(dia>datas513[ult]){const gap521b=ult>0?Math.max(1,diasEntre521_(datas513[ult-1],datas513[ult])):1;return ult+diasEntre521_(datas513[ult],dia)/gap521b}let lo=0,hi=ult;while(lo<hi){const mid=(lo+hi)>>1;if(datas513[mid]<dia)lo=mid+1;else hi=mid}const dep521=lo,ant521=Math.max(0,lo-1);const gap521c=Math.max(1,diasEntre521_(datas513[ant521],datas513[dep521]));return ant521+diasEntre521_(datas513[ant521],dia)/gap521c};const idxInt521_=function(x){return Math.max(0,Math.min(datas513.length-1,Math.round(x)))};/* 539: marcador mensal cobre todo o historico (2022+): mes dentro da janela entra mesmo se o dia ancora cair antes do primeiro ponto/amostra; x do mes interpolado por data e preso a escala. */const mesNaJanela539_=function(mes){return mes>=janela521.ini.slice(0,7)&&mes<=janela521.fim.slice(0,7)};const xMes539_=function(mes,tipo){const dia539=mes+(tipo==='buy'?'-05':(tipo==='sell'?'-15':'-25'));let xv=xData521_(dia539);if(xv<0){if(dia539<datas513[0])xv=0;else if(dia539>datas513[datas513.length-1])xv=datas513.length-1;else xv=idxPertoMes539_(dia539)}return Math.max(0,Math.min(datas513.length-1,xv))};const idxPertoMes539_=function(dia){let lo=0,hi=datas513.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(datas513[mid]<dia)lo=mid+1;else hi=mid}const dep=lo,ant=Math.max(0,lo-1);const gap=Math.max(1,diasEntre521_(datas513[ant],datas513[dep]));return ant+diasEntre521_(datas513[ant],dia)/gap};const buys=[],sells=[];(function(){const g={};let seq202=0;/* 521: x por data (definicao no escopo de renderPriceChart, ver 526). */const idxPerto513_=function(dia){return xData521_(dia)};state.view.transactions.forEach(function(t){let xi513=idxPerto513_(isoDia_(t.date));if(xi513<0){if(!(agregado202&&mesNaJanela539_(isoDia_(t.date).slice(0,7))))return;xi513=xMes539_(isoDia_(t.date).slice(0,7),n(t.amountUsd)>=0?'buy':'sell')}/* 539 */if(isAdjustment(t)||isCoinAdjustment(t)||isSupplyIn(t)||normOrigin(t.origin)==='Aave parcial')return;const q=Math.abs(n(t.quantity)),preco=n(t.priceUsd),amt=Math.abs(n(t.amountUsd));if(!(q>0)&&!(preco>0))return;const dia202=isoDia_(t.date),mes202=dia202.slice(0,7);const k=agregado202?((n(t.amountUsd)>=0?'b':'s')+'|'+mes202):((n(t.amountUsd)>=0?'b':'s')+'|'+dia202);const a=g[k]||(g[k]={date:dia202,mes:mes202,buy:n(t.amountUsd)>=0,valor:0,valorBrl:0,qtd:0,count:0,precoSoma:0,precoN:0,xSoma:0,xPeso:0,maior:null,investor:t.investor||'',origin:t.originRaw||t.origin||'',ops505:[],inv505:{},org505:{}});/* 505: detalhe (<=90d/zoom) agrupa por dia+tipo — uma bolinha por dia com movimentacao, no PM ponderado do dia. */a.inv505[t.investor||'']=1;a.org505[t.originRaw||t.origin||'']=1;if(!agregado202){/* 517: valor gravado da linha com o MESMO cambio do total do dia (execucao da linha; sem ele, o do ponto) e preco da linha = valor gravado / quantidade — nunca a cotacao de referencia (priceUsd/priceBrl), que pode divergir do executado. */const fxOp517=fxExecucaoLinha_(t)||fxPonto(h[idxInt521_(xi513)]);const amtBrl517=amt*fxOp517;a.ops505.push({qty:q,amt:amt,amtBrl:amtBrl517,preco:q>0?amt/q:preco,precoBrl:q>0?amtBrl517/q:0});}a.valor+=amt;const fxL147=fxExecucaoLinha_(t);const amtBrl542=amt*(fxL147>0?fxL147:fxPonto(h[idxInt521_(xi513)]));/* 542: maior operacao guarda o valor REGISTRADO da linha (cambio de execucao gravado), nunca o fechamento da serie do dia */if(!a.maior||amt>a.maior.amt)a.maior={amt:amt,amtBrl:amtBrl542,date:dia202,qty:q,preco:preco};a.valorBrl+=amtBrl542;a.qtd+=q;a.count++;const peso202=amt>0?amt:(q>0?q:1);a.xSoma+=xi513*peso202;a.xPeso+=peso202;if(preco>0){a.precoSoma+=preco;a.precoN++}});Object.keys(g).forEach(function(k){const a=g[k];const preco=a.qtd>0?a.valor/a.qtd:(a.precoN>0?a.precoSoma/a.precoN:0);if(!(preco>0))return;const precoBrl147=a.qtd>0&&a.valorBrl>0?a.valorBrl/a.qtd:preco*fxPonto(h[idxInt521_(idxPerto513_(a.date))]);/* 536: no mensal a bolinha entra deslocada por tipo dentro do mes (compra no inicio, venda no meio) — so visual; data/valor reais ficam no tooltip. No zoom diario a data e a exata da operacao. */const x202=agregado202?xMes539_(a.mes,a.buy?'buy':'sell'):idxPerto513_(a.date);/* 539: ancora do mes sempre dentro da escala, historico completo */const ponto={x:x202,y:curr==='BRL'?precoBrl147:preco,tx:{amountUsd:a.valor||preco*a.qtd,valorBrl:a.valorBrl,quantity:a.qtd,count:a.count,date:a.date,mes:a.mes,agregado:agregado202,dia505:!agregado202,ops505:a.ops505||[],inv505:Object.keys(a.inv505||{}),org505:Object.keys(a.org505||{}),buy:a.buy,maior:a.maior,investor:a.investor,origin:a.origin},resumo541:agregado202?{tipo:a.buy?'buy':'sell',mes:a.mes,count:a.count,btc:a.qtd,valorUsd:a.valor,valorBrl:a.valorBrl,pmUsd:preco,pmBrl:precoBrl147,maior:a.maior}:null,volume:a.valor||preco*a.qtd};(a.buy?buys:sells).push(ponto)})})();const colat=(function(){const g={};let seqCol205=0;const datas205=h.map(function(d){return isoDia_(d.date)});function idxPerto205_(dia){return xData521_(dia)}function addLote205_(dia,btc,usd,preco,investor,fxRec207,brlDireto209){if(!dia||!(btc>0&&(usd>0||preco>0)))return;let xi=idxPerto205_(dia);if(xi<0){if(!(agregado202&&mesNaJanela539_(dia.slice(0,7))))return;xi=xMes539_(dia.slice(0,7),'coll')}/* 539 */const mes205=dia.slice(0,7);const k205=agregado202?mes205:dia;/* 505: colateral detalhado tambem uma bolinha por dia */const a=g[k205]||(g[k205]={date:dia,mes:mes205,btc:0,valor:0,valorBrl:0,count:0,xSoma:0,xPeso:0,maior:null,investor:investor||''});a.btc+=btc;const v205=usd>0?usd:btc*preco;a.valor+=v205;/* 209: saldo existente vale qty×PM (R$ pelo PM BRL gravado na linha/lote), nunca câmbio solto da data. 542: maior lote guarda esse mesmo valor registrado. */const amtBrl542c=brlDireto209>0?brlDireto209:v205*((fxRec207>0?fxRec207:fxDaData_(dia))>0?(fxRec207>0?fxRec207:fxDaData_(dia)):fxPonto(h[idxInt521_(xi)]));if(!a.maior||v205>a.maior.amt)a.maior={amt:v205,amtBrl:amtBrl542c,date:dia,qty:btc,preco:preco>0?preco:(btc>0?v205/btc:0)};a.valorBrl+=amtBrl542c;a.count++;const peso205=v205>0?v205:1;a.xSoma+=xi*peso205;a.xPeso+=peso205}(state.view.transactions||[]).forEach(function(t){if(isSupplyIn(t)){const m211g=String(t.originRaw||'').match(/#([A-Za-z0-9_-]+)/);const lote211g=m211g?(((state.data&&state.data.aaveLoan)||{}).lots||[]).filter(function(l){return l&&l.source==='supply'&&String(l.supplyPairId||'')===m211g[1]})[0]:null;const q211g=lote211g?n(lote211g.btc):Math.abs(n(t.quantity));const u211g=lote211g?(n(lote211g.usd)>0?n(lote211g.usd):q211g*n(lote211g.price)):(Math.abs(n(t.amountUsd))>0?Math.abs(n(t.amountUsd)):q211g*n(t.priceUsd));addLote205_(isoDia_(t.date),q211g,u211g,q211g>0?u211g/q211g:n(t.priceUsd),t.investor||'',fxExecucaoLinha_(t),n(t.priceBrl)>0?q211g*n(t.priceBrl):0)}});aaveColateralRows().forEach(function(r){const pmBrl209=r.source==='supply'?aavePrecoMedioBrl_(r.investor,r.date,''):0;addLote205_(isoDia_(r.date),n(r.quantity),n(r.amountUsd),n(r.priceUsd),r.investor||'',fxExecucaoLinha_(r),pmBrl209>0?n(r.quantity)*pmBrl209:0)});colateralHistorico235_().forEach(function(r){addLote205_(r.date,n(r.quantity),n(r.amountUsd),n(r.priceUsd),r.investor||'',fxDaData_(r.date),0)});return Object.keys(g).map(function(k){const a=g[k];const xi=idxPerto205_(a.date);return {x:agregado202?xMes539_(a.mes,'coll'):xi,/* 539/536: colateral no fim do mes, sempre na escala */y:curr==='BRL'?(a.valorBrl>0?a.valorBrl/a.btc:(a.valor/a.btc)*fxPonto(h[idxInt521_(xi)])):(a.valor/a.btc),tx:null,colat:true,qty:a.btc,volume:a.valor,valorBrl:a.valorBrl,count:a.count,mes:a.mes,agregado:agregado202,maior:a.maior,investor:a.investor,date:a.date,resumo541:agregado202?{tipo:'coll',mes:a.mes,count:a.count,btc:a.btc,valorUsd:a.valor,valorBrl:a.valorBrl,pmUsd:a.valor/a.btc,pmBrl:a.valorBrl>0?a.valorBrl/a.btc:(a.valor/a.btc)*fxPonto(h[idxInt521_(xi)]),maior:a.maior}:null}});})();const pmSerie=(function(){if(!state.view.transactions||!state.view.transactions.length)return h.map(function(d){return n(d.averagePrice)?n(d.averagePrice):null});const txs=txHistoricoGrafico_(state.view.transactions).filter(function(t){return !isAdjustment(t)&&normOrigin(t.origin)!=='Aave parcial'}).slice().sort(function(a,b){return a.date.localeCompare(b.date)||(a.row||0)-(b.row||0)});let qtd=0,custo=0,pi=0;return h.map(function(d){while(pi<txs.length&&isoDia_(txs[pi].date)<=isoDia_(d.date)){const t=txs[pi++];if(isCoinAdjustment(t)){const pm=qtd>0?custo/qtd:0;qtd=Math.max(0,qtd+n(t.quantity));custo=pm*qtd;continue}const q=n(t.quantity),amt=n(t.amountUsd);if(q>0&&amt>0){qtd+=q;custo+=amt}else if(q<0||amt<0){const sq=Math.min(Math.abs(q),Math.max(0,qtd));const ac=qtd>0?custo/qtd:0;qtd=Math.max(0,qtd-sq);custo=Math.max(0,custo-ac*sq)}}return qtd>0?custo/qtd:null});})();/* 521: guarda final — nenhum marcador fora da janela visivel entra no grafico, em nenhum caminho (compra/venda/colateral, diario ou agregado). */const dentroJanela521_=function(p){const d521=p.tx?p.tx.date:p.date;const mes521=p.tx?p.tx.mes:p.mes;const agr521=p.tx?p.tx.agregado:p.agregado;if(agr521)return mes521>=janela521.ini.slice(0,7)&&mes521<=janela521.fim.slice(0,7);return d521>=janela521.ini&&d521<=janela521.fim};[buys,sells,colat].forEach(function(arr521){for(let i521=arr521.length-1;i521>=0;i521--)if(!dentroJanela521_(arr521[i521]))arr521.splice(i521,1)});const movimentos=buys.concat(sells).concat(colat),refVolume=percentil_(movimentos.map(p=>p.volume),agregado202?0.85:0.85);movimentos.forEach(p=>{p.raio=raioBolha_(p.volume,refVolume,!!p.colat)});
+  function renderPriceChart(target){const key=target?'full':'price';const h=state.view.history,idx={},curr=state.currency==='BRL'?'BRL':'USD';const fxPonto=function(d){if(curr!=='BRL')return 1;const f=n(d&&d.fxUsdBrl)||n(d&&d.fx)||(n(d&&d.balanceUsd)>0?n(d.balanceBrl)/n(d.balanceUsd):0);return f>0?f:n(state.data.market.usdBrl)||1};const mult=1;h.forEach((d,i)=>idx[isoDia_(d.date)]=i);/* 537: periodo de ate 2 anos mostra bolinhas por dia; acima de 2 anos agrupa por mes. O zoom de um mes (janela curta) desce para o diario mesmo num historico longo. */const span537=spanDiasHistorico_(h);const janDias537=(function(){if(state.period==='custom'&&state.rangeStart&&state.rangeEnd)return Math.round((parseDate(state.rangeEnd)-parseDate(state.rangeStart))/86400000)+1;if(state.period==='all')return span537;const p537=Number(state.period);return p537>0?p537:span537})();const agregado202=janDias537>730;/* janela visivel >2 anos: mensal; janela <=2 anos (inclui zoom de mes): diario *//* 526: helpers de janela/x por data no escopo de renderPriceChart — o 521 os definiu dentro da IIFE de compras e o colateral/guarda final (fora dela) lancava ReferenceError, deixando o grafico em branco em todos os periodos/moedas. */const datas513=h.map(function(d){return isoDia_(d.date)});const janela521=(function(){let ini,fim;if(state.period==='custom'){ini=state.rangeStart||datas513[0];fim=state.rangeEnd||datas513[datas513.length-1]}else if(state.period==='all'){ini=datas513[0];fim=todayIso()}else{const c=parseDate(todayIso());c.setDate(c.getDate()-(Number(state.period)-1));ini=isoDia_(c);fim=todayIso()}return{ini:ini,fim:fim}})();const diasEntre521_=function(a,b){return Math.round((parseDate(b)-parseDate(a))/86400000)};const xData521_=function(dia){if(!datas513.length)return -1;if(dia<janela521.ini||dia>janela521.fim)return -1;if(idx[dia]!==undefined)return idx[dia];const ult=datas513.length-1;if(dia<datas513[0]){const gap521=ult>0?Math.max(1,diasEntre521_(datas513[0],datas513[1])):1;return -diasEntre521_(dia,datas513[0])/gap521}if(dia>datas513[ult]){const gap521b=ult>0?Math.max(1,diasEntre521_(datas513[ult-1],datas513[ult])):1;return ult+diasEntre521_(datas513[ult],dia)/gap521b}let lo=0,hi=ult;while(lo<hi){const mid=(lo+hi)>>1;if(datas513[mid]<dia)lo=mid+1;else hi=mid}const dep521=lo,ant521=Math.max(0,lo-1);const gap521c=Math.max(1,diasEntre521_(datas513[ant521],datas513[dep521]));return ant521+diasEntre521_(datas513[ant521],dia)/gap521c};const idxInt521_=function(x){return Math.max(0,Math.min(datas513.length-1,Math.round(x)))};/* 539: marcador mensal cobre todo o historico (2022+): mes dentro da janela entra mesmo se o dia ancora cair antes do primeiro ponto/amostra; x do mes interpolado por data e preso a escala. */const mesNaJanela539_=function(mes){return mes>=janela521.ini.slice(0,7)&&mes<=janela521.fim.slice(0,7)};const xMes539_=function(mes,tipo){const dia539=mes+(tipo==='buy'?'-05':(tipo==='sell'?'-15':'-25'));let xv=xData521_(dia539);if(xv<0){if(dia539<datas513[0])xv=0;else if(dia539>datas513[datas513.length-1])xv=datas513.length-1;else xv=idxPertoMes539_(dia539)}return Math.max(0,Math.min(datas513.length-1,xv))};const idxPertoMes539_=function(dia){let lo=0,hi=datas513.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(datas513[mid]<dia)lo=mid+1;else hi=mid}const dep=lo,ant=Math.max(0,lo-1);const gap=Math.max(1,diasEntre521_(datas513[ant],datas513[dep]));return ant+diasEntre521_(datas513[ant],dia)/gap};const buys=[],sells=[];(function(){const g={};let seq202=0;/* 521: x por data (definicao no escopo de renderPriceChart, ver 526). */const idxPerto513_=function(dia){return xData521_(dia)};state.view.transactions.forEach(function(t){let xi513=idxPerto513_(isoDia_(t.date));if(xi513<0){if(!(agregado202&&mesNaJanela539_(isoDia_(t.date).slice(0,7))))return;xi513=xMes539_(isoDia_(t.date).slice(0,7),n(t.amountUsd)>=0?'buy':'sell')}/* 539 */if(isAdjustment(t)||isCoinAdjustment(t)||isSupplyIn(t)||normOrigin(t.origin)==='Aave parcial')return;const q=Math.abs(n(t.quantity)),preco=n(t.priceUsd),amt=Math.abs(n(t.amountUsd));if(!(q>0)&&!(preco>0))return;const dia202=isoDia_(t.date),mes202=dia202.slice(0,7);const k=agregado202?((n(t.amountUsd)>=0?'b':'s')+'|'+mes202):((n(t.amountUsd)>=0?'b':'s')+'|'+dia202);const a=g[k]||(g[k]={date:dia202,mes:mes202,buy:n(t.amountUsd)>=0,valor:0,valorBrl:0,qtd:0,count:0,precoSoma:0,precoN:0,xSoma:0,xPeso:0,maior:null,investor:t.investor||'',origin:t.originRaw||t.origin||'',ops505:[],inv505:{},org505:{}});/* 505: detalhe (<=90d/zoom) agrupa por dia+tipo — uma bolinha por dia com movimentacao, no PM ponderado do dia. */a.inv505[t.investor||'']=1;a.org505[t.originRaw||t.origin||'']=1;if(!agregado202){/* 517: valor gravado da linha com o MESMO cambio do total do dia (execucao da linha; sem ele, o do ponto) e preco da linha = valor gravado / quantidade — nunca a cotacao de referencia (priceUsd/priceBrl), que pode divergir do executado. */const fxOp517=fxExecucaoLinha_(t)||fxPonto(h[idxInt521_(xi513)]);const amtBrl517=amt*fxOp517;a.ops505.push({qty:q,amt:amt,amtBrl:amtBrl517,preco:q>0?amt/q:preco,precoBrl:q>0?amtBrl517/q:0});}a.valor+=amt;const fxL147=fxExecucaoLinha_(t);const amtBrl542=amt*(fxL147>0?fxL147:fxPonto(h[idxInt521_(xi513)]));/* 542: maior operacao guarda o valor REGISTRADO da linha (cambio de execucao gravado), nunca o fechamento da serie do dia */if(!a.maior||amt>a.maior.amt)a.maior={amt:amt,amtBrl:amtBrl542,date:dia202,qty:q,preco:preco};a.valorBrl+=amtBrl542;a.qtd+=q;a.count++;const peso202=amt>0?amt:(q>0?q:1);a.xSoma+=xi513*peso202;a.xPeso+=peso202;if(preco>0){a.precoSoma+=preco;a.precoN++}});Object.keys(g).forEach(function(k){const a=g[k];const preco=a.qtd>0?a.valor/a.qtd:(a.precoN>0?a.precoSoma/a.precoN:0);if(!(preco>0))return;const precoBrl147=a.qtd>0&&a.valorBrl>0?a.valorBrl/a.qtd:preco*fxPonto(h[idxInt521_(idxPerto513_(a.date))]);/* 536: no mensal a bolinha entra deslocada por tipo dentro do mes (compra no inicio, venda no meio) — so visual; data/valor reais ficam no tooltip. No zoom diario a data e a exata da operacao. */const x202=agregado202?xMes539_(a.mes,a.buy?'buy':'sell'):idxPerto513_(a.date);/* 539: ancora do mes sempre dentro da escala, historico completo */const ponto={x:x202,y:curr==='BRL'?precoBrl147:preco,tx:{amountUsd:a.valor||preco*a.qtd,valorBrl:a.valorBrl,quantity:a.qtd,count:a.count,date:a.date,mes:a.mes,agregado:agregado202,dia505:!agregado202,ops505:a.ops505||[],inv505:Object.keys(a.inv505||{}),org505:Object.keys(a.org505||{}),buy:a.buy,maior:a.maior,investor:a.investor,origin:a.origin},resumo541:agregado202?{tipo:a.buy?'buy':'sell',mes:a.mes,count:a.count,btc:a.qtd,valorUsd:a.valor,valorBrl:a.valorBrl,pmUsd:preco,pmBrl:precoBrl147,maior:a.maior}:null,volume:a.valor||preco*a.qtd};(a.buy?buys:sells).push(ponto)})})();const colat=(function(){const g={};let seqCol205=0;const datas205=h.map(function(d){return isoDia_(d.date)});function idxPerto205_(dia){return xData521_(dia)}function addLote205_(dia,btc,usd,preco,investor,fxRec207,brlDireto209){if(!dia||!(btc>0&&(usd>0||preco>0)))return;let xi=idxPerto205_(dia);if(xi<0){if(!(agregado202&&mesNaJanela539_(dia.slice(0,7))))return;xi=xMes539_(dia.slice(0,7),'coll')}/* 539 */const mes205=dia.slice(0,7);const k205=agregado202?mes205:dia;/* 505: colateral detalhado tambem uma bolinha por dia */const a=g[k205]||(g[k205]={date:dia,mes:mes205,btc:0,valor:0,valorBrl:0,count:0,xSoma:0,xPeso:0,maior:null,investor:investor||''});a.btc+=btc;const v205=usd>0?usd:btc*preco;a.valor+=v205;/* 209: saldo existente vale qty×PM (R$ pelo PM BRL gravado na linha/lote), nunca câmbio solto da data. 542: maior lote guarda esse mesmo valor registrado. */const amtBrl542c=brlDireto209>0?brlDireto209:v205*((fxRec207>0?fxRec207:fxDaData_(dia))>0?(fxRec207>0?fxRec207:fxDaData_(dia)):fxPonto(h[idxInt521_(xi)]));if(!a.maior||v205>a.maior.amt)a.maior={amt:v205,amtBrl:amtBrl542c,date:dia,qty:btc,preco:preco>0?preco:(btc>0?v205/btc:0)};a.valorBrl+=amtBrl542c;a.count++;const peso205=v205>0?v205:1;a.xSoma+=xi*peso205;a.xPeso+=peso205}(state.view.transactions||[]).forEach(function(t){if(isSupplyIn(t)){const m211g=String(t.originRaw||'').match(/#([A-Za-z0-9_-]+)/);const lote211g=m211g?(((state.data&&state.data.aaveLoan)||{}).lots||[]).filter(function(l){return l&&l.source==='supply'&&String(l.supplyPairId||'')===m211g[1]})[0]:null;const q211g=lote211g?n(lote211g.btc):Math.abs(n(t.quantity));const u211g=lote211g?(n(lote211g.usd)>0?n(lote211g.usd):q211g*n(lote211g.price)):(Math.abs(n(t.amountUsd))>0?Math.abs(n(t.amountUsd)):q211g*n(t.priceUsd));addLote205_(isoDia_(t.date),q211g,u211g,q211g>0?u211g/q211g:n(t.priceUsd),t.investor||'',fxExecucaoLinha_(t),n(t.priceBrl)>0?q211g*n(t.priceBrl):0)}});aaveColateralRows().forEach(function(r){const pmBrl209=r.source==='supply'?aavePrecoMedioBrl_(r.investor,r.date,''):0;addLote205_(isoDia_(r.date),n(r.quantity),n(r.amountUsd),n(r.priceUsd),r.investor||'',fxExecucaoLinha_(r),pmBrl209>0?n(r.quantity)*pmBrl209:0)});colateralHistorico235_().forEach(function(r){addLote205_(r.date,n(r.quantity),n(r.amountUsd),n(r.priceUsd),r.investor||'',fxDaData_(r.date),0)});return Object.keys(g).map(function(k){const a=g[k];const xi=idxPerto205_(a.date);return {x:agregado202?xMes539_(a.mes,'coll'):xi,/* 539/536: colateral no fim do mes, sempre na escala */y:curr==='BRL'?(a.valorBrl>0?a.valorBrl/a.btc:(a.valor/a.btc)*fxPonto(h[idxInt521_(xi)])):(a.valor/a.btc),tx:null,colat:true,qty:a.btc,volume:a.valor,valorBrl:a.valorBrl,count:a.count,mes:a.mes,agregado:agregado202,maior:a.maior,investor:a.investor,date:a.date,resumo541:agregado202?{tipo:'coll',mes:a.mes,count:a.count,btc:a.btc,valorUsd:a.valor,valorBrl:a.valorBrl,pmUsd:a.valor/a.btc,pmBrl:a.valorBrl>0?a.valorBrl/a.btc:(a.valor/a.btc)*fxPonto(h[idxInt521_(xi)]),maior:a.maior}:null}});})();const pmSerie=(function(){if(!state.view.transactions||!state.view.transactions.length)return h.map(function(d){return n(d.averagePrice)?n(d.averagePrice):null});const txs=txHistoricoGrafico_(state.view.transactions).filter(function(t){return !isAdjustment(t)&&normOrigin(t.origin)!=='Aave parcial'}).slice().sort(function(a,b){return a.date.localeCompare(b.date)||(a.row||0)-(b.row||0)});let qtd=0,custo=0,pi=0;return h.map(function(d){while(pi<txs.length&&isoDia_(txs[pi].date)<=isoDia_(d.date)){const t=txs[pi++];if(isCoinAdjustment(t)){const pm=qtd>0?custo/qtd:0;qtd=Math.max(0,qtd+n(t.quantity));custo=pm*qtd;continue}const q=n(t.quantity),amt=n(t.amountUsd);if(q>0&&amt>0){qtd+=q;custo+=amt}else if(q<0||amt<0){const sq=Math.min(Math.abs(q),Math.max(0,qtd));const ac=qtd>0?custo/qtd:0;qtd=Math.max(0,qtd-sq);custo=Math.max(0,custo-ac*sq)}}return qtd>0?custo/qtd:null});})();/* 521: guarda final — nenhum marcador fora da janela visivel entra no grafico, em nenhum caminho (compra/venda/colateral, diario ou agregado). */const dentroJanela521_=function(p){const d521=p.tx?p.tx.date:p.date;const mes521=p.tx?p.tx.mes:p.mes;const agr521=p.tx?p.tx.agregado:p.agregado;if(agr521)return mes521>=janela521.ini.slice(0,7)&&mes521<=janela521.fim.slice(0,7);return d521>=janela521.ini&&d521<=janela521.fim};[buys,sells,colat].forEach(function(arr521){for(let i521=arr521.length-1;i521>=0;i521--)if(!dentroJanela521_(arr521[i521]))arr521.splice(i521,1)});const movimentos=buys.concat(sells).concat(colat),refVolume=percentil_(movimentos.map(p=>p.volume),agregado202?0.85:0.85);movimentos.forEach(p=>{p.raio=raioBolha_(p.volume,refVolume,!!p.colat)});
     /* 541: o resumo mensal nasce ligado direto ao ponto mensal do
        dataset (campos em p.resumo541 + modelo pronto em
        p.resumo541.modelo). O tooltip externo le o ponto no hit e
@@ -6321,7 +6486,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       }
       itens.forEach(function(it){it.el.x=it.x;it.el.y=it.y});
     }};
-    const opts=baseChartOptions();opts.interaction={mode:'nearest',intersect:false,axis:'xy'};/* 539 */opts.layout={padding:{left:15,right:15,top:4,bottom:0}};opts.scales.x=escalaXGrafico_(h,chartColors());{const xs521=movimentos.map(function(p){return p.x}).filter(function(v){return isFinite(v)});if(xs521.length){opts.scales.x.min=Math.min(opts.scales.x.min,Math.floor(Math.min.apply(null,xs521)));opts.scales.x.max=Math.max(opts.scales.x.max,Math.ceil(Math.max.apply(null,xs521)))}}/* 521: eixo cobre marcadores extrapolados por data alem do ultimo ponto */opts.scales.y.ticks.callback=v=>compactDirect(v,curr);opts.plugins.legend={display:false};opts.plugins.tooltip.enabled=false;opts.plugins.tooltip.external=externalPriceTooltip203_;opts.plugins.tooltip.filter=item=>priceDatasetVisible203_(item.datasetIndex);opts.plugins.tooltip.displayColors=false;opts.plugins.tooltip.padding=10;opts.plugins.tooltip.titleFont={size:11,weight:'bold'};opts.plugins.tooltip.bodyFont={size:11};opts.plugins.tooltip.caretPadding=8;
+    const opts=baseChartOptions();opts.interaction={mode:'nearest',intersect:false,axis:'xy'};/* 539 */opts.layout={padding:{left:15,right:15,top:4,bottom:0}};opts.scales.x=escalaXGrafico_(h,chartColors(),0);/* 579 */{const xs521=movimentos.map(function(p){return p.x}).filter(function(v){return isFinite(v)});if(xs521.length){opts.scales.x.min=Math.min(opts.scales.x.min,Math.floor(Math.min.apply(null,xs521)));opts.scales.x.max=Math.max(opts.scales.x.max,Math.ceil(Math.max.apply(null,xs521)))}}/* 521: eixo cobre marcadores extrapolados por data alem do ultimo ponto */opts.scales.y.ticks.callback=v=>compactDirect(v,curr);opts.plugins.legend={display:false};opts.plugins.tooltip.enabled=false;opts.plugins.tooltip.external=externalPriceTooltip203_;opts.plugins.tooltip.filter=item=>priceDatasetVisible203_(item.datasetIndex);opts.plugins.tooltip.displayColors=false;opts.plugins.tooltip.padding=10;opts.plugins.tooltip.titleFont={size:11,weight:'bold'};opts.plugins.tooltip.bodyFont={size:11};opts.plugins.tooltip.caretPadding=8;
     const modeloPriceTooltip203_=function(items){
       const indiceItem203_=function(it){
         if(it&&it.datasetIndex!==undefined)return it.datasetIndex;
@@ -6404,9 +6569,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const datasets=[{label:'BTC',hidden:!priceSeriesOn203_('btc'),data:h.map((d,i)=>({x:i,y:n(d.btcPrice)*fxPonto(d)})),borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.06)',fill:true,pointRadius:h.length<=1?4:0,pointHoverRadius:5,borderWidth:2,tension:0},{label:'Preço médio',hidden:!priceSeriesOn203_('pm'),data:h.map((d,i)=>({x:i,y:pmSerie[i]===null?null:(curr==='BRL'?(n(d.averagePriceBrl)>0?n(d.averagePriceBrl):pmSerie[i]*fxPonto(d)):pmSerie[i])})),borderColor:'#a78bfa',borderDash:[5,5],pointRadius:h.length<=1?4:0,pointHoverRadius:5,borderWidth:1.6,tension:0,stepped:'after'},{label:'Compra',type:'scatter',order:3,pointStyle:'circle',hidden:!priceSeriesOn203_('buy'),data:priceSeriesOn203_('buy')?buys:[],clip:false,backgroundColor:'rgba(32,201,151,.78)',borderColor:'rgba(255,255,255,.9)',borderWidth:1.2,pointRadius:raioPonto_,pointHoverRadius:ctx=>raioPonto_(ctx)+3,pointHitRadius:ctx=>raioPonto_(ctx)+22/* 540 */},{label:'Venda',type:'scatter',order:3,pointStyle:'circle',hidden:!priceSeriesOn203_('sell'),data:priceSeriesOn203_('sell')?sells:[],clip:false,backgroundColor:'rgba(251,100,118,.78)',borderColor:'rgba(255,255,255,.9)',borderWidth:1.2,pointRadius:raioPonto_,pointHoverRadius:ctx=>raioPonto_(ctx)+3,pointHitRadius:ctx=>raioPonto_(ctx)+22/* 540 */},{label:'Colateral',type:'scatter',order:3,hidden:!priceSeriesOn203_('coll'),data:priceSeriesOn203_('coll')?colat:[],clip:false,backgroundColor:'rgba(167,139,250,.9)',borderColor:'rgba(255,255,255,.9)',borderWidth:1.2,pointStyle:'circle',pointRadius:raioPonto_,pointHoverRadius:ctx=>raioPonto_(ctx)+3,pointHitRadius:ctx=>raioPonto_(ctx)+22/* 540 */}];
     document.querySelectorAll('.price-legend-coll').forEach(function(b){b.style.display=colat.length?'':'none'});
     syncPriceLegend203_();
-    state.charts[key]=new Chart($(target||'priceChart'),{type:'line',data:{datasets},plugins:[BOLHAS_PLUGIN].concat(target?[RULER_PLUGIN]:[]),options:opts});datasets.forEach(function(ds,i){state.charts[key].setDatasetVisibility(i,priceDatasetVisible203_(i))});state.charts[key].update('none');state.charts[key].$fx512=curr==='BRL'?(n(state.data&&state.data.market&&state.data.market.usdBrl)||1):1;state.charts[key].$priceTooltipModel=modeloPriceTooltip203_;state.charts[key].$priceTipPinnedKey=null;state.charts[key].$priceTipPinnedModel=null;state.charts[key].$priceTipPinnedAnchor=null;ligarPriceTooltipTouch203_(state.charts[key]);
+    state.charts[key]=grafico561_(key,$(target||'priceChart'),{type:'line',data:{datasets},plugins:[EIXO_X_PLUGIN_580,BOLHAS_PLUGIN].concat(target?[RULER_PLUGIN]:[]),options:opts});datasets.forEach(function(ds,i){state.charts[key].setDatasetVisibility(i,priceDatasetVisible203_(i))});state.charts[key].update('none');state.charts[key].$fx512=curr==='BRL'?(n(state.data&&state.data.market&&state.data.market.usdBrl)||1):1;state.charts[key].$priceTooltipModel=modeloPriceTooltip203_;state.charts[key].$priceTipPinnedKey=null;state.charts[key].$priceTipPinnedModel=null;state.charts[key].$priceTipPinnedAnchor=null;ligarPriceTooltipTouch203_(state.charts[key]);
     if(target){const ch=state.charts[key];ch.$dates=h.map(d=>fmtDate(d.date));ch.$datesIso=h.map(d=>String(d.date).slice(0,10));ch.$tipo='preco';ch.$rulerDataset=priceSeriesOn203_('btc')?0:(priceSeriesOn203_('pm')?1:-1);ch.$rulerCurrency=curr;ligarRegua_(ch);if(state.ruler.on){opts.plugins.tooltip.enabled=false;ch.options.plugins.tooltip.enabled=false;ch.update('none');}}}
-  function renderMonthlyChart(target){const key='full';destroyChart(key);const m=monthlyInRange(state.view.monthly),opts=baseChartOptions();opts.scales.y.ticks.callback=v=>z0_(v,0).toFixed(0)+'%';opts.plugins.tooltip.callbacks={label:ctx=>ctx.parsed.y===null?'Sem preço histórico neste mês — retorno indisponível':'Retorno: '+pct(ctx.parsed.y)};state.charts[key]=new Chart($(target||'monthlyChart'),{type:'bar',data:{labels:m.map(x=>monthName(x.month,true)),datasets:[{label:'Retorno mensal',$percent511:true,data:m.map(x=>{const v=state.currency==='BRL'?x.retBrl:x.ret;return v===null||v===undefined?null:v}),backgroundColor:m.map(x=>n(state.currency==='BRL'?x.retBrl:x.ret)>=0?'rgba(32,201,151,.72)':'rgba(251,100,118,.72)'),borderColor:m.map(x=>n(state.currency==='BRL'?x.retBrl:x.ret)>=0?'#20c997':'#fb6476'),borderWidth:1,borderRadius:6}]},options:opts})}
+  function renderMonthlyChart(target){const key='full';const m=monthlyInRange(state.view.monthly),opts=baseChartOptions();opts.scales.y.ticks.callback=v=>z0_(v,0).toFixed(0)+'%';opts.plugins.tooltip.callbacks={label:ctx=>ctx.parsed.y===null?'Sem preço histórico neste mês — retorno indisponível':'Retorno: '+pct(ctx.parsed.y)};state.charts[key]=grafico561_(key,$(target||'monthlyChart'),{type:'bar',data:{labels:m.map(x=>monthName(x.month,true)),datasets:[{label:'Retorno mensal',$percent511:true,data:m.map(x=>{const v=state.currency==='BRL'?x.retBrl:x.ret;return v===null||v===undefined?null:v}),backgroundColor:m.map(x=>n(state.currency==='BRL'?x.retBrl:x.ret)>=0?'rgba(32,201,151,.72)':'rgba(251,100,118,.72)'),borderColor:m.map(x=>n(state.currency==='BRL'?x.retBrl:x.ret)>=0?'#20c997':'#fb6476'),borderWidth:1,borderRadius:6}]},options:opts})}
 
   // PM 200 semanas (200W MA): média dos fechamentos semanais (semana ISO
   // segunda–domingo, último preço disponível da semana) das 200 semanas
@@ -6856,7 +7021,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const bg='rgba('+rgb+','+(semDados?0.05:(0.08+a*0.42)).toFixed(2)+')';
       const bd='rgba('+rgb+','+(semDados?0.14:(0.18+a*0.35)).toFixed(2)+')';
       const sel205=state.monthlySelected205===m.month;
-      return '<div class="heat-cell'+(sel205?' sel205':'')+'" role="button" tabindex="0" aria-pressed="'+(sel205?'true':'false')+'" aria-label="'+monthName(m.month)+'" onclick="event.stopPropagation();selectMonthly205_(\''+m.month+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();selectMonthly205_(\''+m.month+'\')}" style="background:'+bg+';border-color:'+bd+'" title="'+monthName(m.month)+(semDados?' · Sem preço histórico neste mês — retorno indisponível':'')+'">'+
+      return '<div class="heat-cell'+(sel205?' sel205':'')+'" data-mes561="'+m.month+'" role="button" tabindex="0" aria-pressed="'+(sel205?'true':'false')+'" aria-label="'+monthName(m.month)+'" onclick="event.stopPropagation();selectMonthly205_(\''+m.month+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();selectMonthly205_(\''+m.month+'\')}" style="background:'+bg+';border-color:'+bd+'" title="'+monthName(m.month)+(semDados?' · Sem preço histórico neste mês — retorno indisponível':'')+'">'+
         '<span class="hm">'+monthName(m.month)+'</span>'+
         '<span class="hv '+(semDados?'sem-preco':(up?'positive':'negative'))+'">'+(semDados?'sem preço':pct(retOf(m)))+'</span></div>';
     }).join('');
@@ -6916,6 +7081,16 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     return 'faltam '+faltam+' '+(faltam===1?'semana':'semanas');
   }
 
+  // 561: repintar o card do DCA preserva os canvas (e as instancias
+  // Chart.js ligadas a eles) — sem isso o grafico nascia de novo a
+  // cada tick e a tela piscava.
+  function pintarDca561_(el,html){
+    el.innerHTML=html;
+    [['dca','dcaSpark'],['sell','sellSpark']].forEach(function(par){
+      const ch=state.charts[par[0]];if(!ch||!ch.canvas)return;
+      const ph=el.querySelector('#'+par[1]);if(ph&&ph!==ch.canvas)ph.replaceWith(ch.canvas);
+    });
+  }
   function renderDcaPlan(plan){
     const el=$('dcaPlan');if(!el)return;
     if(!plan){el.innerHTML='';return}
@@ -7011,7 +7186,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const deltaPill=deltaCicloCur===null||deltaCicloCur===undefined?'':`<div class="dca-summary-pill ${deltaCicloCur>=0?'pos':'neg'}"><b>${deltaCicloCur>=0?'+':''}${deltaCicloCur.toFixed(1).replace('.',',')}%</b><span>·</span><b>${resultadoCiclo>=0?'+':'-'}${resVal}</b></div>`;
     const specialPct=semCaixa?'—':(specialTotalUsd()>0?(specialCurrentUsd()/specialTotalUsd()*100).toFixed(1).replace('.',',')+'% do total hoje':'—');
     const mostrarOrigemEspecial=!plan.historical||n(dcaV&&dcaV.investedEspecial)>0;
-    el.innerHTML=`
+    pintarDca561_(el,`
       <article class="card dca-a dca-new${plan.historical?' dca-historical':''}">
         <div class="dca-a-left dca-new-left">
         ${plan.zeroCycle?'<div class="dca-empty-note">'+(encerradoDca?'Nenhum aporte neste ciclo. A janela de aportes foi encerrada em '+dFim+'.':'Nenhum aporte neste ciclo. O painel fica zerado até o primeiro aporte.')+'</div>':''}
@@ -7041,7 +7216,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
           <div class="dca-a-sparkhead"><span>Aportado × valor</span><!-- 533: sem texto de variacao duplicado; ficam as legendas Aportado/Valor --><span class="dca-mini-leg buy"><i class="l1"></i>Aportado<i class="l2"></i>Valor</span></div>
           <div class="dca-a-spark"><canvas id="dcaSpark" class="zoomable" data-chart-kind="dca" tabindex="0" role="button" aria-label="Expandir gráfico do Meu DCA" onclick="openChartFull('dca')" title="Clique ou Enter para expandir"></canvas></div>
         </div>
-      </article>`;
+      </article>`);
     // Tooltip das semanas na fita do ciclo (hover no PC, toque no celular).
     const ticksEl=el.querySelector('.dca-a-ticks');
     if(ticksEl){
@@ -7101,7 +7276,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const soldCur=cur==='BRL'?(n(sp.soldBrl)>0?n(sp.soldBrl):n(sp.soldUsd)*fx):n(sp.soldUsd);
     const restBtc=Math.max(0,alvoBtc-vendidoBtc);
     const pctCaixa=totalValor>0?Math.min(100,Math.round(soldCur/totalValor*100)):0;
-    el.innerHTML=`
+    pintarDca561_(el,`
       <article class="card dca-a dca-new dca-sell">
         <div class="dca-a-left dca-new-left">
           <div class="dca-summary-label">Valor vendido no ciclo</div>
@@ -7126,7 +7301,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
           <div class="dca-a-sparkhead"><span>Vendido × plano</span><em class="dca-mini-leg"><i class="l1"></i>vendido<i class="l2"></i>plano</em></div>
           <div class="dca-a-spark"><canvas id="sellSpark"></canvas></div>
         </div>
-      </article>`;
+      </article>`);
 
   }
 
@@ -7214,7 +7389,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const labels=['Início'].concat(Array.from({length:total},(_,i)=>'S'+(i+1)));
     const cor='#f59e0b';
 
-    state.charts[key]=new Chart(canvas,{type:'line',data:{labels,datasets:[
+    state.charts[key]=grafico561_(key,canvas,{type:'line',data:{labels,datasets:[
       {label:'Plano',data:plano,borderColor:'rgba(245,158,11,.55)',borderWidth:1.6,borderDash:[6,4],pointRadius:0,tension:0,fill:false},
       {label:'Vendido',data:vendido,borderColor:cor,borderWidth:2.2,pointRadius:0,tension:0,fill:'-1',
         backgroundColor:(c)=>{const{ctx,chartArea}=c.chart;if(!chartArea)return 'rgba(245,158,11,.16)';
@@ -7411,7 +7586,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const buyHtml=el.innerHTML;
     renderDcaPlanVenda(sellPlan);
     const sellHtml=el.innerHTML;
-    el.innerHTML=buyHtml+'<div class="dca-stack-sep"></div>'+sellHtml;
+    pintarDca561_(el,buyHtml+'<div class="dca-stack-sep"></div>'+sellHtml);
     if(dca&&dca.active)renderDcaChart();
     renderDcaChartVenda();
   }
@@ -7640,7 +7815,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   }
 
   function renderDcaChart(target){
-    const key=target?'full':'dca';destroyChart(key);
+    const key=target?'full':'dca';
     const dca=target?(state.dcaChartData||(state.view&&state.view.dca)):(state.view&&state.view.dca);
     const canvas=$(target||'dcaSpark');
     if(!dca||!dca.active||!canvas)return;
@@ -7770,7 +7945,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         // O PM NÃO entra no gráfico pequeno: usa outra escala (preço) e cruza as
         // linhas de valor. Ele fica no card e no gráfico de tela cheia.
       }
-      state.charts[key]=new Chart(canvas,{type:'line',data:{labels,datasets:sets},plugins:[cruz],options:{responsive:true,maintainAspectRatio:false,animation:false,
+      state.charts[key]=grafico561_(key,canvas,{type:'line',data:{labels,datasets:sets},plugins:[cruz],options:{responsive:true,maintainAspectRatio:false,animation:false,
         interaction:{mode:'index',intersect:false},
         hover:{mode:'index',intersect:false},
         plugins:{
@@ -7836,7 +8011,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     if(temPm)setsFull.push({label:'PM do ciclo',data:pmFull,borderColor:'#5b8def',borderWidth:1.6,borderDash:[4,4],pointRadius:0,tension:0,stepped:'after',fill:false,yAxisID:'y1'});
     const cruzaAnos=hist.length>1&&String(hist[0].date).slice(0,4)!==String(hist[hist.length-1].date).slice(0,4);opts.scales.x.ticks.callback=function(v){const label=labels[v]||'';return (hist.length>92||cruzaAnos)?monthYearTick_(label,v,hist):label.slice(0,5)};
     if(temPm){opts.scales.y1={position:'right',grid:{display:false},border:{display:false},ticks:{color:'#5b8def',font:{size:9},maxTicksLimit:5,callback:v=>compactDirect(v,curr)}}}
-    state.charts[key]=new Chart(canvas,{type:'line',data:{labels,datasets:setsFull},plugins:target?[RULER_PLUGIN]:[],options:opts});
+    state.charts[key]=grafico561_(key,canvas,{type:'line',data:{labels,datasets:setsFull},plugins:target?[RULER_PLUGIN]:[],options:opts});
     if(target){const ch=state.charts[key];ch.$dates=labels;ch.$datesIso=hist.map(p=>String(p.date).slice(0,10));ch.$tipo='dca';ch.$rulerDataset=1;ch.$rulerExtraDataset=0;ch.$rulerCurrency=curr;ligarRegua_(ch);if(state.ruler.on){ch.options.plugins.tooltip.enabled=false;ch.update('none');}}
   }
 
@@ -8060,6 +8235,10 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     const marcar = function(evt){
       if(!state.ruler.on) return;
       const ch = vivo(); if(!ch || (ch.$rulerDataset!==undefined && ch.$rulerDataset<0)) return;
+      // 576: clique sobre bolinha e do marcador (zoom do mes /
+      // resumo fixado pelo onClick do grafico) — a regua nao marca
+      // ponto nesse clique.
+      if(ch.$tipo==='preco'){try{const pos576=posicaoCursor540_(evt,ch);if(pos576&&hitPriceMarker203_(ch,pos576.x,pos576.y,priceEventoTouch203_(evt,ch)))return;}catch(e576){}}
       const i = indice(evt, ch); if(i === null) return;
       const iso = ch.$datesIso ? ch.$datesIso[i] : null;
       if(!iso) return;
@@ -8076,6 +8255,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const R = rulerAtual_();
       if(R.d1 === null || R.d2 !== null) return;
       const ch = vivo(); if(!ch) return;
+      // 576: sobre a bolinha, quem manda e o marcador (tooltip do
+      // resumo) — o preview da regua nao persegue o cursor ali.
+      if(ch.$tipo==='preco'){try{const pos576=posicaoCursor540_(evt,ch);if(pos576&&hitPriceMarker203_(ch,pos576.x,pos576.y,false))return;}catch(e576){}}
       const i = indice(evt, ch); if(i === null) return;
       state.ruler.preview = i; ch.draw();
     });
@@ -8561,12 +8743,12 @@ function filterTradeRange(rows){
       }
       if(t.colateral){
         const fx=tradeFx(t), v=variacaoVsHoje(t);
-        const varCell=v===null?'<span class="var-pill none">—</span>':`<span class="var-pill ${v>=0?'up':'down'}">${variacaoTexto(v)}</span>`;
+        const varCell=v===null?'<span class="var-pill none">—</span>':`<span class="var-pill ${v>=0?'up':'down'}" data-var561="${t.row}">${variacaoTexto(v)}</span>`;
         return`<tr class="row-colateral"><td>${t.date?fmtDate(t.date):'—'}</td><td class="private priv-id">${esc(t.investor)}</td><td><span class="trade-badge loan">Empréstimo Aave</span></td><td class="align-right private">${tradeMoney(t.amountUsd,t)}</td><td class="align-right private" title="${esc(precoTip(t))}">${tradePrice(t.priceUsd,t)}</td><td class="align-right fx-cell">${fx>0?'R$ '+fx.toFixed(4).replace('.',','):'—'}</td><td class="align-right private">${aaveQty_(t.quantity,8)}</td><td class="align-right">${varCell}</td><td>${acoesCol(t)}</td></tr>`;
       }
       const org=normOrigin(t.origin);const originBadge=(buy?`<span class="origin-badge ${org==='Caixa'?'cash':org==='Especial'?'esp':isAaveOrigin(org)?'aave':'new'}">${org==='Caixa'?'Caixa':org==='Especial'?'Especial':isAaveOrigin(org)?'Aave':'Novo'}</span>`:(isAaveOrigin(org)?'<span class="origin-badge aave">Aave</span>':''))+(t.irpf?`<span class="bandit-tag" title="Reportar para a Receita">${BANDIT_ICON}</span>`:'');
       const v=variacaoVsHoje(t);
-      const varCell=v===null?'<span class="var-pill none">—</span>':`<span class="var-pill ${v>=0?'up':'down'}">${variacaoTexto(v)}</span>`;
+      const varCell=v===null?'<span class="var-pill none">—</span>':`<span class="var-pill ${v>=0?'up':'down'}" data-var561="${t.row}">${variacaoTexto(v)}</span>`;
       const gerAave=isAaveManagedTrade_(t);
       return`<tr${gerAave?' class="row-aave-managed" title="Linha gerenciada pela liquidação Aave"':` class="trade-row-click" onclick="tradeRowClick(event,${t.row})" title="Clique para editar"`}><td>${fmtDate(t.date)}</td><td class="private priv-id">${esc(t.investor)}</td><td><span class="trade-badge ${buy?'buy':'sell'}">${buy?'Compra':'Venda'}</span>${originBadge}</td><td class="align-right private ${buy?'positive':'negative'}">${buy?'+':'-'}${tradeMoney(Math.abs(t.amountUsd),t)}</td><td class="align-right private" title="${esc(precoTip(t))}">${tradePrice(t.priceUsd,t)}</td><td class="align-right fx-cell">${fmtFxTrade_(t)}</td><td class="align-right private">${btc8_(Math.abs(n(t.quantity)))}</td><td class="align-right">${varCell}</td><td>${acoes(t)}</td></tr>`;
     }).join('');
@@ -8591,7 +8773,7 @@ function filterTradeRange(rows){
       }
       if(t.colateral){
         const fx=tradeFx(t), v=variacaoVsHoje(t);
-        const varHtml=v===null?'':`<span class="mv-var ${v>=0?'positive':'negative'}">${variacaoTexto(v)}</span>`;
+        const varHtml=v===null?'':`<span class="mv-var ${v>=0?'positive':'negative'}" data-var561="${t.row}">${variacaoTexto(v)}</span>`;
         return`<div class="mv-row"><div class="mv-top"><span class="mv-date">${t.date?fmtDate(t.date):'—'}</span><span class="trade-badge loan">Empréstimo Aave</span>${varHtml}</div>
           <div class="mv-price" title="${esc(precoTip(t))}">${tradePrice(t.priceUsd,t)}<span class="mv-per">/BTC</span>${fx>0?`<span class="mv-fx">· ${fmtFxValor_(fx,!(n(t.usdBrl)>0))}</span>`:''}</div>
           <div class="mv-sub"><span>${aaveQty_(t.quantity,8)} BTC <i>·</i> ${tradeMoney(t.amountUsd,t)}</span><span class="mv-acts">${acoesCol(t)}</span></div></div>`;
@@ -8599,7 +8781,7 @@ function filterTradeRange(rows){
       const org=normOrigin(t.origin);
       const tag='<span class="trade-badge '+(buy?'buy':'sell')+'">'+(buy?'Compra':'Venda')+'</span>'+(buy?(org==='Caixa'?'<span class="origin-badge cash">Caixa</span>':org==='Especial'?'<span class="origin-badge esp">Especial</span>':isAaveOrigin(org)?'<span class="origin-badge aave">Aave</span>':'<span class="origin-badge new">Novo</span>'):(isAaveOrigin(org)?'<span class="origin-badge aave">Aave</span>':''));
       const v=variacaoVsHoje(t);
-      const varHtml=v===null?'':`<span class="mv-var ${v>=0?'positive':'negative'}">${variacaoTexto(v)}</span>`;
+      const varHtml=v===null?'':`<span class="mv-var ${v>=0?'positive':'negative'}" data-var561="${t.row}">${variacaoTexto(v)}</span>`;
       const gerAaveMob=isAaveManagedTrade_(t);
       return`<div class="mv-row${gerAaveMob?'':' trade-row-click'}"${gerAaveMob?'':` onclick="tradeRowClick(event,${t.row})"`}>
         <div class="mv-top"><span class="mv-date">${fmtDate(t.date)}</span>${tag}${t.irpf?`<span class="bandit-tag">${BANDIT_ICON}</span>`:''}${varHtml}</div>
@@ -8939,8 +9121,9 @@ function filterTradeRange(rows){
     // só o bloqueio acionável (câmbio vazio/indisponível) aparece.
     const info=/^(Buscando|Câmbio PTAX|PTAX indisponível agora|Câmbio salvo|Câmbio informado)/.test(msg||'')&&!/provisório/i.test(msg||''); // 235: aviso de câmbio provisório nunca é suprimido
     h.textContent=info?'':(msg||'');
-    h.style.display=h.textContent?'':'none';
-    h.className='form-help'+(cls?' '+cls:'');
+    // 564: altura reservada fixa — visibility no lugar de display,
+    // para o campo Valor da compra nunca deslocar.
+    h.className='form-help'+(cls?' '+cls:'')+(h.textContent?' tem-msg564':'');
   }
   function precoBtcHistorico_(iso){
     const h=(state.data&&state.data.dailyHistory)||[];let best=null;
@@ -10272,12 +10455,29 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.22',d:'16/12',t:'Correções importantes e gráficos mais fiéis',b:[
+      'Correção importante: ao quitar parte de um empréstimo Aave, o BTC já vendido não volta mais para a carteira — o patrimônio e o gráfico mostram o valor certo, e registros antigos são reparados sozinhos.',
+      'A cópia de segurança (backup) e a restauração voltaram a funcionar por completo.',
+      'No celular, as abas das Configurações aparecem inteiras, sem corte nas laterais.',
+      'A conferência de segurança não diz mais "Somente eu" quando o endereço responde para qualquer pessoa: nesse caso o aviso aparece de verdade.',
+      'O botão Desfazer da última atualização aparece também na aba Atualizações, e a atualização confere o acesso do endereço antes de trocá-lo.',
+      'Nos gráficos: o último mês não nasce cortado na miniatura, o recorte de 30 dias mostra mais datas no eixo, os meses do eixo de baixo nunca encostam um no outro, e passar o mouse numa bolinha manda mais que a régua.',
+      'Se o GitHub estiver fora do ar, a verificação de atualizações não quebra: a aba mostra a versão instalada e avisa para tentar de novo.',
+      'A conferência de segurança da abertura não mostra mais o aviso de "não foi possível confirmar" por engano: ela espera a leitura completa antes de concluir.']},
+    {v:'4.6.21',d:'16/12',t:'Tela mais calma, gráficos mais legíveis',b:[
+      'Os gráficos de patrimônio e de BTC × preço médio mostram vários meses no eixo de baixo, distribuídos sem amontoar.',
+      'A cotação agora atualiza a cada dois minutos e sem redesenhar a tela: os números mudam no lugar, sem piscadas.',
+      'Depois de atualizar, o dashboard reabre direto, sem precisar clicar no endereço de novo.',
+      'A aba Atualizações reconhece o modelo SLCore pelo número real da biblioteca instalada.',
+      'A mensagem de câmbio do formulário não desloca mais o campo Valor ao aparecer.']},
     {v:'4.6.20',d:'16/12',t:'Migração que conclui de verdade',b:[
       'A conferência final da migração para o modelo novo agora compara a impressão digital do código do mesmo jeito dos dois lados — ela não reprova mais uma migração que estava certa.',
       'A janela de atualização usa a mesma letra do dashboard, e o botão de histórico completo da rentabilidade não abre mais o gráfico em tela cheia junto.',
       'Nas Movimentações, o ajuste de BTC agora mostra só a etiqueta "Ajuste BTC", sem a sublegenda embaixo.',
       'No card da dívida estimada do empréstimo Aave, saiu o pontinho solto depois de "USDT".',
       'O formulário de nova movimentação e a tela de Movimentações usam a mesma letra e os mesmos tamanhos do restante do dashboard.']},
+    {v:'4.6.19',d:'16/12',t:'Número de versão reservado',b:[
+      'A 4.6.19 nunca foi publicada: o número ficou reservado para testes internos, por isso a sequência pula da 4.6.18 para a 4.6.20.']},
     {v:'4.6.18',d:'16/12',t:'Botões do Sobre com o texto completo',b:[
       'Os botões da tela Sobre agora mostram o texto inteiro em uma linha só, sem cortar com reticências — a letra se ajusta ao espaço, no computador e no celular.']},
     {v:'4.6.17',d:'16/12',t:'Atualização sem desistir no meio da conferência',b:[
@@ -11636,7 +11836,7 @@ let _settingsPrefetched = false;
     try{
       const tabsEl231=document.querySelector('#settingsModal .settings-tabs');
       const ativa231=tabsEl231&&tabsEl231.querySelector('.settings-tab.active');
-      if(tabsEl231&&ativa231){
+      if(tabsEl231&&ativa231&&tabsEl231.scrollWidth>tabsEl231.clientWidth+2){
         const tr231=tabsEl231.getBoundingClientRect(), ar231=ativa231.getBoundingClientRect();
         const delta231=(ar231.left-tr231.left)-((tr231.width-ar231.width)/2);
         if(Math.abs(delta231)>2)tabsEl231.scrollLeft+=delta231;
@@ -11657,6 +11857,11 @@ let _settingsPrefetched = false;
   // leitura chega. _sharingGen222 invalida respostas de rodadas
   // antigas quando "Verificar de novo" preempta a rodada em andamento.
   let _sharingGen222=0,_sharingResolver222=null,_sharingTempos222=null;
+  // 578: enquanto o fallback do atualizador (219) esta a caminho para
+  // um deployment nao confirmado, a rodada continua "verificando" —
+  // a faixa 231 nao pisca na primeira carga para depois virar
+  // "Somente eu" quando o fallback chega.
+  let _fbPendente578=false,_fbPromise578=null;
   let _sharingPartes222={deployment:null,planilha:null};
   function rotuloAcessoDeployment_(d){
     if(!d)return '—';
@@ -11764,15 +11969,12 @@ let _settingsPrefetched = false;
     const itens=(Array.isArray(e.b)?e.b:[]).filter(Boolean);
     return '<div class="upd-notes-h">'+esc(rotulo)+' v'+esc(e.v)+'</div>'+(e.t?'<p class="upd-notes-title">'+esc(e.t)+'</p>':'')+(itens.length?'<ul class="upd-notes-list">'+itens.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>':'');
   }
-  async function loadUpdatesTab213_(force){
-    const sec=$('updatesSection');if(!sec)return;
-    // 230: com o cliente de upgrade (biblioteca), abrir a aba pede a
-    // reconferencia fresca (rollbackInfo sem cache) — o botao Desfazer
-    // aparece logo apos o update, sem depender do estado do boot.
-    if(window.__slUpgradeReady){ if(window.__slUpgradeRecheck230)window.__slUpgradeRecheck230(); return; }
-    sec.innerHTML='<div class="empty">Verificando…</div>';
-    try{
-      const r=await gas('verificarUpgrade',force===true);
+  // 561: a aba Atualizacoes renderiza do cache da sessao; a
+  // verificacao (gas verificarUpgrade) roda na abertura do
+  // dashboard (checks pos-revelacao) e no botao manual — nunca no
+  // tick de mercado nem a cada abertura da aba.
+  function renderUpdatesTab561_(r){
+    const sec=$('updatesSection');if(!sec||!r)return;
       _upgradeInfo230=r;
       // 499: a aba real e o render legado compartilham o mesmo cache —
       // o botão de ativação lê _upgradeCache e ficava mudo quando só
@@ -11784,20 +11986,40 @@ let _settingsPrefetched = false;
       // 221: sincroniza o toggle de Notificações com o estado salvo.
       if(r&&typeof r.alertasAtivos==='boolean'){window.__slUpgradeAlerts=r.alertasAtivos;syncNotifAlertToggles_()}
       const nova=!!(r&&r.updateAvailable);
+      // 577: verificacao degradada (GitHub fora) — a aba mostra o
+      // estado real instalado e o motivo, sem afirmar "atualizado".
+      const degradado577=!!(r&&r.ok===false);
       const quando213=r.checkedAt?new Date(r.checkedAt).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
       sec.innerHTML='<div class="upd-head"><h3>Atualizações</h3><p>Versão instalada e o que muda.</p></div>'+
-        (nova?'<div class="upd-versions"><div class="upd-ver"><span>Versão atual</span><b>'+esc(r.current||'—')+'</b></div><span class="upd-arrow">→</span><div class="upd-ver new"><span>Nova versão</span><b>'+esc(r.latest||'—')+'</b></div></div><div class="upd-status new">Atualização disponível</div>':'<div class="upd-uptodate-card"><span class="upd-check-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><div class="upd-uptodate-main"><p class="upd-uptodate">'+((r.autoUpdate508&&r.autoUpdate508.migrado)?'Você já está atualizado no modelo SLCore.':(r.hostedAvailable?'Você já está na última versão, ainda no modelo clássico.':'Você já está na última versão.'))+'</p>'+((r.hostedAvailable&&!(r.autoUpdate508&&r.autoUpdate508.migrado))?'<p class="upd-note">Falta só migrar para o modelo SLCore na mesma versão: ative a atualização automática abaixo. O link do dashboard e os dados da planilha não mudam.</p>':'')+'<div class="upd-meta"><div><span>Versão atual</span><b>'+esc(r.current||'—')+'</b></div><div><span>Modelo</span><b>'+((r.autoUpdate508&&r.autoUpdate508.migrado)?'SLCore':'Clássico')+'</b></div><div><span>Última verificação</span><b>'+esc(quando213||'Agora')+'</b></div></div></div></div>')+
+        (nova?'<div class="upd-versions"><div class="upd-ver"><span>Versão atual</span><b>'+esc(r.current||'—')+'</b></div><span class="upd-arrow">→</span><div class="upd-ver new"><span>Nova versão</span><b>'+esc(r.latest||'—')+'</b></div></div><div class="upd-status new">Atualização disponível</div>'+(degradado577?'<p class="upd-note">Verificação parcial: o GitHub público não respondeu agora; a versão nova acima veio do manifesto de atualização. Toque em Verificar atualizações para confirmar.</p>':''):'<div class="upd-uptodate-card"><span class="upd-check-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><div class="upd-uptodate-main"><p class="upd-uptodate">'+(degradado577?'Não consegui verificar agora.':((r.autoUpdate508&&r.autoUpdate508.migrado)?'Você já está atualizado no modelo SLCore.':(r.hostedAvailable?'Você já está na última versão, ainda no modelo clássico.':'Você já está na última versão.')))+'</p>'+(degradado577?'<p class="upd-note">O GitHub público não respondeu nesta verificação. Mostrando a versão instalada; toque em Verificar atualizações para tentar de novo.</p>':'')+((r.hostedAvailable&&!(r.autoUpdate508&&r.autoUpdate508.migrado))?'<p class="upd-note">Falta só migrar para o modelo SLCore na mesma versão: ative a atualização automática abaixo. O link do dashboard e os dados da planilha não mudam.</p>':'')+'<div class="upd-meta"><div><span>Versão atual</span><b>'+esc(r.current||'—')+'</b></div><div><span>Modelo</span><b>'+((r.autoUpdate508&&r.autoUpdate508.migrado)?('SLCore'+((r.pin562||(r.autoUpdate508&&r.autoUpdate508.pin))?' · pin '+(r.pin562||r.autoUpdate508.pin):'')):'Clássico')+'</b></div><div><span>Última verificação</span><b>'+esc(quando213||'Agora')+'</b></div></div></div></div>')+
         // 496: cartão de migração também na aba real (loadUpdatesTab213_);
         // a 495 o inseriu só no render legado (upgradeBody).
         ((r.hostedAvailable||(r.autoUpdate508&&r.autoUpdate508.migrado))?cartaoAutoUpdate508_(r):'')+
-        (nova?(r.notes?'<div class="upd-notes-h">O que há de novo na v'+esc(r.latest||'')+'</div><ul class="upd-notes-list">'+String(r.notes).split(/\n+/).map(function(l){return l.replace(/^[\s\-•·]+/,'').trim()}).filter(Boolean).map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':blocoNovidades509_(r.latest,'O que há de novo na')):blocoNovidades509_(r.current,'Novidades da'))+
+        (nova?(r.notes?'<div class="upd-notes-h">O que há de novo na v'+esc(r.latest||'')+'</div><ul class="upd-notes-list">'+String(r.notes).split(/\n+/).map(function(l){return l.replace(/^[\s\-•·]+/,'').trim()}).filter(Boolean).map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':'<div id="updNovidades561">'+blocoNovidades509_(r.latest,'O que há de novo na')+'</div>'):'<div id="updNovidades561">'+blocoNovidades509_(r.current,'Novidades da')+'</div>')+
         (nova?'<button type="button" class="upd-update-btn" onclick="aplicarUpgradeUI()">Atualizar agora</button>':'')+
         ((!r.hostedAvailable&&r.hostedMotivo&&r.hostedMotivo!=='biblioteca')?'<p class="upd-note">Ativação automática indisponível agora ('+esc(r.hostedMotivo==='sem-deployment'?'não localizei esta implantação':'não consegui ler o manifesto de atualização')+'). Toque em Verificar atualizações; persistindo, avise o mantenedor.</p>':'')+'<button type="button" class="soft-btn upd-check-btn" onclick="loadUpdatesTab213_(true)">Verificar atualizações</button>'+
         // 230: rollback registrado -> Desfazer tambem na aba nativa.
         (r.hasRollback?'<button type="button" class="soft-btn upd-check-btn" style="margin-top:14px" onclick="desfazerUpgradeUI230_()">Desfazer atualização</button><p class="upd-note">Volta para a versão anterior'+(r.rollbackVersion?' ('+esc(r.rollbackVersion)+')':'')+'. Seus dados na planilha não são apagados.</p>':'');
       // 509: se as novidades do GitHub ainda nao chegaram, busca e
       // re-renderiza a aba uma vez para o bloco da versao aparecer.
-      if(!_novidadesCache&&!window.__slNov509){window.__slNov509=1;try{buscarNovidadesGithub_().then(function(){if($('updatesSection'))loadUpdatesTab213_();});}catch(eN509){}}
+      // 561: novidades do GitHub chegam depois — troca SO o bloco
+      // de novidades, sem reconstruir a aba (era a piscada ao abrir).
+      if(!_novidadesCache&&!window.__slNov509){window.__slNov509=1;const novVersao561=nova?r.latest:r.current,novRotulo561=nova?'O que há de novo na':'Novidades da';try{buscarNovidadesGithub_().then(function(){const nb561=$('updNovidades561');if(nb561)nb561.innerHTML=blocoNovidades509_(novVersao561,novRotulo561);});}catch(eN509){}}
+    sec.dataset.carregado561='1';
+  }
+  async function loadUpdatesTab213_(force){
+    const sec=$('updatesSection');if(!sec)return;
+    // 230: com o cliente de upgrade (biblioteca), abrir a aba pede a
+    // reconferencia fresca (rollbackInfo sem cache) — o botao Desfazer
+    // aparece logo apos o update, sem depender do estado do boot.
+    // 561: a reconferencia roda na primeira abertura da aba e no
+    // manual; reabrir a aba nao re-verifica nem repinta.
+    if(window.__slUpgradeReady){ if(force===true||!window.__slUpdTab561){window.__slUpdTab561=1; if(window.__slUpgradeRecheck230)window.__slUpgradeRecheck230();} return; }
+    if(force!==true&&_upgradeCache){renderUpdatesTab561_(_upgradeCache);return;}
+    if(!sec.dataset.carregado561)sec.innerHTML='<div class="empty">Verificando…</div>';
+    try{
+      const r=await gas('verificarUpgrade',force===true);
+      renderUpdatesTab561_(r);
     }catch(e){sec.innerHTML='<div class="empty">Não foi possível verificar agora: '+esc(e.message||e)+'</div><button type="button" class="soft-btn upd-check-btn" onclick="loadUpdatesTab213_(true)">Verificar atualizações</button>'}
   }
   function renderSharingStatus_(){
@@ -11963,7 +12185,7 @@ let _settingsPrefetched = false;
       nivel:risco?'critico':((ambasOk&&dep.confirmado&&plan.confirmado)?'ok':'desconhecido'),
       problemas:problemas,
       deployment:dep,planilha:plan,projeto:null,
-      verificando222:!ambasOk&&!(pd&&pd.estado==='erro'&&pp&&pp.estado==='erro')
+      verificando222:(!ambasOk&&!(pd&&pd.estado==='erro'&&pp&&pp.estado==='erro'))||_fbPendente578
     };
     if(pd&&pd.tempos222&&pp&&pp.tempos222)_sharingTempos222={deploymentMs:pd.tempos222.totalMs||0,planilhaMs:pp.tempos222.totalMs||0};
     return _sharingStatus;
@@ -12015,27 +12237,38 @@ let _settingsPrefetched = false;
     // também parte junto quando os IDs já são conhecidos.
     const prevDep=(_sharingStatus&&_sharingStatus.deployment)||{};
     let pUpd=null;
+    _fbPendente578=false;_fbPromise578=null;
     if(prevDep.scriptId&&prevDep.deploymentId&&prevDep.updaterUrl){
+      _fbPendente578=true;
       pUpd=consultarAcessoViaAtualizador219_(_sharingStatus).catch(function(){return null});
+      _fbPromise578=pUpd;
     }
     const pDep=gas('getSharingStatus',force===true,'deployment')
       .then(function(res){
         if(gen!==_sharingGen222)return;
         if(res&&res.monitorAtivo===false){_sharingStatus=res;renderSharingAlert_();renderSharingStatus_();return}
+        // 578: marca o fallback como pendente ANTES de compor/renderizar,
+        // para a faixa 231 nao aparecer enquanto ele nao resolve.
+        const depRes578=res&&res.deployment;
+        if(depRes578&&depRes578.fonte!=='api'&&depRes578.updaterUrl&&depRes578.scriptId&&depRes578.deploymentId)_fbPendente578=true;
         aoChegarParte222_(gen,'deployment',res);
         const dep=_sharingPartes222.deployment&&_sharingPartes222.deployment.dados;
         if(dep&&dep.fonte!=='api'){
           const aplicar=function(viaUpd){
-            if(gen!==_sharingGen222||!viaUpd)return;
-            aplicarAcessoAtualizador219_(_sharingStatus,viaUpd);
-            _sharingPartes222.deployment.dados=_sharingStatus.deployment;
-            _sharingPartes222.deployment.problema=_sharingStatus.deployment.risco?(_sharingStatus.problemas||[])[0]:null;
+            if(gen!==_sharingGen222)return;
+            _fbPendente578=false;
+            if(viaUpd){
+              aplicarAcessoAtualizador219_(_sharingStatus,viaUpd);
+              _sharingPartes222.deployment.dados=_sharingStatus.deployment;
+              _sharingPartes222.deployment.problema=_sharingStatus.deployment.risco?(_sharingStatus.problemas||[])[0]:null;
+            }
+            comporStatus222_();
             renderSharingAlert_();
             renderSharingStatus_();
           };
-          if(pUpd)pUpd.then(aplicar);
-          else consultarAcessoViaAtualizador219_(_sharingStatus).then(aplicar).catch(function(){});
-        }
+          if(pUpd)_fbPromise578=pUpd.then(aplicar);
+          else _fbPromise578=consultarAcessoViaAtualizador219_(_sharingStatus).then(aplicar).catch(function(){if(gen===_sharingGen222){_fbPendente578=false;comporStatus222_();renderSharingAlert_();renderSharingStatus_()}});
+        }else{_fbPendente578=false}
       })
       .catch(function(e){aoFalharParte222_(gen,'deployment',e)});
     const pPlan=gas('getSharingStatus',force===true,'planilha')
@@ -12052,7 +12285,12 @@ let _settingsPrefetched = false;
       if(gen!==_sharingGen222)return;
       // Atualizador ainda pode estar a caminho: espera ele (com o teto
       // de 12s dele) só para o toast final não sair antes da leitura.
-      if(pUpd){try{await pUpd}catch(eUpd){}}
+      // 578: espera tambem o fallback iniciado apos a parte deployment
+      // (primeira carga, sem IDs previos) — a rodada so fecha, e a
+      // faixa 231 so pode aparecer, depois que ele resolve.
+      if(_fbPromise578){try{await _fbPromise578}catch(eUpd){}}
+      else if(pUpd){try{await pUpd}catch(eUpd){}}
+      _fbPendente578=false;
       if(gen!==_sharingGen222)return;
       _sharingBusy=false;
       _sharingCheckedAt218=Date.now();
@@ -12574,7 +12812,7 @@ let _settingsPrefetched = false;
   function renderUpgradePanel(r){
     const box = $('upgradeBody'); if (!box) return;
     r = r || {};
-    if (!r.ok) { box.innerHTML = '<div class="backup-result tax-warn">' + esc(r.message || 'Falha ao verificar.') + '</div>'; return; }
+    if (!r.ok) { box.innerHTML = '<div class="backup-result tax-warn">' + esc(r.message || 'Falha ao verificar.') + (r.current ? ' Versão instalada: v' + esc(r.current) + '.' : '') + '</div><div class="backup-card"><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Tentar de novo</button></div>'; return; }
     const newV = !!r.updateAvailable;
     const ahead = !!r.ahead;
     const vblock = newV
@@ -12643,7 +12881,7 @@ let _settingsPrefetched = false;
     var done495=false, ready495=false, urlDireta495='';
     var statusEl495=ov.querySelector('#updStatus495'), frame495=ov.querySelector('#updFrame495'), direct495=ov.querySelector('#updDirect495');
     function restaurarBtn495(){ if(btn){btn.disabled=false;if(ehToggle508){if(!done495)btn.checked=false;}else btn.textContent=btnTxt495||'Ativar atualização automática';} }
-    function fechar495(){ window.removeEventListener('message',onMsg495); fecharPreAberta503(); try{ov.remove();}catch(eR){} restaurarBtn495(); if(done495) location.reload(); }
+    function fechar495(){ window.removeEventListener('message',onMsg495); fecharPreAberta503(); try{ov.remove();}catch(eR){} restaurarBtn495(); if(done495) recarregarDashboard560_(); }
     function erro495(msg){
       if(statusEl495){statusEl495.textContent=msg;statusEl495.style.color='var(--danger,#c0392b)';}
       // 503: com URL conhecida, a pré-aberta navega para o
@@ -12684,6 +12922,22 @@ let _settingsPrefetched = false;
       erro495('Não consegui verificar as atualizações agora: '+String((eF&&eF.message)||eF||'erro de rede')+'. Toque em “Verificar atualizações” e tente de novo.');
     });
   }
+  // 560: pos-update, recarregar o iframe (location.reload) servia a
+  // pagina em branco — o conteudo trocou (loader novo) e o iframe
+  // antigo nao reabre. Navegar o topo para o /exec da implantacao
+  // equivale ao Enter na barra de endereco, que sempre carrega.
+  function recarregarDashboard560_(){
+    // 563: URL servida pelo servidor (dashboardUrl563) primeiro;
+    // depois o deploymentId do atualizador hospedado; reload do
+    // iframe so como ultimo recurso.
+    var url563='';
+    try{url563=(_upgradeCache&&_upgradeCache.dashboardUrl563)||(_upgradeInfo230&&_upgradeInfo230.dashboardUrl563)||'';}catch(eU563){}
+    if(!url563){
+      try{var u=(_upgradeCache&&_upgradeCache.hostedUpdaterUrl)||(_upgradeInfo230&&_upgradeInfo230.hostedUpdaterUrl)||'';var m=String(u).match(/deploymentId=([^&]+)/);if(m)url563='https://script.google.com/macros/s/'+decodeURIComponent(m[1])+'/exec';}catch(e560){}
+    }
+    if(url563){try{window.top.location.href=url563;return;}catch(eTop560){}}
+    location.reload();
+  }
   async function aplicarUpgradeUI(){
     if (!_upgradeCache || !_upgradeCache.updateAvailable) { toast('Verifique a versão primeiro.','error'); return; }
     if (!confirm('Antes de atualizar, faça um backup em Configurações → Backup e restaurar.\n\nO Upgrade NÃO cria backup automático. Deseja continuar de v' + _upgradeCache.current + ' para v' + _upgradeCache.latest + '?')) return;
@@ -12693,7 +12947,7 @@ let _settingsPrefetched = false;
       if (!r || !r.ok) { if (box) box.innerHTML = '<div class="backup-result tax-warn">' + esc((r && r.message) || 'Falha ao atualizar.') + '</div>'; return; }
       if (r.alreadyLatest) { if (box) box.innerHTML = '<div class="backup-result">' + esc(r.message) + '</div>'; return; }
       const reload = r.deploymentUpdated;
-      if (box) box.innerHTML = '<div class="backup-card"><h4>Atualização aplicada</h4><p>' + esc(r.message) + '</p><div class="backup-row"><button type="button" class="primary-btn" onclick="location.reload()">Recarregar agora</button><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button></div></div>' + (reload ? '' : '<div class="backup-result tax-warn">O código foi atualizado, mas a implantação /exec não foi republicada automaticamente. Abra o app novamente e, se o manifest tiver novos escopos, autorize; depois use Upgrade de novo.</div>');
+      if (box) box.innerHTML = '<div class="backup-card"><h4>Atualização aplicada</h4><p>' + esc(r.message) + '</p><div class="backup-row"><button type="button" class="primary-btn" onclick="recarregarDashboard560_()">Recarregar agora</button><button type="button" class="soft-btn" onclick="loadUpgradeTab()">Verificar de novo</button></div></div>' + (reload ? '' : '<div class="backup-result tax-warn">O código foi atualizado, mas a implantação /exec não foi republicada automaticamente. Abra o app novamente e, se o manifest tiver novos escopos, autorize; depois use Upgrade de novo.</div>');
       _upgradeCache = null;
     } catch (e) {
       const msg = String(e && e.message ? e.message : e);
@@ -13113,18 +13367,20 @@ let _settingsPrefetched = false;
     if(erro){rb.style.cursor='pointer';rb.onclick=function(){seloConfirmacao_('Atualizando…');refreshData(false,true,true,true)}}
     else{rb.style.cursor='';rb.onclick=null}
   }
-  // 188: spot intra-pagina — refresh leve de mercado a cada 45s
-  // (<=60s) sem recarregar o dashboard: busca so a cotacao
-  // (getMarketLive), troca state.data.market e redesenha com o mesmo
-  // render(). Pausa com a aba oculta, com modal aberto ou digitando
-  // (nao puxa o tapete de quem esta editando); ao voltar para a aba,
-  // atualiza na hora se o spot passou de 45s. Sem fonte ao vivo, o
-  // selo diz a hora da cotacao — nunca "ao vivo" com spot velho.
+  // 188/561: spot intra-pagina — refresh leve de mercado a cada
+  // 120s (561: 45s era intenso demais) sem recarregar o dashboard:
+  // busca so a cotacao (getMarketLive), troca state.data.market e
+  // atualiza SO os valores (renderTick561_): graficos em lugar
+  // (grafico561_), textos pontuais, sem reconstruir secoes/DOM.
+  // Pausa com a aba oculta, com modal aberto ou digitando (nao puxa
+  // o tapete de quem esta editando); ao voltar para a aba, atualiza
+  // na hora se o spot passou de 120s. Sem fonte ao vivo, o selo diz
+  // a hora da cotacao — nunca "ao vivo" com spot velho.
   let _mktTimer=null,_mktBusy=false;
   function mercadoIdadeSeg_(){const u=state.data&&state.data.market&&state.data.market.updatedAt;const d=u?new Date(u):null;return d&&!isNaN(d.getTime())?Math.max(0,(Date.now()-d.getTime())/1000):Infinity}
   function seloMercado_(){
     const m=state.data&&state.data.market; if(!m)return;
-    if(m.stale||mercadoIdadeSeg_()>120){
+    if(m.stale||mercadoIdadeSeg_()>300){
       const d=m.updatedAt?new Date(m.updatedAt):null;
       const hh=d&&!isNaN(d.getTime())?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'—';
       seloConfirmacao_('Cotação das '+hh+' · toque para atualizar',true);
@@ -13148,15 +13404,60 @@ let _settingsPrefetched = false;
       const atual=state.data.market||{};
       const mudou=Math.abs(btc-n(atual.btcUsd))>0.005||Math.abs(fx-n(atual.usdBrl))>1e-9;
       state.data.market=Object.assign({},atual,novo,{btcUsd:btc,usdBrl:fx,btcBrl:btc*fx});
-      if(mudou)render();
+      if(mudou)renderTick561_();
       seloMercado_();
     }catch(e){ seloMercado_(); }
     finally{_mktBusy=false}
   }
   function iniciarRefreshMercado_(){
     if(_mktTimer)return;
-    _mktTimer=setInterval(atualizarMercadoLeve_,45000);
-    document.addEventListener('visibilitychange',function(){if(!document.hidden&&mercadoIdadeSeg_()>45)atualizarMercadoLeve_()});
+    _mktTimer=setInterval(atualizarMercadoLeve_,120000);
+    document.addEventListener('visibilitychange',function(){if(!document.hidden&&mercadoIdadeSeg_()>120)atualizarMercadoLeve_()});
+  }
+  // 561: tick de mercado atualiza valores sem redesenhar a tela:
+  // nucleo (hero/KPIs/Aave/DCA) por texto, graficos em lugar,
+  // variacoes das movimentacoes e o mes corrente por texto pontual.
+  // Movimentacoes e a grade mensal NAO sao reconstruidas (rolagem,
+  // foco e selecao ficam intactos). Verificacao de atualizacao e
+  // de compartilhamento nunca rodam aqui (so abertura + manual).
+  function renderTick561_(){
+    capturarMktSnap237_();
+    state.view=buildView();
+    updateToolbarSummary();
+    guardarSinal(n(state.view.position&&state.view.position.unreal));
+    renderHero();renderKpis();renderOnchain();renderHeroSpark();renderInsights();renderDca();renderAave();updateBanditCount();syncVersionLabels();
+    try{renderWealthChart()}catch(eW561){}
+    try{renderPriceChart()}catch(eP561){}
+    atualizarVariacoes561_();
+    atualizarMesCorrente561_();
+    document.body.classList.toggle('privacy',state.privacy);applyPrivacyTitles();
+    if(state.fullChart)atualizarPontaExpandido512_();
+  }
+  function atualizarVariacoes561_(){
+    const spans=document.querySelectorAll('[data-var561]');if(!spans.length)return;
+    const porRow={};(state.view.transactions||[]).forEach(function(t){porRow[t.row]=t});
+    spans.forEach(function(sp){
+      const t=porRow[sp.getAttribute('data-var561')];if(!t)return;
+      const v=variacaoVsHoje(t);if(v===null)return;
+      sp.textContent=variacaoTexto(v);
+      if(sp.classList.contains('var-pill')){sp.classList.toggle('up',v>=0);sp.classList.toggle('down',v<0)}
+      else{sp.classList.toggle('positive',v>=0);sp.classList.toggle('negative',v<0)}
+    });
+  }
+  function atualizarMesCorrente561_(){
+    const cel=document.querySelector('.heat-cell[data-mes561]');if(!cel)return;
+    const list=state.view.monthly||[];if(!list.length)return;
+    const atual=list[list.length-1];if(!atual)return;
+    const alvo=document.querySelector('.heat-cell[data-mes561="'+atual.month+'"]');if(!alvo)return;
+    const brlM=state.currency==='BRL',retOf=function(m){return brlM?m.retBrl:m.ret};
+    const r0=retOf(atual);if(r0===null||r0===undefined)return;
+    const comRet=list.filter(function(m){return retOf(m)!==null&&retOf(m)!==undefined});
+    const maxAbs=Math.max(0.01,...comRet.map(function(m){return Math.abs(n(retOf(m)))}));
+    const r=n(r0),a=Math.min(1,Math.abs(r)/maxAbs),up=r>=0;
+    const rgb=up?'32,201,151':'251,100,118';
+    alvo.style.background='rgba('+rgb+','+(0.08+a*0.42).toFixed(2)+')';
+    alvo.style.borderColor='rgba('+rgb+','+(0.18+a*0.35).toFixed(2)+')';
+    const hv=alvo.querySelector('.hv');if(hv){hv.textContent=pct(r0);hv.classList.toggle('positive',up);hv.classList.toggle('negative',!up);hv.classList.remove('sem-preco')}
   }
   // Perf (180): o servidor envia o diario enxuto ([data,preco,fxEfetivo,
   // saldoBrl,saldoUsd] por dia, ~1/3 dos bytes). Expande para os objetos

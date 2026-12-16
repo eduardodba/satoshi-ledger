@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
-**Atualizado em:** 13/12/2026
-**Versão alvo:** 4.5.94
+**Atualizado em:** 16/12/2026
+**Versão alvo:** 4.6.22
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -163,24 +163,31 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.1.2-01 | P2 | Eixo X termina no mês atual | Performance com histórico até12/2026 | Último rótulo do patrimônio = 12/2026, alinhado ao BTC×PM; não para em05/2026 |
 | R-4.1.3-01 | P2 | Eixo Y redondo/legenda DCA | Performance e Meu DCA | Y em passos redondos (0,20k…120k), sem108,1k; legenda do DCA com traços/texto neutro e sem seleção |
 | R-4.2.0-01 | P1 | Backup/restore nas Configurações | Configurações → Backup e restauração | Lista backups da pasta, valida com relatório, restaura com confirmação; backup pontual na pasta escolhida; automáticos seguem na pasta Backup |
-| R-4.3.0-01 | P1 | Upgrade pela tela | Configurações → Upgrade | Mostra versão instalada x pública; “Atualizar para vX” baixa do GitHub, faz backup e tenta publicar; se pedir reautorização, recarregar e repetir |
 | R-4.3.1-01 | P2 | Pontos dentro da linha | Régua de bases de custo com LTH/Spot e PM200/STH próximos | Todos os pontos dentro da linha; rótulos acima/abaixo sem sobreposição; próximos com dois pontos pequenos |
-| R-4.3.2-01 | P0 | Backup sem timeout | Configurações → Backup e restauração | Aba abre em poucos segundos, mostra pasta automática/projeto e backups; sem os 45s; Upgrade visível após reload |
+| R-4.3.2-01 | P0 | Backup sem timeout | Configurações → Backup e restauração | Aba abre em poucos segundos, mostra pasta automática/projeto e backups; sem os 45s |
 | R-4.3.3-01 | P1 | Backup destino e restore por seleção | Configurações → Backup | Backup na pasta padrão ou escolhida em janela; restore seleciona o zip no dropdown, valida e restaura o selecionado |
 | R-4.3.4-01 | P2 | Respiro bases de custo/legenda DCA | Régua com Spot×LTH próximos; legenda Aportado/Valor | Título com ≥25px do rótulo; pontos próximos afastados; legenda DCA cinza, sem fundo e sem seleção |
 | R-4.3.5-01 | P2 | Restore padrão/validação dark | Configurações → Backup → Restaurar | Origem abre em Backup automática e lista todos os zips; validação em dark com checks/avisos |
 | R-4.3.6-01 | P2 | Cluster custo/barra empréstimo | Spot×LTH a0,1%; barra Aave | Um marcador com os dois valores; barra do empréstimo com rótulos abaixo e ponto “hoje” igual aos demais |
-| R-4.3.7-01 | P2 | Layout Backup/Upgrade e próximos | Configurações; Spot×LTH | Um rótulo acima e outro abaixo; Backup em 2 colunas; Upgrade com versões/status/ações no cabeçalho |
+| R-4.3.7-01 | P2 | Layout Backup e próximos | Configurações; Spot×LTH | Um rótulo acima e outro abaixo; Backup em 2 colunas |
 | R-4.3.8-01 | P3 | Espaçamento/campos do backup | Configurações → Backup | Modal900, colunas com respiro, select sem corte, nome completo abaixo, botão38px |
-| R-4.3.9-01 | P3 | Upgrade sem versão×versão | Configurações → Upgrade na última versão | Só “Você está atualizado / em dia”; nenhum par de números; atualização disponível mantém par+notas |
 | R-4.4.0-01 | P2 | Hastes da régua | Bases de custo com Spot×LTH próximos | Sem linha comprida do “agora”; hastes de 14px; um rótulo acima e outro abaixo; título com ≥25px |
 | R-4.4.1-01 | P3 | Backup limpo | Configurações → Backup | Sem “Destino/Origem/Trocar”, sem nome repetido abaixo do select e sem a frase “Escolha uma versão acima…” |
-| R-4.4.2-01 | P1 | Backup do upgrade | Configurações → Upgrade → Atualizar | Backup independente tenta Backup/projeto/raiz; falha mostra motivo e “Atualizar sem backup” |
 | R-4.4.3-01 | P2 | Grid Aave em uma linha | Editar empréstimo com vários aportes | Data/BTC/Custo/Cotação/Investidor/Origem/Editar/Excluir na mesma linha; sem linha extra de prévia |
 | R-4.4.4-01 | P2 | Validação sem falso erro | Validar backup sem planilha.xlsx | Relatório verde “íntegro”, sem caixa âmbar; Planilha aparece como opcional/não incluída; restore liberado |
-| R-4.4.5-01 | P3 | Versão atual no Upgrade | Configurações → Upgrade em dia | Bloco “Versão atual vX” visível; sem par de números; desatualizado mantém atual→destino |
-| R-4.4.6-01 | P3 | Layout Upgrade compacto | Configurações → Upgrade | Versão dentro do card de status; sem card gigante separado; ações/nota compactas |
-| R-4.4.7-01 | P1 | Upgrade sem backup automático | Configurações → Upgrade → Atualizar | Aviso para fazer backup; confirmação; atualização segue sem criar backup; mais espaço select→botões no restore |
+
+| R-4.6.22-01 | P0 | Parcial Aave não ressuscita BTC | Empréstimo Aave: quitar parte (parcial) vendendo BTC | Carteira/patrimônio contam só o restante; o BTC vendido não volta; ledger antigo já sincronizado é reparado ao abrir |
+| R-4.6.22-02 | P0 | Backup e restauração completos | Configurações → Backup: gerar e restaurar | Backup valida e restaura todos os arquivos, inclusive o histórico mensal |
+| R-4.6.22-03 | P1 | Segurança sem falso "Somente eu" | Publicação acessível a qualquer pessoa com o link | Aba Segurança mostra o aviso de acesso amplo, nunca "Somente eu" |
+| R-4.6.22-04 | P1 | Desfazer na aba Atualizações | Após atualizar (inclusive publicação sem versões numeradas) | Botão Desfazer visível na aba e volta à versão anterior |
+| R-4.6.22-05 | P1 | Acesso conferido antes da troca | Atualizar com acesso "Somente eu" | Acesso continua "Somente eu" ao final; troca de acesso no meio reprova a atualização |
+| R-4.6.22-06 | P2 | Abas de Configurações no celular | Celular ~390px, abrir Configurações | Todas as abas (Notificações, Segurança…) inteiras, sem corte lateral |
+| R-4.6.22-07 | P2 | Eixo X distribuído | Patrimônio×custo e BTC×PM em histórico longo e recorte de 30 dias | Vários meses/datas distribuídos sem sobreposição; primeiro e último presentes; último rótulo inteiro na miniatura |
+| R-4.6.22-08 | P2 | Cotação a cada 120s | Deixar o dashboard aberto 3+ minutos | Valores atualizam no lugar, sem redesenhar a tela nem piscar |
+| R-4.6.22-09 | P2 | Bolinha manda mais que a régua | Gráfico BTC×PM expandido, régua ligada: hover/clique numa bolinha | Resumo da bolinha aparece e o clique abre o mês; a régua não rouba o clique |
+| R-4.6.22-10 | P2 | Valor com letras | Nova movimentação com valor "abc" | Mensagem específica do campo ("Valor: Use apenas números…"), não a de faixa |
+| R-4.6.22-11 | P1 | SLCore: pin real e migração | Configurações → Atualizações em projeto clássico e em SLCore | Modelo e pin lidos do projeto; migração assistida conclui e o recarregamento abre o dashboard direto |
+| R-4.6.22-12 | P2 | Novidades do CHANGELOG | Sobre → Novidades | Lista espelha o CHANGELOG público (topo = versão mais recente), sem pular versões |
 
 ---
 

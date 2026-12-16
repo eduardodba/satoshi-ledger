@@ -1,3 +1,23 @@
+## 4.6.22
+
+- Correção importante: ao quitar parte de um empréstimo Aave, o BTC já vendido não volta mais para a carteira — patrimônio e gráfico mostram o valor certo, e registros antigos são reparados automaticamente ao abrir o dashboard.
+- A cópia de segurança (backup) e a restauração voltaram a funcionar por completo.
+- No celular, as abas das Configurações aparecem inteiras, sem corte nas laterais.
+- A conferência de segurança não diz mais "Somente eu" quando o endereço responde para qualquer pessoa: nesse caso o aviso aparece de verdade.
+- O botão Desfazer da última atualização aparece também na aba Atualizações (inclusive no modelo sem versões numeradas), e a atualização confere o acesso do endereço antes de trocá-lo.
+- Nos gráficos: o último mês não nasce cortado na miniatura de patrimônio, o recorte de 30 dias mostra mais datas no eixo, os meses do eixo de baixo nunca encostam um no outro (espaçamento mínimo garantido também no gráfico pequeno), e passar o mouse ou clicar numa bolinha manda mais que a régua.
+- As Novidades da tela Sobre leem o formato real deste arquivo, e valores digitados com letras recebem a mensagem específica do campo.
+- Se o GitHub estiver fora do ar, a verificação de atualizações não quebra mais: a aba Atualizações mostra a versão instalada e avisa para tentar de novo.
+- A conferência de segurança da abertura não mostra mais o aviso de "não foi possível confirmar" por engano na primeira carga: ela espera a leitura completa (inclusive a leitura de reserva) antes de concluir, e uma falha passageira de leitura não fica guardada por 10 minutos.
+
+## 4.6.21
+
+- Gráficos de patrimônio e BTC × preço médio com meses distribuídos no eixo X, sem sobreposição.
+- Cotação ao vivo a cada 120 segundos, atualizando só os valores no lugar — sem redesenhar a tela nem piscar.
+- Recarregamento após a atualização abre o dashboard direto.
+- Aba Atualizações reconhece o modelo SLCore pela leitura real do pin instalado.
+- A mensagem de câmbio do formulário não desloca mais o campo Valor ao aparecer.
+
 ## 4.6.20
 
 - Nas Movimentações, o ajuste de BTC agora mostra só a etiqueta "Ajuste BTC", sem a sublegenda embaixo — a observação continua guardada e editável ao abrir o ajuste.
@@ -8,6 +28,10 @@
 - Correção crítica na migração para o modelo novo: a conferência final comparava a impressão digital do código com um valor calculado de outra forma e reprovava a migração mesmo com tudo certo. Agora a impressão digital é calculada exatamente do mesmo jeito dos dois lados, e a migração conclui.
 - A janela de atualização agora usa a mesma letra do dashboard, nos mesmos tamanhos e pesos das Configurações.
 - O botão "Ver histórico completo" da rentabilidade mensal agora só alterna o histórico — ele não abre mais o gráfico em tela cheia junto.
+
+## 4.6.19
+
+- Versão nunca publicada: o número 4.6.19 foi usado apenas como referência interna de testes; a sequência pública salta da 4.6.18 para a 4.6.20.
 
 ## 4.6.18
 
@@ -51,13 +75,13 @@
 - Um clique simples expande qualquer gráfico, e clicar numa bolinha continua abrindo o mês.
 - As bolinhas mensais cobrem todo o histórico, desde 2022, sem mês faltando.
 
-## 4.6.09
-
-## v4.6.10
+## 4.6.10
 
 - Passar o mouse numa bolinha do mês mostra o resumo do mês, sem a linha do BTC atrapalhar.
 - Expandir um gráfico agora é um clique só.
 - O rótulo do gráfico do patrimônio não repete o período.
+
+## 4.6.09
 
 - A janela de atualização não trava mais em "Verificando seu projeto": a migração para o modelo SLCore conclui com "Atualizado com sucesso" e o Desfazer volta ao modelo anterior.
 - Gráfico BTC × preço médio: até 2 anos, uma bolinha por dia; acima de 2 anos, uma por mês; ampliar um mês volta ao diário.
@@ -84,9 +108,9 @@
 # Novidades — Satoshi Ledger
 
 Textos em linguagem simples, os mesmos exibidos em Sobre → Novidades
-e na aba Atualizações. A release publicada deste pacote é a **4.6.08**
+e na aba Atualizações. A versão mais recente é a do topo desta lista
 (as versões 4.6.00–4.6.07 foram incrementos de teste, consolidados
-nela).
+na 4.6.08).
 
 ## 4.6.05 — Preço de cada operação fiel ao gravado
 

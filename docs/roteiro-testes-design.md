@@ -1,6 +1,6 @@
 # Roteiro de testes — Design/Layout PC e celular
 
-**Versão alvo:** 4.5.94 · **Atualizado em:** 13/12/2026
+**Versão alvo:** 4.6.22 · **Atualizado em:** 16/12/2026
 **Uso:** ambiente de teste, somente dados fictícios. Este arquivo é um roteiro; marcar um item não substitui a evidência da execução.
 **Detalhamento dos mesmos cenários:** `TESTES.md`, seção 11.
 
@@ -74,3 +74,9 @@
 - [ ] Nenhum item P0/P1 aberto sem descrição no arquivo de problemas.
 - [ ] Prints/evidências da rodada (sem dado real).
 - [ ] Link de teste fechado e notificações de teste desligadas.
+
+## Gráficos e celular (4.6.22)
+- Eixo X com meses/datas distribuídos sem sobreposição em histórico longo e no recorte de 30 dias; primeiro e último rótulos presentes e inteiros na miniatura de patrimônio.
+- Cotação ao vivo a cada 120s atualiza os valores no lugar, sem redesenhar a tela.
+- No gráfico BTC × preço médio expandido com a régua ligada, hover/clique numa bolinha mostra o resumo e abre o mês (a bolinha manda mais que a régua).
+- No celular (~390px), todas as abas de Configurações aparecem inteiras, sem corte lateral.
