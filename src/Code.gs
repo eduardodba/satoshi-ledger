@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.5.99',
+  VERSION: '4.6.05',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -12729,6 +12729,8 @@ function verificarUpgrade(force) {
         cached218.hostedVersion = h495c.hostedVersion;
         cached218.hostedNotes = h495c.hostedNotes;
         cached218.hostedMotivo = h495c.hostedMotivo || '';
+        cached218.autoUpdate508 = { ativo: autoUpdate508_(), migrado: cached218.hostedMotivo === 'biblioteca' };
+        cached218.codigo514 = codigoRodando514_();
         return cached218;
       }
     } catch (eCache218) {}
@@ -12752,6 +12754,8 @@ function verificarUpgrade(force) {
     hostedVersion: hostedUpgrade495_().hostedVersion,
     hostedNotes: hostedUpgrade495_().hostedNotes,
     hostedMotivo: hostedUpgrade495_().hostedMotivo || '',
+    autoUpdate508: { ativo: autoUpdate508_(), migrado: (hostedUpgrade495_().hostedMotivo || '') === 'biblioteca' },
+    codigo514: codigoRodando514_(),
     notes: changelogRecente_(latest),
     repo: 'https://github.com/eduardodba/satoshi-ledger-guia',
     checkedAt: new Date().toISOString()
@@ -12774,8 +12778,102 @@ function manifestoUpgrade495_() {
     if (!(pin > 0) || Math.floor(pin) !== pin) return null;
     if (!/^[A-Za-z0-9_-]{20,}$/.test(String(m.libraryId || ''))) return null;
     if (!/^[0-9a-f]{64}$/.test(String(m.loaderFingerprint || ''))) return null;
-    return { version: String(m.version), libraryVersion: pin, notes: String(m.notes || '') };
+    var lh514 = /^[0-9a-f]{64}$/.test(String(m.libraryHash || '')) ? String(m.libraryHash) : '';
+    return { version: String(m.version), libraryVersion: pin, libraryId: String(m.libraryId), libraryHash: lh514, loaderFingerprint: String(m.loaderFingerprint), notes: String(m.notes || '') };
   } catch (e495) { return null; }
+}
+// 514: auditoria do código em execução, sem nada fixo no código:
+// - libraryId + pin são LIDOS do manifesto do projeto hospedeiro
+//   instalado (appsscript.json via Apps Script API);
+// - a impressão digital é CALCULADA agora, do conteúdo servido da
+//   biblioteca na versão do pin instalado (mesmo hash canônico do
+//   kit: nome + conteúdo normalizado, ordem alfabética);
+// - o selo "confere" só aparece se pin instalado == pin do
+//   manifesto público do GitHub E hash calculado == libraryHash do
+//   manifesto E versão servida == versão do manifesto.
+// O selo é conveniência calculada pelo próprio dashboard; a fonte
+// da verdade é o editor do projeto do usuário (Bibliotecas mostra
+// ID+versão vinculados) comparado ao GitHub — o Sobre traz os
+// passos dessa auditoria independente. Sem API/manifesto, nenhum
+// número é inventado: o motivo volta explícito.
+function bibliotecaInstalada514_() {
+  try {
+    var hostId = hostScriptId213_();
+    if (!hostId) return null;
+    var conteudo = scriptApi_('GET', 'projects/' + encodeURIComponent(hostId) + '/content');
+    var arquivos = (conteudo && conteudo.files) || [];
+    for (var i = 0; i < arquivos.length; i++) {
+      var f = arquivos[i];
+      if (f && f.type === 'JSON' && String(f.name || '') === 'appsscript') {
+        var m = JSON.parse(String(f.source || '{}'));
+        var libs = (m.dependencies && m.dependencies.libraries) || [];
+        for (var j = 0; j < libs.length; j++) {
+          var pin = Number(libs[j].version || 0);
+          if (libs[j].libraryId && pin > 0) return { libraryId: String(libs[j].libraryId), pin: pin };
+        }
+        return null; // manifesto lido, sem biblioteca vinculada (clássico)
+      }
+    }
+    return null;
+  } catch (eInst514) { return null; }
+}
+function hashCanonico514_(arquivos) {
+  var nomes = Object.keys(arquivos).sort();
+  var texto = '';
+  nomes.forEach(function (nome) {
+    texto += nome + '\n' + String(arquivos[nome]).replace(/\r\n/g, '\n') + '\n---\n';
+  });
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, texto, Utilities.Charset.UTF_8);
+  return bytes.map(function (b) { var v = (b + 256) % 256; return (v < 16 ? '0' : '') + v.toString(16); }).join('');
+}
+function hashBibliotecaServida514_(libraryId, pin) {
+  var chave = 'hash514_' + libraryId + '_' + pin;
+  try { var hit = CacheService.getScriptCache().get(chave); if (hit) return hit; } catch (eHit514) {}
+  var conteudo = scriptApi_('GET', 'projects/' + encodeURIComponent(libraryId) + '/content?versionNumber=' + encodeURIComponent(pin));
+  var arquivosApi = (conteudo && conteudo.files) || [];
+  if (!arquivosApi.length) return '';
+  var arquivos = {};
+  arquivosApi.forEach(function (f) {
+    if (!f || f.source === undefined) return;
+    var nome = String(f.name || '');
+    if (f.type === 'SERVER_JS') arquivos[nome + '.js'] = String(f.source);
+    else if (f.type === 'HTML') arquivos[nome + '.html'] = String(f.source);
+    else if (f.type === 'JSON') arquivos['appsscript.json'] = String(f.source);
+  });
+  if (!arquivos['Code.js'] || !arquivos['Dashboard.html']) return '';
+  var hash = hashCanonico514_(arquivos);
+  try { CacheService.getScriptCache().put(chave, hash, 3600); } catch (ePut514) {}
+  return hash;
+}
+function codigoRodando514_() {
+  var man = null;
+  try { man = manifestoUpgrade495_(); } catch (e514) {}
+  var instalada = bibliotecaInstalada514_();
+  var migrado = !!instalada;
+  var hashCalculado = '';
+  var motivo = 'ok';
+  if (instalada) {
+    try { hashCalculado = hashBibliotecaServida514_(instalada.libraryId, instalada.pin); } catch (eHash514) { hashCalculado = ''; }
+    if (!hashCalculado) motivo = 'sem-api';
+  }
+  if (!man) motivo = 'sem-manifesto';
+  var confere = !!(instalada && man && hashCalculado &&
+    instalada.libraryId === man.libraryId &&
+    instalada.pin === man.libraryVersion &&
+    hashCalculado === man.libraryHash &&
+    man.version === APP.VERSION);
+  if (instalada && man && hashCalculado && !confere) motivo = 'diverge';
+  if (!instalada && man) motivo = 'classico';
+  return {
+    versao: APP.VERSION,
+    migrado: migrado,
+    hostScriptId: hostScriptId213_() || '',
+    instalada: instalada,
+    hashCalculado: hashCalculado,
+    manifesto: man ? { versao: man.version, pin: man.libraryVersion, libraryId: man.libraryId, libraryHash: man.libraryHash, loaderFingerprint: man.loaderFingerprint } : null,
+    confere: confere,
+    motivo: motivo
+  };
 }
 function hostedUpgrade495_() {
   var vazio = { hostedAvailable: false, hostedUpdaterUrl: '', hostedVersion: '', hostedNotes: '', hostedMotivo: '' };
@@ -12837,6 +12935,34 @@ function upgradeAlertasAtivos_() {
  * confirmação: diferente do monitoramento de compartilhamento,
  * aqui não há risco de exposição envolvido.
  */
+var AUTO_UPDATE_PROP_ = 'AUTO_UPDATE_DISABLED';
+
+/** 508: atualização automática ligada? (preferência persistida) */
+function autoUpdate508_() {
+  try { return props_().getProperty(AUTO_UPDATE_PROP_) !== '1'; } catch (e) { return true; }
+}
+
+/**
+ * 508: liga/desliga a atualização automática pela chavinha da aba
+ * Atualizações. Desligar também silencia a faixa de nova versão
+ * (alertas off); a verificação manual continua funcionando.
+ * Ligar reativa faixa e alertas. A ativação inicial (migração)
+ * continua sendo o fluxo do atualizador hospedado.
+ */
+function setAutoUpdate508(enabled) {
+  exigirDonoWeb_();
+  var props = props_();
+  if (enabled === true) {
+    props.deleteProperty(AUTO_UPDATE_PROP_);
+    props.deleteProperty(UPGRADE_ALERTS_PROP_);
+  } else {
+    props.setProperty(AUTO_UPDATE_PROP_, '1');
+    props.setProperty(UPGRADE_ALERTS_PROP_, '1');
+  }
+  try { CacheService.getScriptCache().remove('upgrade_check_218_' + APP.VERSION); } catch (eC508) {}
+  return { ok: true, ativo: enabled === true, alertasAtivos: enabled === true };
+}
+
 function setUpgradeAlerts(enabled) {
   exigirDonoWeb_();
   var props = props_();
