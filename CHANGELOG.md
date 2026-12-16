@@ -3,6 +3,11 @@
 Histórico das atualizações do dashboard e da planilha, da mais recente para a
 mais antiga. Cada item diz **o que mudou** e **onde você vê isso** na prática.
 
+## 4.5.96 — Ativação da atualização automática visível
+
+- O botão “Ativar atualização automática” agora aparece na aba Configurações → Atualizações para quem ainda usa a instalação clássica.
+- Quando a leitura automática da publicação não confirma, a aba Segurança mostra o motivo exato da leitura.
+
 ## 4.5.95 — Atualização automática com um clique
 
 - Novo sistema de atualização: quando sair uma versão nova, você atualiza com um clique, sem mexer em código e sem mudar o link do dashboard.
