@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.28',
+  VERSION: '4.6.29',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -12978,14 +12978,16 @@ function compararVersoes_(a, b) {
   return 0;
 }
 
-function changelogRecente_(versao) {
+function changelogDeTexto612_(s, versao) {
   try {
-    var s = publicRaw_(UPGRADE.REPO + 'CHANGELOG.md');
     var re = new RegExp('##\\s*v?' + String(versao).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|$)'); // 571: prefixo v opcional
     var m = s.match(re);
     if (!m) return '';
     return m[1].trim().replace(/\n{3,}/g, '\n\n').slice(0, 1200);
   } catch (e) { return ''; }
+}
+function changelogRecente_(versao) {
+  try { return changelogDeTexto612_(publicRaw_(UPGRADE.REPO + 'CHANGELOG.md'), versao); } catch (e) { return ''; }
 }
 
 /** Limpa marcação Markdown simples de uma linha do CHANGELOG. */
@@ -13159,26 +13161,36 @@ function novidadesRecentes(force) {
  * biblioteca+loader (SL_CTX com deploymentId); no standalone
  * clássico devolve hasRollback=false. Falha vira false, nunca erro.
  */
-function rollbackUpgrade230_() {
-  var vazio230 = { hasRollback: false, rollbackVersion: '', updaterUrl: '' };
-  try {
-    if (typeof SL_CTX === 'undefined' || !SL_CTX || !SL_CTX.deploymentId || !SL_CTX.scriptId) return vazio230;
-    if (typeof UPGRADE_HOSTED_URL_ === 'undefined' || !UPGRADE_HOSTED_URL_) return vazio230;
-    var urlUpd607 = UPGRADE_HOSTED_URL_ + '?scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId);
-    var url230 = UPGRADE_HOSTED_URL_ + '?mode=rollbackInfo&scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId) + '&t=' + Date.now();
-    var resp230 = UrlFetchApp.fetch(url230, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
-    var j230 = JSON.parse(resp230.getContentText());
+function parseRollback612_(texto) {
+  var urlUpd607 = UPGRADE_HOSTED_URL_ + '?scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId);
+  var j230 = JSON.parse(texto);
     // 599: o endereço do atualizador é determinístico (URL fixa +
     // scriptId/deploymentId do host) — ele volta mesmo quando a
     // leitura do rollback falha; sem isso o cliente SLCore ficava
     // sem endereço e o "Atualizar agora" morria no erro.
     var urlUpd599 = UPGRADE_HOSTED_URL_ + '?scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId);
-    if (!j230 || !j230.ok) return { hasRollback: false, rollbackVersion: '', updaterUrl: urlUpd599 };
+    if (!j230 || !j230.ok) return { hasRollback: false, rollbackVersion: '', updaterUrl: urlUpd599, ok612: false };
     return {
       hasRollback: !!j230.hasRollback,
       rollbackVersion: String(j230.rollbackVersion || ''),
-      updaterUrl: urlUpd599
+      updaterUrl: urlUpd599, ok612: true
     };
+}
+function rollbackUpgrade230_(force612) {
+  var vazio230 = { hasRollback: false, rollbackVersion: '', updaterUrl: '' };
+  try {
+    if (typeof SL_CTX === 'undefined' || !SL_CTX || !SL_CTX.deploymentId || !SL_CTX.scriptId) return vazio230;
+    if (typeof UPGRADE_HOSTED_URL_ === 'undefined' || !UPGRADE_HOSTED_URL_) return vazio230;
+    var urlUpd607 = UPGRADE_HOSTED_URL_ + '?scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId);
+    // 612: cache curto de 120s escopado por usuario+versao (o
+    // force ignora a leitura; so respostas ok entram no cache).
+    var chaveRb612 = chaveCache597_('upgrade_rollback612_' + APP.VERSION);
+    if (force612 !== true) { try { var hitRb612 = CacheService.getScriptCache().get(chaveRb612); if (hitRb612) { var parsedRb612 = JSON.parse(hitRb612); if (parsedRb612 && typeof parsedRb612.hasRollback === 'boolean') return parsedRb612; } } catch (eHitRb612) {} }
+    var url230 = UPGRADE_HOSTED_URL_ + '?mode=rollbackInfo&scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId) + '&t=' + Date.now();
+    var resp230 = UrlFetchApp.fetch(url230, { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
+    var rb612 = parseRollback612_(resp230.getContentText());
+    if (rb612.ok612) { try { CacheService.getScriptCache().put(chaveRb612, JSON.stringify(rb612), 120); } catch (ePutRb612) {} }
+    return rb612;
   } catch (e230) { return { hasRollback: false, rollbackVersion: '', updaterUrl: (typeof urlUpd607 !== 'undefined' ? urlUpd607 : '') }; } // 607: excecao tambem devolve o endereco deterministico
 }
 
@@ -13198,11 +13210,9 @@ function dashboardUrl563_() {
 }
 function verificarUpgrade(force) {
   exigirDonoWeb_();
-  garantirGatilhoNoturno600_();
+  garantirGatilhoThrottled612_(); // 612: escrita fora do caminho comum de leitura
   var atual = APP.VERSION;
   var chave218 = chaveCache597_('upgrade_check_218_' + atual); // 597: resultado guarda modelo/pin/URL do usuário
-  // 577: guarda a ultima verificacao boa como fallback antes de o
-  // force limpar o cache — outage nao apaga o que ja se sabia.
   var cacheAnterior577 = null;
   try {
     var hitAnt577 = CacheService.getScriptCache().get(chave218);
@@ -13213,15 +13223,15 @@ function verificarUpgrade(force) {
     try {
       var hit218 = CacheService.getScriptCache().get(chave218);
       if (hit218) {
-        // 221: o estado dos alertas é lido fresco mesmo no cache —
-        // desligar/ligar o toggle reflete na hora, sem esperar o TTL.
-        // 230: o rollback também é fresco mesmo no cache — logo após
-        // o update, a aba precisa mostrar o Desfazer sem esperar TTL.
+        // 612: manifesto/instalada/rollback calculados UMA vez (com
+        // caches curtos de 120s) e reusados — antes o cache-hit
+        // buscava o manifesto 2-3x e a instalada 3x em serie.
         var cached218 = JSON.parse(hit218);
-        // 498: "Versão atual" da aba Atualizações é sempre a VERSION
-        // servida por este código — cache nunca rotula outra versão.
         cached218.current = atual;
         cached218.alertasAtivos = upgradeAlertasAtivos_();
+        var manHit612 = manifestoUpgrade495_();
+        var instHit612 = bibliotecaInstalada514_();
+        var migHit612 = migrado562_(instHit612);
         var rbCache230 = rollbackUpgrade230_();
         cached218.hasRollback = rbCache230.hasRollback;
         cached218.rollbackVersion = rbCache230.rollbackVersion;
@@ -13230,42 +13240,64 @@ function verificarUpgrade(force) {
         cached218.autoRollback600 = a600c.hasRollback;
         cached218.autoUpdate600 = a600c.ultimo;
         if (a600c.hasRollback) { cached218.hasRollback = true; cached218.rollbackVersion = a600c.rollbackVersion; }
-        var h495c = hostedUpgrade495_();
+        var h495c = hostedUpgrade495_(manHit612, migHit612);
         cached218.hostedAvailable = h495c.hostedAvailable;
         cached218.hostedUpdaterUrl = h495c.hostedUpdaterUrl;
         cached218.hostedVersion = h495c.hostedVersion;
         cached218.hostedNotes = h495c.hostedNotes;
         cached218.hostedMotivo = h495c.hostedMotivo || '';
-        var m562c = migrado562_();
-        cached218.autoUpdate508 = { ativo: autoUpdate508_(), migrado: m562c.migrado, pin: m562c.pin };
-        cached218.pin562 = m562c.pin;
+        cached218.autoUpdate508 = { ativo: autoUpdate508_(), migrado: migHit612.migrado, pin: migHit612.pin };
+        cached218.pin562 = migHit612.pin;
         cached218.dashboardUrl563 = dashboardUrl563_();
-        cached218.modelo562 = m562c.migrado ? 'slcore' : 'classico';
-        cached218.codigo514 = codigoRodando514_();
+        cached218.modelo562 = migHit612.migrado ? 'slcore' : 'classico';
+        cached218.codigo514 = codigoRodando514_(manHit612, instHit612);
         return cached218;
       }
     } catch (eCache218) {}
   }
-  // 577: falha do GitHub (404/outage/versao ilegivel) NUNCA lanca
-  // para o cliente — degrada com ok:false + motivo e fallback em
-  // cadeia: manifesto publico -> ultima verificacao boa (cache) ->
-  // versao instalada (embutido). A aba Atualizacoes e o boot seguem
-  // com versao/modelo/pin/Desfazer reais; so a confirmacao de
-  // "ultima versao" fica pendente ate o GitHub responder.
+  // 612: cache-miss em ondas paralelas — Code.gs publico, manifesto,
+  // rollbackInfo e CHANGELOG sao independentes e vao num fetchAll
+  // so (antes: ~9 buscas seriais com manifesto/instalada repetidos).
+  // A instalada (API) e o hash (cache 3600) fecham em seguida.
+  // 577: falha do GitHub degrada com ok:false + fallback em cadeia
+  // (manifesto -> ultima verificacao boa -> versao instalada).
   var latest = '';
   var erro577 = '';
+  var man612 = null, rb612 = null, changelogTxt612 = '';
   try {
-    var src = publicRaw_(UPGRADE.SRC + 'Code.gs');
-    latest = versionDe_(src);
-    if (!latest) erro577 = 'Não consegui ler a versão no Code.gs público.';
-  } catch (e577) { erro577 = String((e577 && e577.message) || e577 || 'GitHub indisponível.'); }
+    var reqs612 = [
+      { url: UPGRADE.SRC + 'Code.gs' + '?t=' + Date.now(), muteHttpExceptions: true },
+      { url: 'https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/main/upgrade-manifest.json?t=' + Date.now(), muteHttpExceptions: true, headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' } },
+      { url: UPGRADE.REPO + 'CHANGELOG.md' + '?t=' + Date.now(), muteHttpExceptions: true }
+    ];
+    var idxRb612 = -1;
+    if (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.deploymentId && SL_CTX.scriptId && typeof UPGRADE_HOSTED_URL_ !== 'undefined' && UPGRADE_HOSTED_URL_) {
+      idxRb612 = reqs612.length;
+      reqs612.push({ url: UPGRADE_HOSTED_URL_ + '?mode=rollbackInfo&scriptId=' + encodeURIComponent(SL_CTX.scriptId) + '&deploymentId=' + encodeURIComponent(SL_CTX.deploymentId) + '&t=' + Date.now(), muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
+    }
+    var resps612 = UrlFetchApp.fetchAll(reqs612);
+    try {
+      if (resps612[0].getResponseCode() !== 200) throw new Error('GitHub respondeu ' + resps612[0].getResponseCode() + ' ao baixar ' + UPGRADE.SRC + 'Code.gs');
+      latest = versionDe_(resps612[0].getContentText());
+      if (!latest) erro577 = 'Não consegui ler a versão no Code.gs público.';
+    } catch (e577) { erro577 = String((e577 && e577.message) || e577 || 'GitHub indisponível.'); }
+    try { if (resps612[1].getResponseCode() === 200) man612 = parseManifesto612_(resps612[1].getContentText()); } catch (eM612) {}
+    if (man612) { try { CacheService.getScriptCache().put('upgrade_manifesto612', JSON.stringify(man612), 120); } catch (ePutM612b) {} }
+    try { if (resps612[2].getResponseCode() === 200) changelogTxt612 = resps612[2].getContentText(); } catch (eCh612) {}
+    if (idxRb612 >= 0) { try { rb612 = parseRollback612_(resps612[idxRb612].getContentText()); if (rb612.ok612) { try { CacheService.getScriptCache().put(chaveCache597_('upgrade_rollback612_' + APP.VERSION), JSON.stringify(rb612), 120); } catch (ePutRb612b) {} } } catch (eRb612c) { rb612 = null; } }
+  } catch (eOnda612) { erro577 = String((eOnda612 && eOnda612.message) || eOnda612 || 'GitHub indisponível.'); }
   var fonte577 = 'github';
   if (!latest) {
-    try { var man577 = manifestoUpgrade495_(); if (man577 && man577.version) { latest = man577.version; fonte577 = 'manifesto'; } } catch (eMan577) {}
+    if (!man612) { try { man612 = manifestoUpgrade495_(force === true); } catch (eMan577) {} }
+    if (man612 && man612.version) { latest = man612.version; fonte577 = 'manifesto'; }
   }
   if (!latest && cacheAnterior577) { latest = String(cacheAnterior577.latest); fonte577 = 'cache'; }
   if (!latest) { latest = atual; fonte577 = 'embutido'; }
-  var rb230 = rollbackUpgrade230_();
+  var inst612 = bibliotecaInstalada514_(force === true);
+  var mig612 = migrado562_(inst612);
+  var rb230 = rb612 || rollbackUpgrade230_(force === true);
+  var h495 = hostedUpgrade495_(man612, mig612);
+  var a600612 = lerAuto600_();
   var resultado218 = {
     ok: !erro577,
     degradado577: !!erro577,
@@ -13281,19 +13313,19 @@ function verificarUpgrade(force) {
     hasRollback: rb230.hasRollback,
     rollbackVersion: rb230.rollbackVersion,
     updaterUrl: rb230.updaterUrl,
-    autoRollback600: lerAuto600_().hasRollback,
-    autoUpdate600: lerAuto600_().ultimo,
-    hostedAvailable: hostedUpgrade495_().hostedAvailable,
-    hostedUpdaterUrl: hostedUpgrade495_().hostedUpdaterUrl,
-    hostedVersion: hostedUpgrade495_().hostedVersion,
-    hostedNotes: hostedUpgrade495_().hostedNotes,
-    hostedMotivo: hostedUpgrade495_().hostedMotivo || '',
-    autoUpdate508: (function () { var m562 = migrado562_(); return { ativo: autoUpdate508_(), migrado: m562.migrado, pin: m562.pin }; })(),
-    pin562: migrado562_().pin,
+    autoRollback600: a600612.hasRollback,
+    autoUpdate600: a600612.ultimo,
+    hostedAvailable: h495.hostedAvailable,
+    hostedUpdaterUrl: h495.hostedUpdaterUrl,
+    hostedVersion: h495.hostedVersion,
+    hostedNotes: h495.hostedNotes,
+    hostedMotivo: h495.hostedMotivo || '',
+    autoUpdate508: { ativo: autoUpdate508_(), migrado: mig612.migrado, pin: mig612.pin },
+    pin562: mig612.pin,
     dashboardUrl563: dashboardUrl563_(),
-    modelo562: migrado562_().migrado ? 'slcore' : 'classico',
-    codigo514: codigoRodando514_(),
-    notes: erro577 ? '' : changelogRecente_(latest),
+    modelo562: mig612.migrado ? 'slcore' : 'classico',
+    codigo514: codigoRodando514_(man612, inst612),
+    notes: erro577 ? '' : changelogDeTexto612_(changelogTxt612, latest),
     repo: 'https://github.com/eduardodba/satoshi-ledger-guia',
     checkedAt: new Date().toISOString()
   };
@@ -13309,11 +13341,9 @@ function verificarUpgrade(force) {
 
 /** 495: migração standalone -> loader+biblioteca pelo atualizador hospedado. */
 var UPGRADE_HOSTED_URL_ = 'https://script.google.com/macros/s/AKfycbwblD1zvO68WxEz-QjV7A20F9ltPe8QyLVdPEkKPiAC51pzZrUddwM_DDpZZRNr-Q34qw/exec';
-function manifestoUpgrade495_() {
+function parseManifesto612_(texto) {
   try {
-    var resp = UrlFetchApp.fetch('https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/main/upgrade-manifest.json?t=' + Date.now(), { muteHttpExceptions: true, headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
-    if (resp.getResponseCode() !== 200) return null;
-    var m = JSON.parse(resp.getContentText());
+    var m = JSON.parse(texto);
     if (!m || typeof m !== 'object') return null;
     if (!/^\d+\.\d+\.\d+$/.test(String(m.version || ''))) return null;
     var pin = Number(m.libraryVersion || 0);
@@ -13322,6 +13352,18 @@ function manifestoUpgrade495_() {
     if (!/^[0-9a-f]{64}$/.test(String(m.loaderFingerprint || ''))) return null;
     var lh514 = /^[0-9a-f]{64}$/.test(String(m.libraryHash || '')) ? String(m.libraryHash) : '';
     return { version: String(m.version), libraryVersion: pin, libraryId: String(m.libraryId), libraryHash: lh514, loaderFingerprint: String(m.loaderFingerprint), notes: String(m.notes || '') };
+  } catch (e495) { return null; }
+}
+function manifestoUpgrade495_(force612) {
+  // 612: manifesto publico com cache curto de 120s (o force ignora
+  // a leitura e regrava; dado publico, igual para todos).
+  try {
+    if (force612 !== true) { try { var hitM612 = CacheService.getScriptCache().get('upgrade_manifesto612'); if (hitM612) { var parsedM612 = JSON.parse(hitM612); if (parsedM612 && parsedM612.version) return parsedM612; } } catch (eHitM612) {} }
+    var resp = UrlFetchApp.fetch('https://raw.githubusercontent.com/eduardodba/satoshi-ledger-guia/main/upgrade-manifest.json?t=' + Date.now(), { muteHttpExceptions: true, headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' } });
+    if (resp.getResponseCode() !== 200) return null;
+    var man612 = parseManifesto612_(resp.getContentText());
+    if (man612) { try { CacheService.getScriptCache().put('upgrade_manifesto612', JSON.stringify(man612), 120); } catch (ePutM612) {} }
+    return man612;
   } catch (e495) { return null; }
 }
 // 514: auditoria do código em execução, sem nada fixo no código:
@@ -13338,7 +13380,18 @@ function manifestoUpgrade495_() {
 // ID+versão vinculados) comparado ao GitHub — o Sobre traz os
 // passos dessa auditoria independente. Sem API/manifesto, nenhum
 // número é inventado: o motivo volta explícito.
-function bibliotecaInstalada514_() {
+function bibliotecaInstalada514_(force612) {
+  // 612: leitura do appsscript do host com cache curto de 120s
+  // escopado por usuario+versao (pin muda -> versao muda -> miss).
+  try {
+    var chaveInst612 = chaveCache597_('upgrade_instalada612_' + APP.VERSION);
+    if (force612 !== true) { try { var hitI612 = CacheService.getScriptCache().get(chaveInst612); if (hitI612) { var parsedI612 = JSON.parse(hitI612); return parsedI612 && parsedI612.pin ? parsedI612 : null; } } catch (eHitI612) {} }
+    var inst612 = bibliotecaInstaladaSemCache612_();
+    try { CacheService.getScriptCache().put(chaveInst612, JSON.stringify(inst612 || { classico612: 1 }), 120); } catch (ePutI612) {}
+    return inst612;
+  } catch (eInst612) { return null; }
+}
+function bibliotecaInstaladaSemCache612_() {
   try {
     var hostId = hostScriptId213_();
     if (!hostId) return null;
@@ -13387,10 +13440,10 @@ function hashBibliotecaServida514_(libraryId, pin) {
   try { CacheService.getScriptCache().put(chave, hash, 3600); } catch (ePut514) {}
   return hash;
 }
-function codigoRodando514_() {
-  var man = null;
-  try { man = manifestoUpgrade495_(); } catch (e514) {}
-  var instalada = bibliotecaInstalada514_();
+function codigoRodando514_(manPre612, instPre612) {
+  var man = manPre612 !== undefined ? manPre612 : null;
+  if (manPre612 === undefined) { try { man = manifestoUpgrade495_(); } catch (e514) {} }
+  var instalada = instPre612 !== undefined ? instPre612 : bibliotecaInstalada514_();
   var migrado = !!instalada;
   var hashCalculado = '';
   var motivo = 'ok';
@@ -13426,22 +13479,22 @@ function codigoRodando514_() {
  * Fontes, nesta ordem: pin do loader (SL_CTX.pin), leitura real do
  * manifesto do projeto hospedeiro (bibliotecaInstalada514_).
  */
-function migrado562_() {
+function migrado562_(instPre612) {
   try {
     if (typeof SL_CTX !== 'undefined' && SL_CTX && Number(SL_CTX.pin) > 0) return { migrado: true, pin: Number(SL_CTX.pin), fonte: 'loader' };
   } catch (ePin562) {}
   try {
-    var inst562 = bibliotecaInstalada514_();
+    var inst562 = instPre612 !== undefined ? instPre612 : bibliotecaInstalada514_();
     if (inst562 && Number(inst562.pin) > 0) return { migrado: true, pin: Number(inst562.pin), fonte: 'api' };
   } catch (eApi562) {}
   return { migrado: false, pin: 0, fonte: '' };
 }
-function hostedUpgrade495_() {
+function hostedUpgrade495_(manPre612, migPre612) {
   var vazio = { hostedAvailable: false, hostedUpdaterUrl: '', hostedVersion: '', hostedNotes: '', hostedMotivo: '' };
   try {
     // Na biblioteca o fluxo hospedado ja e o infoUpgrade/faixa; aqui
     // so o standalone precisa da migracao. 562: deteccao pelo pin real.
-    if (migrado562_().migrado) {
+    if ((migPre612 !== undefined ? migPre612 : migrado562_()).migrado) {
       // 599: usuário SLCore também precisa do endereço do
       // atualizador aqui — é este campo que o "Atualizar agora"
       // da aba consome. Antes voltava vazio ("biblioteca") e o
@@ -13458,7 +13511,7 @@ function hostedUpgrade495_() {
       }
       vazio.hostedMotivo = 'biblioteca'; return vazio;
     }
-    var man = manifestoUpgrade495_();
+    var man = manPre612 !== undefined ? manPre612 : manifestoUpgrade495_();
     if (!man) { vazio.hostedMotivo = 'sem-manifesto'; return vazio; }
     var dep = deploymentIdAtual_();
     if (!dep) { vazio.hostedMotivo = 'sem-deployment'; return vazio; }
@@ -13526,6 +13579,18 @@ function autoUpdate508_() {
  * Ligar reativa faixa e alertas. A ativação inicial (migração)
  * continua sendo o fluxo do atualizador hospedado.
  */
+function garantirGatilhoThrottled612_() {
+  // 612: a leitura (verificarUpgrade/infoUpgrade) confere o gatilho
+  // no maximo 1x/hora; a escrita (setAutoUpdate508) continua
+  // imediata. Sem isso, toda abertura da aba listava gatilhos e
+  // podia buscar o pin via API so para conferir o gatilho.
+  try {
+    var chaveG612 = chaveCache597_('gatilho600_check612');
+    try { if (CacheService.getScriptCache().get(chaveG612)) return; } catch (eG612) {}
+    garantirGatilhoNoturno600_();
+    try { CacheService.getScriptCache().put(chaveG612, '1', 3600); } catch (eG612b) {}
+  } catch (eGT612) {}
+}
 function setAutoUpdate508(enabled) {
   exigirDonoWeb_();
   var props = props_();
@@ -13537,6 +13602,7 @@ function setAutoUpdate508(enabled) {
     props.setProperty(UPGRADE_ALERTS_PROP_, '1');
   }
   try { CacheService.getScriptCache().remove(chaveCache597_('upgrade_check_218_' + APP.VERSION)); } catch (eC508) {}
+  try { CacheService.getScriptCache().remove(chaveCache597_('gatilho600_check612')); } catch (eC612) {}
   garantirGatilhoNoturno600_();
   return { ok: true, ativo: enabled === true, alertasAtivos: enabled === true };
 }

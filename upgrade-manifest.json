@@ -1,9 +1,9 @@
 {
-  "version": "4.6.28",
-  "libraryVersion": 35,
+  "version": "4.6.29",
+  "libraryVersion": 36,
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
   "loaderFingerprint": "be5defa44d82e298d27953d3ae6850a8e7e329db80d789e84ee181ce8aeb30b6",
-  "libraryHash": "028675b0f0796fbce6a27dcd00ae084968ebf5260df4a1ac39bd8f6d086cebf4",
-  "notes": "A caixa da atualização automática ganhou respiro interno: o texto não fica mais encostado nas bordas e a explicação ficou mais simples.",
+  "libraryHash": "3cc4a3b72261fb83b74983a79231ffcb8ebc49f0579257630be8e375e3f245c0",
+  "notes": "Ao terminar de atualizar, a tela mostra \"Versão atualizada\" com o botão \"Recarregar o dashboard\" e recarrega sozinha só depois de confirmar a versão nova — sem página branca. As mensagens de carregamento ficaram claras e por etapa. A aba Atualizações abre na hora e verifica em segundo plano.",
   "publishedAt": "2026-12-16"
 }

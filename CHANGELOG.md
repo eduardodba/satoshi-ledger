@@ -1,3 +1,9 @@
+## 4.6.29 — Atualização sem página branca e aba Atualizações rápida
+
+- Correção importante: ao terminar de atualizar, a tela de conclusão mostra a logo do Satoshi Ledger, "Versão atualizada" e o botão "Recarregar o dashboard" — o painel recarrega sozinho só depois de confirmar que a versão nova já está no ar. Se a confirmação demorar ou a recarga automática não sair, a tela fica estável com o botão, sem cair em página branca.
+- As mensagens da tela de carregamento ficaram claras e por etapa: "Carregando seu painel…", "Buscando cotações…", "Organizando seus números…" — sem "servidor acordando".
+- A aba Atualizações abre na hora mostrando a versão instalada e verifica se há versão nova em segundo plano, sem ficar presa em "Verificando…".
+
 ## 4.6.28 — Caixa da atualização automática mais confortável de ler
 
 - A caixa da atualização automática ganhou respiro interno: o texto não fica mais encostado nas bordas e a explicação ficou mais simples.
