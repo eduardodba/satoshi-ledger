@@ -121,20 +121,26 @@ modelo anterior.
 ## Conferir o código que está rodando
 
 O selo em **Sobre → Código que está rodando** é uma conveniência calculada
-pelo próprio dashboard. A fonte da verdade é o editor do seu projeto: em
-**Bibliotecas**, o Google mostra o ID e a versão da biblioteca vinculada — é
-exatamente essa versão que executa. Compare ID, pin e impressão digital com
-o `upgrade-manifest.json` público deste repositório. Divergiu? Não atualize
-e avise o mantenedor.
+pelo próprio dashboard. A fonte da verdade é o editor do seu projeto — o
+Google executa exatamente a biblioteca que ele mostra ali, sem nenhum outro
+caminho. Para conferir por conta própria, sem depender do selo:
+
+1. No seu Drive, abra o projeto do dashboard em **Extensões → Apps Script**.
+2. No painel **Bibliotecas**, anote o **ID** e a **versão (pin)** da
+   biblioteca vinculada.
+3. Abra o `upgrade-manifest.json` público deste repositório e compare:
+   `libraryId`, `libraryVersion` (o pin) e `libraryHash` (a impressão
+   digital SHA-256 do código aprovado).
+4. Bateu tudo: é esse código público que está rodando na sua planilha.
+   Divergiu? Não atualize e avise o mantenedor.
 
 ## A rotação da biblioteca (limite de versões)
 
 Cada pin é uma versão numerada da biblioteca SLCore, e o Google permite no
 máximo 200 versões por biblioteca. Versões já publicadas nunca param de
-funcionar — o limite só impede criar a versão 201. Por isso, ao chegar
-perto do limite (aos 190 pins), o mantenedor cria uma **biblioteca nova**,
-publica nela e troca o `libraryId` do manifesto, registrando a biblioteca
-anterior no campo `libraryIdAnterior`.
+funcionar — o limite só impede criar a versão 201. Perto do limite, uma
+**biblioteca nova** passa a ser a aprovada e o manifesto público aponta
+para ela, registrando a biblioteca anterior no campo `libraryIdAnterior`.
 
 Para você, nada muda: o endereço do dashboard e o do atualizador continuam
 os mesmos, e na próxima atualização o seu loader passa a apontar para a

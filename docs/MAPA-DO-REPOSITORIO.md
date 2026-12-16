@@ -4,7 +4,7 @@ O que sobe para o GitHub público — e onde cada coisa mora.
 
 | Caminho | O que é | Para onde vai |
 |---|---|---|
-| `src/Code.gs` | Lógica do servidor (cálculos, gravações, segurança) | Biblioteca SLCore (build do mantenedor) |
+| `src/Code.gs` | Lógica do servidor (cálculos, gravações, segurança) | Biblioteca SLCore |
 | `src/Dashboard.html` | Interface do dashboard | Biblioteca SLCore |
 | `src/Cotacao.gs` | Cotações e PTAX | Biblioteca SLCore |
 | `src/Email.gs` | E-mails de movimentação e relatório mensal | Biblioteca SLCore |
@@ -17,25 +17,13 @@ O que sobe para o GitHub público — e onde cada coisa mora.
 | `docs/IMAGENS.md` | Lista de imagens a gerar/trocar, com especificação | `docs/` |
 | `img/` (ou `assets/`) | Capturas usadas no README e nos guias | Ver `docs/IMAGENS.md` |
 
-## O que NÃO sobe para o GitHub público
+## O que você não encontra neste repositório
 
-- Scripts internos do mantenedor (build da biblioteca, publicação de
-  versão, template do atualizador, rollover da biblioteca): vivem no
-  repositório/máquina privada do mantenedor, amarrados à conta dele.
-  Publicar esses scripts não ajudaria o usuário e exporia a operação.
 - Qualquer dado real: planilhas, endereços de carteira, tokens,
   e-mails pessoais, IDs de projetos de teste. O código público nasce
   com `AAVE_LOAN_SEED = null` e sem nenhum dado embutido.
-- Segredos de OAuth/GCP do mantenedor.
-
-## Como uma versão nova é publicada (mantenedor)
-
-1. `src/` novo entra na SLCore como **versão numerada nova** da
-   biblioteca (versões antigas continuam intactas para quem não
-   atualizou).
-2. `upgrade-manifest.json` é atualizado com a versão, o pin novo e os
-   hashes **calculados sobre o conteúdo servido** da biblioteca.
-3. O atualizador hospedado é republicado **no mesmo endereço**,
-   aprovando a versão/pin novos.
-4. `CHANGELOG.md` ganha a entrada da versão, em linguagem simples,
-   sem saltos de versão.
+- O código que roda no seu dashboard é exatamente o desta biblioteca
+  pública: confira pelo editor do seu projeto, em **Bibliotecas**
+  (ID e versão), comparando com o `upgrade-manifest.json` — o passo a
+  passo está em `docs/IMPLANTACAO-E-ATUALIZACAO.md`, na seção
+  "Conferir o código que está rodando".
