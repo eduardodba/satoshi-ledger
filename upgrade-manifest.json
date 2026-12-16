@@ -1,9 +1,9 @@
 {
-  "version": "4.5.99",
-  "libraryVersion": 6,
+  "version": "4.6.05",
+  "libraryVersion": 12,
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
   "loaderFingerprint": "29b21381a885898281369090d7fb5a68ddea14972c282c749e19cc6525029be8",
-  "libraryHash": "88cb40e648e165f5d60befc5a111143ac73210eb56981a3639867c482b421d3a",
-  "notes": "Atualização automática com um clique, aviso de compartilhamento e gráfico de compras e vendas por mês.",
+  "libraryHash": "72062f7a37bd7f4579eb41c4cf8e3ec5a5fda497c729335252212dde39ffa7ba",
+  "notes": "Gráfico em tela cheia vivo, uma bolinha por dia com preço fiel ao gravado, atualização com chavinha sem aba em branco, patrimônio igual em todos os períodos e, em Sobre, o código que está rodando para conferir.",
   "publishedAt": ""
 }
