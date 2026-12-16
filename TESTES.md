@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 16/12/2026
-**Versão alvo:** 4.6.30
+**Versão alvo:** 4.6.31
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger-guia.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -202,6 +202,9 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.6.29-02 | P1 | Conclusão com confirmação lenta (610) | Atualizar e aguardar a confirmação demorar | Tela estável com botão manual e "Continuar aguardando"; nenhum reload forçado por tempo |
 | R-4.6.29-03 | P2 | Textos do carregamento (611) | Abrir o dashboard (primeira abertura) | Mensagens por etapa ("Carregando seu painel…", "Buscando cotações…", "Organizando seus números…"); sem "servidor acordando" |
 | R-4.6.29-04 | P1 | Aba Atualizações rápida (612) | Abrir Configurações → Atualizações | Versão instalada aparece na hora com "Verificando se há versão nova…"; o estado final substitui ao concluir; "Verificar atualizações" força a busca fresca |
+| R-4.6.31-01 | P1 | Texto da tela de conclusão (619) | Atualizar pela página e observar a tela final | Título "Versão atualizada", texto só "A atualização finalizada.", botão "Recarregar o dashboard" e link de apoio; sem frase de confirmação quebrando linha |
+| R-4.6.31-02 | P1 | Timeout sem texto longo (619) | Simular confirmação demorada/que não responde após atualizar | A tela continua estável só com "A atualização finalizada.", botões Recarregar e Continuar aguardando e o link; sem página branca |
+| R-4.6.31-03 | P0 | Recarga automática preservada (619/610) | Atualizar e esperar sem clicar; depois repetir com a confirmação demorando | Com a versão nova no ar, o dashboard recarrega sozinho; esperando sem clicar, nunca cai em página branca |
 | R-4.6.30-01 | P0 | Monitor agendado em modo real (614) | Com um job com problema (ex.: Snapshot sem executar), aguardar o ciclo horário do monitor; conferir a caixa de entrada na hora seguinte | Um único aviso real, sem "[TESTE]" no assunto; na hora seguinte, nenhum aviso repetido da mesma falha |
 | R-4.6.30-02 | P1 | Botão de teste continua teste (614) | Enviar o teste de falha em automação com um job com problema | O aviso de teste chega com "[TESTE]"; o aviso real da falha continua podendo chegar depois (o teste não bloqueia) |
 | R-4.6.30-03 | P1 | Dedup do monitor preservado (614/582/595) | Manter a mesma falha por mais de um dia; depois mudar a falha; recuperar e recair | A mesma falha não repete (backup no máximo 1×/dia; as demais só se mudarem ou após 3 dias); falha nova ou recaída após recuperação avisa na hora |

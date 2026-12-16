@@ -10489,6 +10489,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.31',d:'16/12',t:'Tela de atualização mais simples',b:['A tela que aparece ao terminar de atualizar ficou mais simples: ela só avisa que a atualização finalizou, com o botão para recarregar o dashboard.']},
     {v:'4.6.30',d:'16/12',t:'Aviso de automação sem repetição de hora em hora',b:['O aviso de automação com problema não repete mais de hora em hora. Ele chega uma vez e só volta a avisar se a falha mudar ou depois de alguns dias.']},
     {v:'4.6.29',d:'16/12',t:'Atualização sem página branca e aba Atualizações rápida',b:['Ao terminar de atualizar, a tela mostra "Versão atualizada" com o botão "Recarregar o dashboard" e recarrega sozinha só depois de confirmar a versão nova — sem página branca.','As mensagens de carregamento ficaram claras e por etapa, sem "servidor acordando".','A aba Atualizações abre na hora com a versão instalada e verifica em segundo plano.']},
     {v:'4.6.28',d:'16/12',t:'Caixa da atualização automática mais confortável de ler',b:['A caixa da atualização automática ganhou respiro interno: o texto não fica mais encostado nas bordas e a explicação ficou mais simples.']},
@@ -13089,11 +13090,11 @@ let _settingsPrefetched = false;
         c.timerAuto610=setTimeout(function(){ navegarTopo610_(false); },1800);
         return;
       }
-      if(tentativa+1>=espera610.length){ estadoConclusao610_('timeout','A confirmação está demorando mais que o normal. Você pode recarregar agora ou continuar aguardando.'); return; }
+      if(tentativa+1>=espera610.length){ estadoConclusao610_('timeout','A atualização finalizada.'); return; }
       c.timerSonda610=setTimeout(function(){ sondar610_(tentativa+1); },espera610[tentativa+1]);
     }).catch(function(){
       c.sondando610=false; c.erros610=(c.erros610||0)+1;
-      if(c.erros610>=3||tentativa+1>=espera610.length){ estadoConclusao610_('erro','A atualização terminou, mas a confirmação não respondeu. Toque no botão para abrir o dashboard ou continue aguardando.'); return; }
+      if(c.erros610>=3||tentativa+1>=espera610.length){ estadoConclusao610_('erro','A atualização finalizada.'); return; }
       c.timerSonda610=setTimeout(function(){ sondar610_(tentativa+1); },espera610[tentativa+1]);
     });
   }
@@ -13105,10 +13106,10 @@ let _settingsPrefetched = false;
     var o=document.createElement('div'); o.id='updReloadOverlay'; o.setAttribute('role','status'); o.setAttribute('aria-live','polite');
     o.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg,#080a0f);color:var(--text,#f7f8fb);font-family:inherit;text-align:center;padding:20px';
     var url610=urlDashboard610_();
-    o.innerHTML='<div id="updReloadLogo610" style="animation:logoPulse 2.8s ease-in-out infinite">'+logo610_()+'</div><p style="font-size:19px;font-weight:800;margin:0">Versão atualizada</p><p id="updReloadMsg610" style="font-size:13px;opacity:.75;margin:0;max-width:420px;line-height:1.55">A atualização terminou. Confirmando que a versão nova já está no ar…</p><button type="button" id="updReloadGo610" class="upd-update-btn" style="width:auto;min-width:240px">Recarregar o dashboard</button><button type="button" id="updReloadWait610" class="soft-btn" style="display:none">Continuar aguardando</button>'+(url610?'<a id="updReloadLink610" href="'+esc(url610)+'" target="_top" style="font-size:12px;color:var(--muted,#8c96a8)">Se o botão não responder, abra o dashboard por este link</a>':'');
+    o.innerHTML='<div id="updReloadLogo610" style="animation:logoPulse 2.8s ease-in-out infinite">'+logo610_()+'</div><p style="font-size:19px;font-weight:800;margin:0">Versão atualizada</p><p id="updReloadMsg610" style="font-size:13px;opacity:.75;margin:0;max-width:420px;line-height:1.55">A atualização finalizada.</p><button type="button" id="updReloadGo610" class="upd-update-btn" style="width:auto;min-width:240px">Recarregar o dashboard</button><button type="button" id="updReloadWait610" class="soft-btn" style="display:none">Continuar aguardando</button>'+(url610?'<a id="updReloadLink610" href="'+esc(url610)+'" target="_top" style="font-size:12px;color:var(--muted,#8c96a8)">Se o botão não responder, abra o dashboard por este link</a>':'');
     document.body.appendChild(o);
     var go=$('updReloadGo610'); if(go){ go.onclick=function(){ if(_conclusao610&&_conclusao610.timerAuto610)clearTimeout(_conclusao610.timerAuto610); navegarTopo610_(true); }; try{ go.focus(); }catch(eGo610){} }
-    var ag=$('updReloadWait610'); if(ag){ ag.onclick=function(){ estadoConclusao610_('aguardando','Confirmando que a versão nova já está no ar…'); sondar610_(0); }; }
+    var ag=$('updReloadWait610'); if(ag){ ag.onclick=function(){ estadoConclusao610_('aguardando','A atualização finalizada.'); sondar610_(0); }; }
     sondar610_(0);
   }
   function recarregarDashboard560_(){

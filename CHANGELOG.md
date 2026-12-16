@@ -1,3 +1,7 @@
+## 4.6.31 — Tela de atualização mais simples
+
+- A tela que aparece ao terminar de atualizar ficou mais simples: ela só avisa que a atualização finalizou, com o botão para recarregar o dashboard.
+
 ## 4.6.30 — Aviso de automação sem repetição de hora em hora
 
 - Correção importante: o aviso de automação com problema não repete mais de hora em hora. Ele chega uma vez e só volta a avisar se a falha mudar ou depois de alguns dias.
