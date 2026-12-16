@@ -1,9 +1,9 @@
 {
-  "version": "4.5.96",
-  "libraryVersion": 3,
+  "version": "4.5.98",
+  "libraryVersion": 5,
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
   "loaderFingerprint": "29b21381a885898281369090d7fb5a68ddea14972c282c749e19cc6525029be8",
-  "libraryHash": "eecb0a5249838c4f9eddfed4bc38f572acac0c34f9c42551e1ff4d5b45d21bef",
+  "libraryHash": "e8c81f755bf9a50435914b8e4f433a60a3d2ceee1705cac50373b19104745034",
   "notes": "Atualização automática com um clique, aviso de compartilhamento e gráfico de compras e vendas por mês.",
   "publishedAt": ""
 }
