@@ -1,9 +1,9 @@
 {
-  "version": "4.6.16",
-  "libraryVersion": 23,
+  "version": "4.6.18",
+  "libraryVersion": 25,
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
   "loaderFingerprint": "f9817cc1741e8cd7d4e9530803369c1821dd98341c2975539deb9c21fd0b45d5",
-  "libraryHash": "c5a27845f2a7368188e0fe054bb20177bf564744002628d1142211b069b79f47",
-  "notes": "4.6.16: consolidado 546-547 sobre a 4.6.15 (regua compacta permanente, botao Excluir ciclo sem sobrepor a data)",
+  "libraryHash": "ad779cf199ad62cb559e98b0c5479d1ffa07479b56a66d3b6b421f4f64c900a3",
+  "notes": "4.6.18: consolidado 548-552 sobre a 4.6.16 (conferencia da atualizacao por polling sem desistir por tempo, janela no tema do dashboard, tipografia unica nas Configuracoes, botoes do Sobre em uma linha com texto completo sem reticencias)",
   "publishedAt": ""
 }
