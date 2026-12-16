@@ -504,6 +504,8 @@
     .upgrade-note{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:9px 11px;font-size:9px;line-height:1.5;color:var(--soft)}
     .upgrade-note a{color:var(--btc);text-decoration:none}
     .upgrade-available{border:1px solid color-mix(in srgb,var(--btc) 30%,transparent);background:color-mix(in srgb,var(--btc) 6%,transparent);border-radius:12px;padding:12px 14px}
+    .auto-card608{padding:16px 18px}.auto-card608 h4{margin:0 0 10px}.auto-card608 .nt-row{padding:14px 16px;gap:14px;border:1px solid var(--border);background:var(--surface-2,#151a24);border-radius:12px}.auto-card608 .nt-info em{line-height:1.5;margin-top:3px}
+    @media(max-width:640px){.auto-card608{padding:14px}.auto-card608 .nt-row{padding:12px 14px;gap:12px}}
     .upgrade-available h4{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--btc);margin:0 0 6px}
     .upgrade-available .backup-row{margin-top:9px}
     .upgrade-available .primary-btn{padding:8px 11px;font-size:10px}
@@ -10487,6 +10489,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.28',d:'16/12',t:'Caixa da atualização automática mais confortável de ler',b:['A caixa da atualização automática ganhou respiro interno: o texto não fica mais encostado nas bordas e a explicação ficou mais simples.']},
     {v:'4.6.27',d:'16/12',t:'Chavinha da atualização automática sempre visível',b:['A chavinha da atualização automática agora aparece sempre em Configurações → Atualizações, mesmo quando você já está na última versão: ligue ou desligue quando quiser.']},
     {v:'4.6.26',d:'16/12',t:'Atualização de madrugada e botão Atualizar corrigido',b:['Com a atualização automática ligada, o dashboard se atualiza sozinho de madrugada para a versão nova — sem você precisar clicar. Se algo falhar, ele volta sozinho para a versão anterior.','Correção importante: o botão Atualizar agora de quem já usa o modelo novo (SLCore) podia mostrar o erro "Não consegui obter o endereço do atualizador". Agora ele abre o atualizador normalmente.','Ao verificar atualizações e encontrar uma versão nova, a faixa no topo do dashboard aparece na hora.']},
     {v:'4.6.25',d:'16/12',t:'Aviso de falha que volta após a recuperação e dados isolados por usuário',b:['Correção importante: se uma automação falhar, voltar a funcionar e falhar de novo, o aviso chega na hora — antes, uma falha repetida logo depois da recuperação podia ficar sem aviso.','A conferência de segurança e o status das automações agora ficam totalmente isolados por usuário no modelo novo (SLCore): o resultado de um usuário nunca aparece para outro.']},
@@ -12905,8 +12908,8 @@ let _settingsPrefetched = false;
   // 508: chavinha da atualização automática (padrão Notificações).
   function cartaoAutoUpdate508_(r){
     const au=(r&&r.autoUpdate508)||{};const migrado=!!au.migrado;const ligado=migrado?au.ativo!==false:false;
-    const desc=!migrado?'Desligada. Ligue para ativar: você autoriza uma vez e, de madrugada, o dashboard se atualiza sozinho para a versão nova. Seus dados não são tocados.':(ligado?'Ligada. De madrugada, o dashboard se atualiza sozinho para a versão nova, sem você precisar clicar. Se algo falhar, ele volta sozinho para a versão anterior.':'Desligada. Nada atualiza sozinho; quando houver versão nova, você atualiza pelo botão Atualizar agora aqui embaixo.');
-    return '<div class="upgrade-available" style="margin-top:14px"><h4>Atualização automática</h4><label class="nt-row" for="autoUpdate508Tg"><span class="nt-info"><b>'+(ligado?'Ativada':'Desativada')+'</b><em>'+desc+'</em></span><input type="checkbox" class="nt-sw" id="autoUpdate508Tg"'+(ligado?' checked':'')+' onchange="alternarAutoUpdate508_(this)"><span class="nt-track"></span></label></div>';
+    const desc=!migrado?'Desligada. Ligue para ativar: você autoriza uma vez e as atualizações automáticas serão executadas durante a madrugada, sem a necessidade de intervenção do usuário. Seus dados não são tocados.':(ligado?'Atualizações automáticas serão executadas durante a madrugada, sem a necessidade de intervenção do usuário. Se algo falhar, o dashboard volta sozinho para a versão anterior.':'Desligada. Nada atualiza sozinho; quando houver versão nova, você atualiza pelo botão Atualizar agora aqui embaixo.');
+    return '<div class="upgrade-available auto-card608" style="margin-top:14px"><h4>Atualização automática</h4><label class="nt-row" for="autoUpdate508Tg"><span class="nt-info"><b>'+(ligado?'Ativada':'Desativada')+'</b><em>'+desc+'</em></span><input type="checkbox" class="nt-sw" id="autoUpdate508Tg"'+(ligado?' checked':'')+' onchange="alternarAutoUpdate508_(this)"><span class="nt-track"></span></label></div>';
   }
   function alternarAutoUpdate508_(el){
     const r=_upgradeCache||_upgradeInfo230||{};const migrado=!!(r.autoUpdate508&&r.autoUpdate508.migrado);

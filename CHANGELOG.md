@@ -1,3 +1,7 @@
+## 4.6.28 — Caixa da atualização automática mais confortável de ler
+
+- A caixa da atualização automática ganhou respiro interno: o texto não fica mais encostado nas bordas e a explicação ficou mais simples.
+
 ## 4.6.27 — Chavinha da atualização automática sempre visível
 
 - A chavinha da atualização automática agora aparece sempre em Configurações → Atualizações, mesmo quando você já está na última versão: ligue ou desligue quando quiser.

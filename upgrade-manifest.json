@@ -1,9 +1,9 @@
 {
-  "version": "4.6.27",
-  "libraryVersion": 34,
+  "version": "4.6.28",
+  "libraryVersion": 35,
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
   "loaderFingerprint": "be5defa44d82e298d27953d3ae6850a8e7e329db80d789e84ee181ce8aeb30b6",
-  "libraryHash": "b9be83edb2e2914654872d6384d67fa829cb7405639731603cb2298892bfaa0d",
-  "notes": "A chavinha da atualização automática agora aparece sempre em Configurações → Atualizações, mesmo quando você já está na última versão: ligue ou desligue quando quiser.",
+  "libraryHash": "028675b0f0796fbce6a27dcd00ae084968ebf5260df4a1ac39bd8f6d086cebf4",
+  "notes": "A caixa da atualização automática ganhou respiro interno: o texto não fica mais encostado nas bordas e a explicação ficou mais simples.",
   "publishedAt": "2026-12-16"
 }
