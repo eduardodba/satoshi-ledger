@@ -1,9 +1,9 @@
 {
-  "version": "4.6.20",
-  "libraryVersion": 27,
+  "version": "4.6.22",
+  "libraryVersion": 29,
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "loaderFingerprint": "c41e1f9ccdbb1aae29ca19c99aedf98933eed980e42bb481324eb555416b87c5",
-  "libraryHash": "3ea2586183cd5b5965d8f5b5087157608d1b3d62e0da3198dfe5392434658595",
-  "notes": "4.6.20: correcoes 553-559 (fingerprint do loader alinhado dos dois lados; janela de atualizacao na fonte do dashboard; historico mensal sem zoom; SyntaxError do card mensal corrigido; ajuste BTC so com a tag; sem ponto solto apos USDT; fonte padronizada no formulario e em Movimentacoes)",
-  "publishedAt": ""
+  "loaderFingerprint": "8673b1daaf7b8ae70aef27c1066e76997b8f9bf3650aa9453c5769f77fb646d9",
+  "libraryHash": "4a84f56360115f54590717f0d6f69b40fcbc924551eabf08f82ed9332e45c554",
+  "notes": "4.6.22 (pin 29; o pin 28 e a 4.6.21 nunca foram publicados — quem esta na 4.6.20 recebe tudo de uma vez): 560-564 meses distribuidos no eixo X, cotacao 120s sem redesenhar, recarregamento pos-update direto, aba Atualizacoes le o pin real, mensagem de cambio nao desloca o campo Valor; 565 abas de Configuracoes inteiras no celular; 566 parcial Aave nao ressuscita BTC vendido (com reparo automatico); 567 backup/restauracao completos; 568 seguranca sem falso 'Somente eu'; 569 Desfazer visivel na aba Atualizacoes no modelo sem versoes; 570 atualizacao confere o acesso antes de trocar o endereco; 571 Novidades leem o CHANGELOG real; 574 rotulo final da miniatura inteiro; 575 recorte de 30 dias com mais datas no eixo; 576 bolinha manda mais que a regua; 573 mensagem especifica para valor com letras e parser de numero igual no cliente e no servidor; 577 verificacao de atualizacoes degrada sem quebrar com o GitHub fora (ok:false + fallback manifesto/cache/embutido); 579 espacamento minimo garantido entre rotulos do eixo X (primeiros meses nao encostam no grafico inline)",
+  "publishedAt": "2026-12-16"
 }
