@@ -1,9 +1,9 @@
 {
-  "libraryHash": "0ef676c574de25358d67b401b2a55bb2951b206fb528bdb79d7bdc07b37a6c79",
+  "libraryHash": "0fbfc2454647ea8abe95af6ceb3c09a785597b295707f22cefb7d36bd89d4ccc",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 37,
+  "libraryVersion": 38,
   "loaderFingerprint": "be5defa44d82e298d27953d3ae6850a8e7e329db80d789e84ee181ce8aeb30b6",
-  "notes": "O aviso de automação com problema não repete mais de hora em hora. Ele chega uma vez e só volta a avisar se a falha mudar ou depois de alguns dias.",
+  "notes": "A tela que aparece ao terminar de atualizar ficou mais simples: ela só avisa que a atualização finalizou, com o botão para recarregar o dashboard.",
   "publishedAt": "2026-12-16",
-  "version": "4.6.30"
+  "version": "4.6.31"
 }
