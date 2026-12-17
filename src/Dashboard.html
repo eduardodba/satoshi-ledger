@@ -10540,6 +10540,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.35',t:'Detecção de versão nova mais confiável',b:['A conferência de versão nova ficou mais confiável: o dashboard lê o manifesto público do jeito certo e mantém o atualizador como caminho de reserva.','Em Automações, o cartão da atualização automática agora deixa claro que a verificação acontece a cada 15 minutos e que a madrugada é a rede de segurança.']},
     {v:'4.6.34',t:'Madrugada que conclui (e avisa quando não conclui)',b:['A atualização automática de madrugada foi corrigida: ela localiza a publicação do dashboard do jeito certo antes de trocar a versão, espera a propagação com paciência e, quando o projeto do Google não permite a troca direta, usa o atualizador hospedado — tudo sem clique.','Se a madrugada não concluir, o dashboard agora mostra o motivo em linguagem simples na próxima abertura, com o botão Atualizar agora — nada falha em silêncio.','Com a chavinha ligada, a atualização não espera mais a madrugada: o dashboard verifica a cada 15 minutos e aplica a versão nova assim que ela sair. A madrugada continua como rede de segurança, no horário que você escolher.']},
 {v:'4.6.33',d:'16/12',t:'Automações editáveis e faixas renovadas',b:['Em Configurações → Automações, cada gatilho ganhou botão Editar (horário e frequência) e chavinha para ligar e desligar.','As faixas de nova versão e de compartilhamento ganharam visual novo, com selo e textos mais claros — e agora as duas podem aparecer juntas, uma abaixo da outra, cada uma com seu Adiar 24h. Desligar um alerta em Notificações esconde a faixa dele na hora; religar traz de volta se a condição ainda existir.','O histórico de automações dos últimos 2 dias abre pelo botão Ver histórico.','Os meses da rentabilidade ficaram mais legíveis e as telas ganharam mais respiro.']},
     {v:'4.6.32',d:'16/12',t:'Links do GitHub no endereço atual',b:['Os links para o GitHub passaram a apontar para o endereço atual do projeto.']},
@@ -13417,7 +13418,7 @@ function renderUpgradeAlert633_(r,manual633){
     const card600 = a600.migrado ? ('<div class="auto-job" data-job627="atualizacao600">' +
       '<span class="auto-light ' + (a600.ativo && a600.triggerOk ? 'green' : 'off') + '"></span>' +
       '<div class="auto-info"><b>Atualização automática</b>' +
-        '<em>agenda: Diário · ' + ('0' + Number(a600.hora || 3)).slice(-2) + ':' + ('0' + Number(a600.minuto || 0)).slice(-2) + ' · atualiza sozinho, com backup e volta automática se algo falhar.</em></div>' +
+        '<em>verifica a cada 15 minutos e aplica assim que uma versão nova sair · madrugada às ' + ('0' + Number(a600.hora || 3)).slice(-2) + ':' + ('0' + Number(a600.minuto || 0)).slice(-2) + ' como rede de segurança, com backup e volta automática se algo falhar.</em></div>' +
       '<span class="auto-status ' + (a600.ativo ? 'green' : 'off') + '">' + (a600.ativo ? 'Ativo' : 'Desligado') + '</span>' +
       '<div class="auto-job-acts">' +
         '<label class="auto-toggle" title="Ligar ou desligar a atualização automática"><input type="checkbox" class="nt-sw"' + (a600.ativo ? ' checked' : '') + ' onchange="alternarAtualizacao600UI(this)"><span class="nt-track"></span>' + (a600.ativo ? 'Ligado' : 'Desligado') + '</label>' +
@@ -13467,7 +13468,7 @@ function renderUpgradeAlert633_(r,manual633){
     return '<div class="ae-field"><label>Horário</label><input type="time" id="aeHora-atualizacao600" value="' + ('0' + Number(a.hora || 3)).slice(-2) + ':' + ('0' + Number(a.minuto || 0)).slice(-2) + '"></div>' +
       '<button type="button" class="auto-btn" onclick="salvarHora600UI(this)">Salvar agenda</button>' +
       '<button type="button" class="auto-btn" onclick="fecharEditor627_(\'atualizacao600\')">Cancelar</button>' +
-      '<span class="ae-hint">A atualização roda neste horário, sem aviso, com backup e volta automática.</span>';
+      '<span class="ae-hint">Este horário é a rede de segurança da madrugada. Com a atualização ligada, o dashboard também verifica a cada 15 minutos e aplica a versão nova assim que ela sair, com backup e volta automática.</span>';
   }
   function trocarUnidade627_(jobId){
     const u = $('aeUnidade-' + jobId), v = $('aeValor-' + jobId);

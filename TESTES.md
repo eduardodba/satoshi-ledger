@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 16/12/2026
-**Versão alvo:** 4.6.34
+**Versão alvo:** 4.6.35
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -604,3 +604,6 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 - [ ] Privacidade, acesso restrito e GitHub sem dado pessoal novo.
 - [ ] Backup conferido só quanto a existência/data/retenção — conteúdo não validado, conforme a regra.
 - [ ] Dados de teste restaurados, acesso temporário fechado e notificações de teste desligadas.
+| R-4.6.35-01 | P0 | Manifesto público sem credencial (F1) | Verificar atualizações com o manifesto público disponível | A versão nova é detectada pela fonte pública, sem erro de leitura |
+| R-4.6.35-02 | P0 | Reserva pelo atualizador (F1) | Simular indisponibilidade da fonte pública e verificar atualizações | A versão nova é detectada pela fonte reserva do atualizador |
+| R-4.6.35-03 | P1 | Texto das Automações (641) | Abrir Configurações → Automações e editar o horário da atualização automática | O cartão e a dica explicam a verificação a cada 15 minutos e a madrugada como rede de segurança |

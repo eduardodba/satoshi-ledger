@@ -1,3 +1,9 @@
+## 4.6.35 — Detecção de versão nova mais confiável
+
+- A conferência de versão nova ficou mais confiável: o dashboard lê o manifesto público do GitHub sem enviar credencial desnecessária, que fazia a leitura falhar, e mantém o atualizador como caminho de reserva.
+- Em Configurações → Automações, o cartão da atualização automática e a dica do editor de horário agora explicam a verificação a cada 15 minutos.
+- A madrugada continua como rede de segurança, no horário escolhido, com backup e volta automática se algo falhar.
+
 ## 4.6.34 — Madrugada que conclui (e avisa quando não conclui)
 
 - A atualização automática de madrugada foi corrigida: ela localiza a publicação do dashboard do jeito certo antes de trocar a versão, espera a propagação com paciência e, quando o projeto do Google não permite a troca direta, usa o atualizador hospedado — tudo sem clique.

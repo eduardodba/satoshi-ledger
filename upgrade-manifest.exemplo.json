@@ -1,9 +1,9 @@
 {
   "libraryHash": "<recalcular>",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 41,
+  "libraryVersion": 42,
   "loaderFingerprint": "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc",
-  "notes": "A atualização automática foi corrigida: com a chavinha ligada, o dashboard verifica a cada 15 minutos e aplica a versão nova assim que ela sair (a madrugada continua como rede de segurança); se não concluir, mostra o motivo em linguagem simples na próxima abertura.",
+  "notes": "A conferência de versão nova ficou mais confiável e o cartão da atualização automática explica a verificação a cada 15 minutos; a madrugada segue como rede de segurança.",
   "publishedAt": "",
-  "version": "4.6.34"
+  "version": "4.6.35"
 }
