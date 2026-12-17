@@ -604,6 +604,6 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 - [ ] Privacidade, acesso restrito e GitHub sem dado pessoal novo.
 - [ ] Backup conferido só quanto a existência/data/retenção — conteúdo não validado, conforme a regra.
 - [ ] Dados de teste restaurados, acesso temporário fechado e notificações de teste desligadas.
-| R-4.6.35-01 | P0 | Manifesto público sem credencial (F1) | Verificar atualizações com o manifesto público disponível | A versão nova é detectada pela fonte pública, sem erro de leitura |
-| R-4.6.35-02 | P0 | Reserva pelo atualizador (F1) | Simular indisponibilidade da fonte pública e verificar atualizações | A versão nova é detectada pela fonte reserva do atualizador |
-| R-4.6.35-03 | P1 | Texto das Automações (641) | Abrir Configurações → Automações e editar o horário da atualização automática | O cartão e a dica explicam a verificação a cada 15 minutos e a madrugada como rede de segurança |
+| R-4.6.35-01 | P0 | Validação da atualização automática | Com a chavinha ligada, aguardar até 15 minutos após a publicação, sem clicar em atualizar | O dashboard passa a mostrar a versão 4.6.35 sozinho, com os dados intactos |
+| R-4.6.35-02 | P0 | Nenhuma mudança de comportamento | Usar o dashboard normalmente (registrar compra, abrir gráficos, conferir saldos) | Tudo funciona como na 4.6.34; só o número da versão e esta nota mudaram |
+| R-4.6.35-03 | P1 | Voltar para a versão anterior | Em Atualizações, usar "Voltar para a versão 4.6.34" e depois atualizar de novo | A volta e a nova atualização concluem sem perda de dados |
