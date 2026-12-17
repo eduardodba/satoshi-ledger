@@ -1,3 +1,11 @@
+## 4.6.33 — Automações editáveis e faixas renovadas
+
+- Em Configurações → Automações, cada gatilho ganhou botão Editar para mudar horário e frequência, e uma chavinha para ligar e desligar — inclusive a atualização de madrugada.
+- O histórico das automações dos últimos 2 dias abre pelo botão Ver histórico.
+- As faixas de nova versão e de compartilhamento ganharam visual novo, com selo, textos mais claros e botões em pílula.
+- Os meses da rentabilidade mês a mês ficaram em branco no tema escuro, mais legíveis.
+- Notificações e a escolha de pasta do Drive ganharam mais respiro e organização.
+
 ## 4.6.32 — Links do GitHub no endereço atual
 
 - Os links para o GitHub (manifesto, releases, código e guia de atualização) passaram a apontar para o endereço atual do projeto.

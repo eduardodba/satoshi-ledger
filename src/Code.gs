@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.32',
+  VERSION: '4.6.33',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -579,51 +579,18 @@ function installTriggers_() {
       try { ScriptApp.deleteTrigger(trigger); } catch (e) {}
     }
   });
-
-  // Conjunto de handlers que JÁ têm trigger, para criação idempotente (não duplica).
-  var existing = {};
-  ScriptApp.getProjectTriggers().forEach(function (t) { existing[t.getHandlerFunction()] = true; });
-
-  // Cada criação é isolada: a falha de uma NÃO impede as demais (antes, uma exceção
-  // no meio deixava os triggers seguintes — ex.: sendWeeklyDcaAlert — sem serem criados).
+  // 627: instala conforme a agenda efetiva (config do usuario ou
+  // padrao). Job desligado nao ganha gatilho; cada criacao e
+  // isolada para uma falha nao impedir as demais.
   var created = [];
   var failed = [];
-  function ensureTrigger_(name, build) {
-    if (existing[name]) return;                 // idempotente: já existe, não recria
-    try { build(); created.push(name); }
-    catch (e) { failed.push(name + ': ' + e.message); }
-  }
-
-  ensureTrigger_('recordDailySnapshot', function () {
-    ScriptApp.newTrigger('recordDailySnapshot').timeBased().everyDays(1).atHour(21).create();
+  jobsEfetivos627_().forEach(function (job) {
+    try {
+      var antes = false;
+      ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === job.fn) antes = true; });
+      if (garantirGatilhoJob627_(job.id) && !antes) created.push(job.fn);
+    } catch (e) { failed.push(job.fn + ': ' + e.message); }
   });
-  ensureTrigger_('sendMonthlyReportIfNeeded', function () {
-    ScriptApp.newTrigger('sendMonthlyReportIfNeeded').timeBased().everyDays(1).atHour(22).create();
-  });
-  // DCA fixo: aporte da semana toda quarta às 13h.
-  ensureTrigger_('sendWeeklyDcaAlert', function () {
-    ScriptApp.newTrigger('sendWeeklyDcaAlert').timeBased().onWeekDay(ScriptApp.WeekDay.WEDNESDAY).atHour(13).create();
-  });
-  ensureTrigger_('sendAaveLoanAlert', function () {
-    ScriptApp.newTrigger('sendAaveLoanAlert').timeBased().everyHours(1).create();
-  });
-  ensureTrigger_('sendWeeklySummary', function () {
-    ScriptApp.newTrigger('sendWeeklySummary').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(20).create();
-  });
-  // Aquece o cache do halving a cada 15 min: a janela do DCA usa a estimativa
-  // ao vivo, mas a carga do dashboard continua instantânea (cache/fallback + selo).
-  ensureTrigger_('aquecerHalving', function () {
-    ScriptApp.newTrigger('aquecerHalving').timeBased().everyMinutes(15).create();
-  });
-  garantirTriggerAquecerDashboard_();
-  ensureTrigger_('accrualAaveDebt', function () {
-    ScriptApp.newTrigger('accrualAaveDebt').timeBased().everyHours(1).create();
-  });
-  ensureTrigger_('monitorAutomacoes', function () {
-    ScriptApp.newTrigger('monitorAutomacoes').timeBased().everyHours(1).create();
-  });
-  // Caixa especial é manual (botões no card) — sem trigger de rebalanceamento.
-
   if (failed.length) {
     console.warn('installTriggers_: falha ao criar ' + failed.join(' | '));
   }
@@ -3712,43 +3679,10 @@ function accrualAaveDebt() {
 }
 
 /** Garante o gatilho horário de juros da Aave em instalações existentes. */
-function garantirTriggerAaveDebt_() {
-  try {
-    var triggers = ScriptApp.getProjectTriggers();
-    for (var i = 0; i < triggers.length; i++) {
-      if (triggers[i].getHandlerFunction() === 'accrualAaveDebt') return false;
-    }
-    ScriptApp.newTrigger('accrualAaveDebt').timeBased().everyHours(1).create();
-    return true;
-  } catch (e) {
-    console.warn('Não consegui instalar o trigger de juros da Aave: ' + e.message);
-    return false;
-  }
-}
+function garantirTriggerAaveDebt_() { return garantirGatilhoJob627_('aaveDebt'); }
 
-/** Garante o monitor de automações em instalações existentes (a cada hora). */
-function garantirTriggerMonitor_() {
-  try {
-    var props = props_();
-    var triggers = ScriptApp.getProjectTriggers();
-    var encontrados = [];
-    for (var i = 0; i < triggers.length; i++) {
-      if (triggers[i].getHandlerFunction() === 'monitorAutomacoes') encontrados.push(triggers[i]);
-    }
-    if (encontrados.length === 1 && props.getProperty('MONITOR_TRIGGER_HOURLY') === '1') return false;
-    var falhaDelete = false;
-    for (var j = 0; j < encontrados.length; j++) {
-      try { ScriptApp.deleteTrigger(encontrados[j]); } catch (eDel) { falhaDelete = true; }
-    }
-    if (falhaDelete) { console.warn('Não consegui remover gatilho antigo do monitor; tentarei de novo.'); return false; }
-    ScriptApp.newTrigger('monitorAutomacoes').timeBased().everyHours(1).create();
-    props.setProperty('MONITOR_TRIGGER_HOURLY', '1');
-    return true;
-  } catch (e) {
-    console.warn('Não consegui instalar o monitor de automações: ' + e.message);
-    return false;
-  }
-}
+/** Garante o monitor de automações (627: respeita agenda/ligar-desligar). */
+function garantirTriggerMonitor_() { return garantirGatilhoJob627_('monitor'); }
 
 /** Recebe segredos pelo painel e os armazena em Script Properties; nunca os devolve ao navegador. */
 function saveIntegrationSettings(settings) {
@@ -3816,6 +3750,203 @@ var AUTOMATION_JOBS = Object.freeze([
   { id: 'aaveDebt', nome: 'Juros Aave (coleta)', categoria: 'dados', fn: 'accrualAaveDebt', schedule: { type: 'hourly' }, scheduleText: 'A cada hora', expected: 1, warn: 2, red: 3, runNow: true, note: 'Acumula juros decorridos pela taxa pública USDT.' },
   { id: 'monitor', nome: 'Monitor de automações', categoria: 'dados', fn: 'monitorAutomacoes', schedule: { type: 'hourly' }, scheduleText: 'A cada hora', expected: 1, warn: 2, red: 3, runNow: false, note: 'Verifica os demais jobs.' }
 ]);
+/* 627: agenda editavel por gatilho (Configuracoes -> Automacoes).
+ * A config do usuario vive em AUTO_JOB_CONFIG (propriedades do
+ * projeto dele; no SLCore o write-back 591 persiste). Sem config,
+ * vale a agenda padrao acima. Desligar remove o gatilho real;
+ * editar recria o gatilho na nova agenda. O monitor so avalia
+ * jobs com gatilho instalado, entao job desligado nunca gera
+ * aviso de falha. */
+var AUTO_JOB_CONFIG_PROP_ = 'AUTO_JOB_CONFIG';
+var AUTO600_HORA_PROP_ = 'AUTO600_HORA';
+var MINUTOS_VALIDOS627_ = [1, 5, 10, 15, 30];
+var HORAS_VALIDAS627_ = [1, 2, 4, 6, 8, 12];
+
+function configGatilhos627_() {
+  try {
+    var raw = props_().getProperty(AUTO_JOB_CONFIG_PROP_);
+    var cfg = raw ? JSON.parse(raw) : {};
+    return (cfg && typeof cfg === 'object' && !Array.isArray(cfg)) ? cfg : {};
+  } catch (e) { return {}; }
+}
+
+function validarAgenda627_(base, s) {
+  s = s || {};
+  var tipoBase = (base && base.type) || 'hours';
+  function inteiro_(v, min, max, rotulo) {
+    var n = Number(v);
+    if (!isFinite(n) || Math.floor(n) !== n || n < min || n > max) throw new Error(rotulo + ' inválido.');
+    return n;
+  }
+  if (tipoBase === 'daily') {
+    return { type: 'daily', hour: inteiro_(s.hour, 0, 23, 'Horário'), minute: inteiro_(s.minute === undefined ? 0 : s.minute, 0, 59, 'Minuto') };
+  }
+  if (tipoBase === 'weekly') {
+    return { type: 'weekly', weekday: inteiro_(s.weekday, 0, 6, 'Dia da semana'), hour: inteiro_(s.hour, 0, 23, 'Horário'), minute: inteiro_(s.minute === undefined ? 0 : s.minute, 0, 59, 'Minuto') };
+  }
+  // Intervalo: minutos ou horas (limites reais do Apps Script).
+  if (s.type === 'minutes') {
+    var m = inteiro_(s.minutes, 1, 30, 'Intervalo');
+    if (MINUTOS_VALIDOS627_.indexOf(m) < 0) throw new Error('Intervalo em minutos deve ser 1, 5, 10, 15 ou 30.');
+    return { type: 'minutes', minutes: m };
+  }
+  var h = inteiro_(s.hours === undefined ? 1 : s.hours, 1, 12, 'Intervalo');
+  if (HORAS_VALIDAS627_.indexOf(h) < 0) throw new Error('Intervalo em horas deve ser 1, 2, 4, 6, 8 ou 12.');
+  return { type: 'hours', hours: h };
+}
+
+function limitesAgenda627_(s) {
+  if (s.type === 'minutes') { var e = s.minutes / 60; return { expected: e, warn: Math.max(0.5, e * 2), red: Math.max(1, e * 4) }; }
+  if (s.type === 'hours') return { expected: s.hours, warn: s.hours * 2, red: s.hours * 3 };
+  if (s.type === 'weekly') return { expected: 168, warn: 180, red: 192 };
+  return { expected: 24, warn: 30, red: 36 };
+}
+
+function agendaPadrao627_(j) {
+  var s = j.schedule || {};
+  if (s.type === 'hourly') return { type: 'hours', hours: 1 };
+  if (s.type === 'daily') return { type: 'daily', hour: s.hour, minute: s.minute || 0 };
+  if (s.type === 'weekly') return { type: 'weekly', weekday: s.weekday, hour: s.hour, minute: s.minute || 0 };
+  if (s.type === 'minutes') return { type: 'minutes', minutes: s.minutes };
+  if (s.type === 'hours') return { type: 'hours', hours: s.hours };
+  return { type: 'hours', hours: 1 };
+}
+
+function jobsEfetivos627_() {
+  var cfg = configGatilhos627_();
+  var warmOff = false;
+  try { warmOff = props_().getProperty('DASH_WARM_OFF') === '1'; } catch (e) {}
+  return AUTOMATION_JOBS.map(function (j) {
+    var c = cfg[j.id] || {};
+    var schedule = agendaPadrao627_(j);
+    if (c.schedule) { try { schedule = validarAgenda627_(j.schedule, c.schedule); } catch (eV) {} }
+    var enabled = c.enabled !== false;
+    if (j.id === 'aquecimento' && c.enabled === undefined && warmOff) enabled = false;
+    var lim = limitesAgenda627_(schedule);
+    var out = {};
+    Object.keys(j).forEach(function (k) { out[k] = j[k]; });
+    out.schedule = schedule;
+    out.expected = lim.expected; out.warn = lim.warn; out.red = lim.red;
+    out.enabled627 = enabled;
+    return out;
+  });
+}
+
+function jobEfetivo627_(jobId) {
+  var jobs = jobsEfetivos627_();
+  for (var i = 0; i < jobs.length; i++) if (jobs[i].id === jobId) return jobs[i];
+  return null;
+}
+
+function criarTrigger627_(fn, s) {
+  var b = ScriptApp.newTrigger(fn).timeBased();
+  if (s.type === 'minutes') b.everyMinutes(s.minutes);
+  else if (s.type === 'hours') b.everyHours(s.hours);
+  else if (s.type === 'weekly') {
+    var dias = [ScriptApp.WeekDay.SUNDAY, ScriptApp.WeekDay.MONDAY, ScriptApp.WeekDay.TUESDAY, ScriptApp.WeekDay.WEDNESDAY, ScriptApp.WeekDay.THURSDAY, ScriptApp.WeekDay.FRIDAY, ScriptApp.WeekDay.SATURDAY];
+    b.onWeekDay(dias[s.weekday]).atHour(s.hour).nearMinute(s.minute || 0);
+  } else b.everyDays(1).atHour(s.hour).nearMinute(s.minute || 0);
+  b.create();
+}
+
+function apagarTriggersFn627_(fn) {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === fn) { try { ScriptApp.deleteTrigger(t); } catch (e) {} }
+  });
+}
+
+/** Recria o gatilho do job na agenda efetiva (ou remove, se desligado). */
+function aplicarGatilho627_(job) {
+  apagarTriggersFn627_(job.fn);
+  if (job.id === 'aquecimento') apagarTriggersFn627_('aquecerDashboardMadrugada');
+  if (!job.enabled627) return { ok: true, ativo: false };
+  criarTrigger627_(job.fn, job.schedule);
+  return { ok: true, ativo: true };
+}
+
+/** Garante o gatilho se ausente; desligado garante ausencia. */
+function garantirGatilhoJob627_(jobId) {
+  try {
+    var job = jobEfetivo627_(jobId);
+    if (!job) return false;
+    var existe = false;
+    ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === job.fn) existe = true; });
+    if (!job.enabled627) { if (existe) apagarTriggersFn627_(job.fn); return false; }
+    if (existe) return false;
+    criarTrigger627_(job.fn, job.schedule);
+    return true;
+  } catch (e) {
+    console.warn('Gatilho ' + jobId + ': ' + e.message);
+    return false;
+  }
+}
+
+function salvarConfigGatilho627_(jobId, patch) {
+  var job = jobEfetivo627_(jobId);
+  if (!job) throw new Error('Automação não encontrada.');
+  var cfg = configGatilhos627_();
+  var atual = cfg[jobId] || {};
+  var novo = { enabled: atual.enabled !== false, schedule: atual.schedule || null };
+  if (patch && patch.enabled !== undefined) novo.enabled = patch.enabled === true;
+  if (patch && patch.schedule) novo.schedule = validarAgenda627_(job.schedule, patch.schedule);
+  if (!novo.schedule) delete novo.schedule;
+  cfg[jobId] = novo;
+  props_().setProperty(AUTO_JOB_CONFIG_PROP_, JSON.stringify(cfg));
+  if (jobId === 'aquecimento') {
+    try {
+      if (novo.enabled) props_().deleteProperty('DASH_WARM_OFF');
+      else props_().setProperty('DASH_WARM_OFF', '1');
+    } catch (eW) {}
+  }
+  var efetivo = jobEfetivo627_(jobId);
+  aplicarGatilho627_(efetivo);
+  try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eC) {}
+  return efetivo;
+}
+
+/** Liga/desliga um gatilho (chavinha da aba Automações). */
+function alternarGatilho(jobId, ativo) {
+  exigirDonoWeb_();
+  var efetivo = salvarConfigGatilho627_(String(jobId || ''), { enabled: ativo === true });
+  var aquecimento = null;
+  if (efetivo.id === 'aquecimento' && efetivo.enabled627) {
+    try { aquecimento = aquecerDashboard(true); } catch (eWarm) { aquecimento = { ok: false, detalhe: eWarm.message }; }
+  }
+  return { success: true, ativo: efetivo.enabled627, aquecimento: aquecimento, status: getAutomationStatus(true) };
+}
+
+/** Salva a nova agenda de um gatilho e recria o trigger real. */
+function salvarAgendaGatilho(jobId, agenda) {
+  exigirDonoWeb_();
+  var efetivo = salvarConfigGatilho627_(String(jobId || ''), { schedule: agenda || {} });
+  return { success: true, schedule: efetivo.schedule, status: getAutomationStatus(true) };
+}
+
+/** Horario da atualizacao de madrugada (600), editavel em Automacoes. */
+function hora600_627_() {
+  try {
+    var raw = props_().getProperty(AUTO600_HORA_PROP_);
+    var v = raw ? JSON.parse(raw) : null;
+    var h = v ? Number(v.h) : 3, m = v ? Number(v.m) : 17;
+    if (!(h >= 0 && h <= 23)) h = 3;
+    if (!(m >= 0 && m <= 59)) m = 17;
+    return { h: Math.floor(h), m: Math.floor(m) };
+  } catch (e) { return { h: 3, m: 17 }; }
+}
+
+function salvarHoraAtualizacao(hora, minuto) {
+  exigirDonoWeb_();
+  var h = Number(hora), m = Number(minuto);
+  if (!isFinite(h) || Math.floor(h) !== h || h < 0 || h > 23) throw new Error('Horário inválido.');
+  if (!isFinite(m) || Math.floor(m) !== m || m < 0 || m > 59) throw new Error('Minuto inválido.');
+  props_().setProperty(AUTO600_HORA_PROP_, JSON.stringify({ h: h, m: m }));
+  // Recria na hora nova: apaga e deixa o garantir recriar.
+  apagarTriggersFn627_(AUTO600_HANDLER_);
+  garantirGatilhoNoturno600_();
+  try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eC) {}
+  return { success: true, hora: h, minuto: m, status: getAutomationStatus(true) };
+}
+
 
 /** Garante a aba Execuções com um cabeçalho legível, mesmo em projetos antigos. */
 function ensureRunSheet_(ss) {
@@ -3938,12 +4069,12 @@ function proximaExecucao_(job, now) {
     return Utilities.formatDate(new Date(now.getTime() + Math.max(1, Number(s.minutes) || 15) * 60000), tz, 'dd/MM HH:mm');
   }
   if (s.type === 'daily') {
-    var d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), s.hour, 0, 0);
+    var d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), s.hour, s.minute || 0, 0);
     if (d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1);
     return Utilities.formatDate(d, tz, 'dd/MM HH:mm');
   }
   if (s.type === 'weekly') {
-    var w = new Date(now.getFullYear(), now.getMonth(), now.getDate(), s.hour, 0, 0);
+    var w = new Date(now.getFullYear(), now.getMonth(), now.getDate(), s.hour, s.minute || 0, 0);
     var diff = (s.weekday - w.getDay() + 7) % 7;
     w.setDate(w.getDate() + diff);
     if (w.getTime() <= now.getTime()) w.setDate(w.getDate() + 7);
@@ -3956,13 +4087,15 @@ function proximaExecucao_(job, now) {
 function scheduleTextJob_(job) {
   var s = job.schedule || {};
   var dias = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  if (s.type === 'minutes') return 'A cada ' + Number(s.minutes) + ' min';
+  if (s.type === 'hours') return Number(s.hours) === 1 ? 'A cada hora' : 'A cada ' + Number(s.hours) + ' horas';
   if (s.type === 'daily') {
-    var d = disparoJob_(s.hour);
-    var hh = d ? d.hhmm : ('0' + Number(s.hour)).slice(-2) + ':00';
+    var d = disparoJob_(s.hour, null, s.minute || 0);
+    var hh = d ? d.hhmm : ('0' + Number(s.hour)).slice(-2) + ':' + ('0' + Number(s.minute || 0)).slice(-2);
     return (job.id === 'monthly' ? 'Checagem diária · ' : 'Diário · ') + hh;
   }
   if (s.type === 'weekly') {
-    var w = disparoJob_(s.hour, s.weekday);
+    var w = disparoJob_(s.hour, s.weekday, s.minute || 0);
     if (w) return dias[w.weekday] + ' · ' + w.hhmm;
   }
   return job.scheduleText || '';
@@ -3987,7 +4120,7 @@ function statusDisparoPerdido_(job, now, last) {
     : { light: 'yellow', statusText: 'Atrasado', missedHours: missed };
 }
 
-function disparoJob_(horaScript, weekdayScript) {
+function disparoJob_(horaScript, weekdayScript, minutoScript) {
   try {
     var tzPlanilha = getTimeZone_() || 'America/Sao_Paulo';
     var tzScript = Session.getScriptTimeZone() || tzPlanilha;
@@ -3996,7 +4129,7 @@ function disparoJob_(horaScript, weekdayScript) {
       base.setDate(base.getDate() + ((Number(weekdayScript) - base.getDay() + 7) % 7));
     }
     var iso = Utilities.formatDate(base, tzScript, 'yyyy-MM-dd');
-    var disparo = Utilities.parseDate(iso + ' ' + ('0' + Number(horaScript)).slice(-2) + ':00:00', tzScript, 'yyyy-MM-dd HH:mm:ss');
+    var disparo = Utilities.parseDate(iso + ' ' + ('0' + Number(horaScript)).slice(-2) + ':' + ('0' + Number(minutoScript || 0)).slice(-2) + ':00', tzScript, 'yyyy-MM-dd HH:mm:ss');
     var hhmm = Utilities.formatDate(disparo, tzPlanilha, 'HH:mm');
     if (!/^\d{2}:\d{2}$/.test(hhmm)) return null;
     return { hhmm: hhmm, weekday: fromIsoDate_(Utilities.formatDate(disparo, tzPlanilha, 'yyyy-MM-dd')).getDay() };
@@ -4016,7 +4149,7 @@ function ultimoDisparoAgendado_(job, now) {
     if (s.type === 'weekly') base.setDate(base.getDate() - ((base.getDay() - Number(s.weekday || 0) + 7) % 7));
     var mk = function (d) {
       var iso = Utilities.formatDate(d, tzScript, 'yyyy-MM-dd');
-      return Utilities.parseDate(iso + ' ' + ('0' + Number(s.hour)).slice(-2) + ':00:00', tzScript, 'yyyy-MM-dd HH:mm:ss');
+      return Utilities.parseDate(iso + ' ' + ('0' + Number(s.hour)).slice(-2) + ':' + ('0' + Number(s.minute || 0)).slice(-2) + ':00', tzScript, 'yyyy-MM-dd HH:mm:ss');
     };
     var disparo = mk(base);
     if (disparo.getTime() > now.getTime()) {
@@ -4100,7 +4233,7 @@ function buildAutomationStatus_(force, internalToken) {
     try { props.setProperty(APP.PROPERTIES.AUTOMATION_LOG_STARTED_AT, logStartedAt); } catch (eLog) {}
   }
   var logAgeH = Math.max(0, (now.getTime() - new Date(logStartedAt).getTime()) / 3600000);
-  var jobs = AUTOMATION_JOBS.map(function (j) {
+  var jobs = jobsEfetivos627_().map(function (j) {
     var last = null, lastAlert = null;
     runs.forEach(function (r) {
       if (r.job !== j.id) return;
@@ -4230,7 +4363,7 @@ function buildAutomationStatus_(force, internalToken) {
     } else if (monthlyPendente && !avisoCanais_('monthly').algum) {
       monthlyPausado = true;
     }
-    var desligado = jobNotificacaoDesligado_(j.id) || (j.id === 'aquecimento' && props.getProperty('DASH_WARM_OFF') === '1');
+    var desligado = j.enabled627 === false || jobNotificacaoDesligado_(j.id) || (j.id === 'aquecimento' && props.getProperty('DASH_WARM_OFF') === '1');
     // 595: status do backup só pela última execução (ver helper).
     var stBackup595 = (j.id === 'backup') ? statusUltimaExecucao595_(last, falhasSeguidas, ageH, j.warn) : null;
     if (semDividaAave) {
@@ -4317,12 +4450,30 @@ function buildAutomationStatus_(force, internalToken) {
       last: last,
       lastAlert: lastAlert,
       disabled: desligado,
+      enabled: j.enabled627 !== false,
+      schedule: j.schedule,
+      editTipo: (j.schedule.type === 'daily' || j.schedule.type === 'weekly') ? j.schedule.type : 'intervalo',
       nextRun: (triggerOk && !desligado) ? (j.schedule&&j.schedule.type==='minutes'&&last?Utilities.formatDate(new Date(Math.max(now.getTime(),new Date(last.when).getTime()+Math.max(1,Number(j.schedule.minutes)||15)*60000)),getTimeZone_(),'dd/MM HH:mm'):proximaExecucao_(j, now)) : '',
       note: j.note || '',
       runNow: !!j.runNow
     };
   });
 
+  // 632: historico dos ultimos 2 dias para o botao Ver historico.
+  var limite2d = now.getTime() - 48 * 3600000;
+  var historico2d = runs.filter(function (r) { return new Date(r.when).getTime() >= limite2d; }).slice(-300).reverse().map(function (r) {
+    return {
+      when: r.when,
+      whenLabel: r.whenLabel,
+      tipo: r.tipo,
+      job: r.job,
+      jobNome: nomes[r.job] || r.job || 'Sistema',
+      status: r.status,
+      detalhe: r.detalhe,
+      canal: r.canal,
+      duracaoMs: r.duracaoMs
+    };
+  });
   var history = runs.slice(-20).reverse().map(function (r) {
     return {
       when: r.when,
@@ -4341,6 +4492,7 @@ function buildAutomationStatus_(force, internalToken) {
     success: true,
     jobs: jobs,
     history: history,
+    historico2d: historico2d,
     summary: {
       total: jobs.length,
       green: jobs.filter(function (j) { return j.light === 'green'; }).length,
@@ -4348,6 +4500,13 @@ function buildAutomationStatus_(force, internalToken) {
       red: jobs.filter(function (j) { return j.light === 'red'; }).length,
       off: jobs.filter(function (j) { return j.light === 'off'; }).length
     },
+    atualizacao600: (function () {
+      var hora600 = hora600_627_();
+      var trig600 = false;
+      try { ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === AUTO600_HANDLER_) trig600 = true; }); } catch (e600) {}
+      var mig600 = false; try { mig600 = !!migrado562_().migrado; } catch (eM600) {}
+      return { ativo: autoUpdate508_(), migrado: mig600, hora: hora600.h, minuto: hora600.m, triggerOk: trig600 };
+    })(),
     generatedAt: new Date().toISOString(),
     timezone: getTimeZone_(),
     logStartedAt: logStartedAt
@@ -4433,6 +4592,8 @@ function podeAvisarBackup595_(rec, agoraMs) {
 }
 
 function monitorAutomacoes_(forcarTeste) {
+  // 627: monitor desligado na aba Automacoes nao avalia nem avisa.
+  try { var jm627 = jobEfetivo627_('monitor'); if (jm627 && jm627.enabled627 === false && forcarTeste !== true) return { ok: true, skipped: true, disabled: true, message: 'Monitor de automações desligado.' }; } catch (eM627) {}
   // 614: defesa em profundidade — quem chama direto com o objeto
   // de evento do gatilho tambem cai em modo real; so true e teste.
   forcarTeste = forcarTeste === true;
@@ -6658,38 +6819,25 @@ function setAquecimentoAtivo(ativo) {
   var aquecimento = null;
   if (ligar) {
     try { p.deleteProperty('DASH_WARM_OFF'); } catch (e) {}
-    garantirTriggerAquecerDashboard_();
+    try { salvarConfigGatilho627_('aquecimento', { enabled: true }); } catch (eCfg) { garantirTriggerAquecerDashboard_(); }
     // 184: ligar ja aquece uma vez, para o status sair de "nunca
     // executou" na hora em vez de esperar o proximo disparo horario.
     try { aquecimento = aquecerDashboard(true); } catch (eWarm) { aquecimento = { ok: false, detalhe: eWarm.message }; }
   } else {
     try { p.setProperty('DASH_WARM_OFF', '1'); } catch (e) {}
-    try {
-      ScriptApp.getProjectTriggers().forEach(function (t) {
-        var fn = t.getHandlerFunction();
-        if (fn === 'aquecerDashboard' || fn === 'aquecerDashboardMadrugada') ScriptApp.deleteTrigger(t);
-      });
-    } catch (eT) {}
+    try { salvarConfigGatilho627_('aquecimento', { enabled: false }); } catch (eCfg2) {
+      try {
+        ScriptApp.getProjectTriggers().forEach(function (t) {
+          var fn = t.getHandlerFunction();
+          if (fn === 'aquecerDashboard' || fn === 'aquecerDashboardMadrugada') ScriptApp.deleteTrigger(t);
+        });
+      } catch (eT) {}
+    }
   }
   try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eC) {}
   return { success: true, ativo: ligar, aquecimento: aquecimento, status: getAutomationStatus(true) };
 }
-function garantirTriggerAquecerDashboard_() {
-  if (aquecimentoDesligado_()) return false;
-  try {
-    var temLeve = false;
-    ScriptApp.getProjectTriggers().forEach(function (t) {
-      if (t.getHandlerFunction() === 'aquecerDashboard') temLeve = true;
-      if (t.getHandlerFunction() === 'aquecerDashboardMadrugada') ScriptApp.deleteTrigger(t);
-    });
-    var criou = false;
-    if (!temLeve) { ScriptApp.newTrigger('aquecerDashboard').timeBased().everyHours(1).create(); criou = true; }
-    return criou;
-  } catch (e) {
-    console.warn('Nao consegui instalar o trigger de aquecimento: ' + e.message);
-    return false;
-  }
-}
+function garantirTriggerAquecerDashboard_() { return garantirGatilhoJob627_('aquecimento'); }
 function fxEfetivoDiario_(row) {
   var fx = cleanNumber_(row.fx);
   if (fx > 0) return fx;
@@ -12823,29 +12971,13 @@ function abrirPastaBackup() {
 
 /** Garante o gatilho de 15 min do halving em instalações que ainda não o têm. */
 function garantirTriggerHalving_() {
-  try {
-    var triggers = ScriptApp.getProjectTriggers();
-    for (var i = 0; i < triggers.length; i++) {
-      if (triggers[i].getHandlerFunction() === 'aquecerHalving') return false;
-    }
-    ScriptApp.newTrigger('aquecerHalving').timeBased().everyMinutes(15).create();
-    try { aquecerHalving(); } catch (eWarm) { console.warn('Aquecer halving inicial: ' + eWarm.message); }
-    return true;
-  } catch (e) {
-    console.warn('Não consegui instalar o trigger do halving: ' + e.message);
-    return false;
-  }
+  var criou = garantirGatilhoJob627_('halving');
+  if (criou) { try { aquecerHalving(); } catch (eWarm) { console.warn('Aquecer halving inicial: ' + eWarm.message); } }
+  return criou;
 }
 
-/** Garante o gatilho diário (03h). */
-function garantirTriggerBackup_() {
-  var triggers = ScriptApp.getProjectTriggers();
-  for (var i = 0; i < triggers.length; i++) {
-    if (triggers[i].getHandlerFunction() === 'backupDiario') return false;
-  }
-  ScriptApp.newTrigger('backupDiario').timeBased().atHour(3).everyDays(1).create();
-  return true;
-}
+/** Garante o gatilho de backup (627: agenda editavel). */
+function garantirTriggerBackup_() { return garantirGatilhoJob627_('backup'); }
 
 /** Lista backups (automáticos, pontuais e de segurança) de uma pasta. */
 function backupsDaPasta_(pasta) {
@@ -13646,7 +13778,9 @@ function garantirGatilhoNoturno600_() {
     var ligado = autoUpdate508_() && migrado562_().migrado;
     var existentes = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === AUTO600_HANDLER_; });
     if (ligado && !existentes.length) {
-      ScriptApp.newTrigger(AUTO600_HANDLER_).timeBased().everyDays(1).atHour(3).nearMinute(17).create();
+      var h600 = 3, m600 = 17;
+      try { var h600v = hora600_627_(); h600 = h600v.h; m600 = h600v.m; } catch (e600) {}
+      ScriptApp.newTrigger(AUTO600_HANDLER_).timeBased().everyDays(1).atHour(h600).nearMinute(m600).create();
     } else if (ligado && existentes.length > 1) {
       existentes.slice(1).forEach(function (t) { try { ScriptApp.deleteTrigger(t); } catch (eDup600) {} }); // 607: sem gatilhos duplicados
     } else if (!ligado) {

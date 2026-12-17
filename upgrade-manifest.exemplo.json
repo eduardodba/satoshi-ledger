@@ -1,9 +1,9 @@
 {
   "libraryHash": "<recalcular>",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 39,
+  "libraryVersion": 40,
   "loaderFingerprint": "be5defa44d82e298d27953d3ae6850a8e7e329db80d789e84ee181ce8aeb30b6",
-  "notes": "Os links para o GitHub passaram a apontar para o endereço atual do projeto.",
+  "notes": "Automações editáveis: mude horário e frequência de cada automação e ligue ou desligue pela tela. Faixas de aviso renovadas e histórico de 2 dias.",
   "publishedAt": "",
-  "version": "4.6.32"
+  "version": "4.6.33"
 }

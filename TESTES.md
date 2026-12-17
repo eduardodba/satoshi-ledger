@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 16/12/2026
-**Versão alvo:** 4.6.32
+**Versão alvo:** 4.6.33
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -205,6 +205,12 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.6.32-01 | P1 | Links do GitHub no endereço atual (622) | Abrir Sobre → Código que está rodando e clicar nos links (manifesto, release, código) | Todos abrem em github.com/eduardodba/satoshi-ledger, sem o nome antigo do repositório |
 | R-4.6.32-02 | P0 | Verificação de atualização pelo endereço novo (622) | Tocar em Verificar atualizações com uma versão nova publicada | A verificação encontra a versão nova pelo manifesto no endereço atual e a faixa aparece |
 | R-4.6.32-03 | P1 | Backup com código da versão (622) | Criar backup e conferir o pacote gerado | O backup conclui e o código de referência vem do endereço atual do repositório |
+| R-4.6.33-01 | P0 | Editar agenda de gatilho (627) | Em Automações, Editar o Snapshot diário para outro horário e salvar | O gatilho é recriado no novo horário; a agenda mostrada reflete o horário salvo |
+| R-4.6.33-02 | P0 | Ligar/desligar gatilho (627) | Desligar um gatilho pela chavinha e religar | Desligado some o gatilho e o status mostra Desligado sem aviso de falha; religado volta a executar |
+| R-4.6.33-03 | P1 | Histórico de 2 dias (632) | Tocar em Ver histórico em Automações | Aparecem as execuções dos últimos 2 dias com status e horário; tocar de novo recolhe |
+| R-4.6.33-04 | P1 | Faixas renovadas (630) | Com versão nova disponível e com compartilhamento de risco | As faixas mostram selo, título, linha de apoio e botões em pílula; Restringir agora leva à correção |
+| R-4.6.33-05 | P1 | Respiro e legibilidade (624/625/626/631) | Abrir Rentabilidade mensal, Atualizações e Notificações | Mês/ano em branco no tema escuro; subtítulo sem invadir o X; textos afastados das bordas |
+| R-4.6.33-06 | P1 | Modal de pasta do Drive (628) | Abrir Escolher pasta do Drive na aba Backup | Busca, lista com rolagem e campo de link alinhados; estados de carregando/vazio claros |
 | R-4.6.31-01 | P1 | Texto da tela de conclusão (619) | Atualizar pela página e observar a tela final | Título "Versão atualizada", texto só "A atualização finalizada.", botão "Recarregar o dashboard" e link de apoio; sem frase de confirmação quebrando linha |
 | R-4.6.31-02 | P1 | Timeout sem texto longo (619) | Simular confirmação demorada/que não responde após atualizar | A tela continua estável só com "A atualização finalizada.", botões Recarregar e Continuar aguardando e o link; sem página branca |
 | R-4.6.31-03 | P0 | Recarga automática preservada (619/610) | Atualizar e esperar sem clicar; depois repetir com a confirmação demorando | Com a versão nova no ar, o dashboard recarrega sozinho; esperando sem clicar, nunca cai em página branca |
