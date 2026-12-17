@@ -1,9 +1,9 @@
 {
-  "libraryHash": "34ce6cdef7ff9c060fddd8f680777384dd9a132fe42c79caec17adb80c0af322",
+  "libraryHash": "60133cdff82d5568ab66e6c6efe30ac9b511dc6d9e38768c2afa67edf1367bcc",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 42,
+  "libraryVersion": 43,
   "loaderFingerprint": "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc",
-  "notes": "Esta é uma versão de validação: ela não muda nenhum comportamento do dashboard.",
+  "notes": "A conferência de versão nova ficou mais confiável: o dashboard lê a lista pública de versões do jeito certo e mantém o atualizador hospedado como caminho de reserva.",
   "publishedAt": "2026-12-17",
-  "version": "4.6.35"
+  "version": "4.6.36"
 }
