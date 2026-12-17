@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 16/12/2026
-**Versão alvo:** 4.6.35
+**Versão alvo:** 4.6.36
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -604,6 +604,10 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 - [ ] Privacidade, acesso restrito e GitHub sem dado pessoal novo.
 - [ ] Backup conferido só quanto a existência/data/retenção — conteúdo não validado, conforme a regra.
 - [ ] Dados de teste restaurados, acesso temporário fechado e notificações de teste desligadas.
+| R-4.6.36-01 | P0 | Detecção pela fonte pública | Com uma versão nova publicada, abrir o dashboard e verificar atualizações | A versão nova é detectada pela fonte pública (manifesto), sem depender do atualizador |
+| R-4.6.36-02 | P0 | Detecção pela reserva | Repetir a verificação com a fonte pública indisponível | A versão nova é detectada pela reserva do atualizador |
+| R-4.6.36-03 | P1 | Textos de Automações | Abrir Configurações → Automações e o editor de horário da atualização automática | O cartão e a dica mencionam a verificação a cada 15 minutos e a madrugada como rede de segurança |
+| R-4.6.36-04 | P0 | Restore preserva as datas | Restaurar um backup e conferir as datas das movimentações (inclusive em planilha com fuso diferente do Brasil) | Todas as datas voltam exatamente como estavam no backup, sem mudar o dia |
 | R-4.6.35-01 | P0 | Validação da atualização automática | Com a chavinha ligada, aguardar até 15 minutos após a publicação, sem clicar em atualizar | O dashboard passa a mostrar a versão 4.6.35 sozinho, com os dados intactos |
 | R-4.6.35-02 | P0 | Nenhuma mudança de comportamento | Usar o dashboard normalmente (registrar compra, abrir gráficos, conferir saldos) | Tudo funciona como na 4.6.34; só o número da versão e esta nota mudaram |
 | R-4.6.35-03 | P1 | Voltar para a versão anterior | Em Atualizações, usar "Voltar para a versão 4.6.34" e depois atualizar de novo | A volta e a nova atualização concluem sem perda de dados |

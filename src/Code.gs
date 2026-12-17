@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.35',
+  VERSION: '4.6.36',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -15061,18 +15061,59 @@ function abrirBackup() {
 /** Abas que o restore pode tocar. O resto nunca é sobrescrito. */
 var RESTORE_ABAS = Object.freeze(['Aportes', 'Histórico Diário', 'Histórico Mensal', 'Moedas', 'IRPF', 'Aave Histórico', 'Aave Dívida', 'Execuções']);
 
-/** Converte "2026-12-07T03:00:00.000Z" de volta para Date. */
-function reidratarData_(v) {
+/**
+ * 644: prepara uma data do backup para regravar na planilha.
+ * O backup guarda o instante em ISO UTC ("2026-12-07T03:00:00.000Z",
+ * vindo do JSON.stringify do Date de getValues). A conversão do
+ * Apps Script é assimétrica (provado em 2026-12-17 no host de teste,
+ * planilha America/Los_Angeles × script America/Sao_Paulo):
+ * setValues(Date) grava o serial da hora de parede do fuso da
+ * planilha, mas getValues devolve esse serial como instante UTC —
+ * o roundtrip deslocava cada data pelo offset do fuso da planilha
+ * (-8h no teste; o dia civil mudava em 202 células). A correção
+ * desloca o Date pelo offset do fuso da planilha (calculado no
+ * próprio instante, com segunda passada para bordas de horário de
+ * verão), de modo que o serial gravado seja exatamente o serial
+ * original — em qualquer fuso, preservando tipo Date e
+ * milissegundos (a coluna "criado em" usa ms na ordenação). Vale
+ * para backups antigos (ISO UTC no dados.json) e para o rollback
+ * (Date vindo de dadosDaPlanilha_). Células que não são data ISO
+ * passam intactas.
+ */
+function reidratarData_(v, tzPlanilha) {
   if (v === null || v === undefined) return v;
-  if (Object.prototype.toString.call(v) === '[object Date]') return v;
-  var str = String(v);
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(str)) return v;
-  var d = new Date(str);
-  return isNaN(d.getTime()) ? v : d;
+  var d = null;
+  if (Object.prototype.toString.call(v) === '[object Date]') {
+    d = v;
+  } else {
+    var str = String(v);
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(str)) return v;
+    d = new Date(str);
+    if (isNaN(d.getTime())) return v;
+  }
+  var tz = tzPlanilha || Session.getScriptTimeZone();
+  var alvo = d.getTime();
+  var corrigido = new Date(alvo - offset644_(d, tz));
+  var paredeCorrigida = paredeUtc644_(corrigido, tz);
+  if (paredeCorrigida !== alvo) {
+    corrigido = new Date(corrigido.getTime() + (alvo - paredeCorrigida));
+  }
+  return corrigido;
+}
+
+/** Hora de parede de um instante no fuso dado, expressa em ms UTC. */
+function paredeUtc644_(d, tz) {
+  var p = Utilities.formatDate(d, tz, 'yyyy-MM-dd HH:mm:ss').split(/[- :]/);
+  return Date.UTC(+p[0], +p[1] - 1, +p[2], +p[3], +p[4], +p[5]) + d.getMilliseconds();
+}
+
+/** Offset do fuso (parede − instante) no instante dado, em ms. */
+function offset644_(d, tz) {
+  return paredeUtc644_(d, tz) - d.getTime();
 }
 
 /**
- * Restaura um dia. Valida o zip antes, converte as datas de volta para Date,
+ * Restaura um dia. Valida o zip antes, regrava as datas na hora de parede original (644),
  * reaplica o formato e reconstrói os históricos.
  */
 function arquivoBackupValido_(arquivo, pasta) {
@@ -15103,10 +15144,11 @@ function aplicarRestoreAbas_(ss, dados) {
     if (aba.getMaxRows() < linhas) aba.insertRowsAfter(aba.getMaxRows(), linhas - aba.getMaxRows());
     if (aba.getMaxColumns() < colunas) aba.insertColumnsAfter(aba.getMaxColumns(), colunas - aba.getMaxColumns());
     aba.clear();
+    var tzPlanilha644 = ss.getSpreadsheetTimeZone();
     aba.getRange(1, 1, linhas, colunas).setValues(valores.map(function (l) {
       var linha = l.slice();
       while (linha.length < colunas) linha.push('');
-      return linha.map(reidratarData_);
+      return linha.map(function (celula) { return reidratarData_(celula, tzPlanilha644); });
     }));
     restauradas.push(nomeAba);
   });

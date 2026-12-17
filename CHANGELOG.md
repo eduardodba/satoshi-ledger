@@ -1,3 +1,10 @@
+## 4.6.36 — Detecção de versão nova mais confiável
+
+- A conferência de versão nova ficou mais confiável: o dashboard lê a lista pública de versões do jeito certo e mantém o atualizador hospedado como caminho de reserva.
+- Em Configurações → Automações, o cartão da atualização automática agora deixa claro que a verificação acontece a cada 15 minutos e que o horário da madrugada é a rede de segurança.
+- Os botões das telas de Automações e Atualizações ficaram mais fáceis de tocar no celular.
+- Restaurar um backup agora preserva as datas das movimentações exatamente como estavam, em qualquer fuso horário da planilha.
+
 ## 4.6.35 — Versão de validação da atualização automática
 
 - Esta é uma versão de validação: ela não muda nenhum comportamento do dashboard.

@@ -277,7 +277,7 @@
     .upd-lastcheck b{display:block;font-size:10.5px;font-weight:750;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
     @media(max-width:520px){.upd-versions{gap:7px}.upd-ver{padding:9px 7px}.upd-ver b{font-size:15px}.upd-arrow{font-size:13px}}.upd-notes-h{margin:14px 0 8px;font-size:8.5px;text-transform:uppercase;letter-spacing:.8px;font-weight:800;color:var(--muted)}.upd-notes-title{margin:0 0 6px;font-size:12px;font-weight:750;line-height:1.4}.upd-notes-list{margin:0 0 14px;padding-left:18px}.upd-notes-list li{margin:3px 0}
     .upd-update-btn{margin-top:14px}.upd-note{margin:14px 0 0}.upd-check-btn+.upd-note{margin-top:8px}
-    .upd-check-btn{width:100%;height:38px;justify-content:center;margin-top:14px}
+    .upd-check-btn{width:100%;height:40px;justify-content:center;margin-top:14px}
     @media(max-width:520px){.upd-meta{grid-template-columns:1fr}.upd-uptodate-card{padding:13px}}
     .upd-status.new{font-size:12px;font-weight:750;margin:0 0 14px;color:var(--btc,#f59e0b)}
     .sec-dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--soft)}
@@ -588,6 +588,7 @@
     .auto-hist-day{font-size:8.5px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);margin:12px 0 4px}
     .auto-hist-day:first-child{margin-top:0}
     @media(max-width:640px){.auto-job-acts{grid-column:1/-1}.auto-edit{grid-column:1/-1}}
+    @media(max-width:640px){.auto-btn{min-height:40px;padding:8px 12px}} /* 642: alvo de toque >=40px no mobile */
     .auto-job:last-child{border-bottom:0}
     .auto-light{width:8px;height:8px;border-radius:50%;margin-top:4px;flex:none}
     .auto-light.green{background:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 18%,transparent)}
@@ -10540,6 +10541,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.36',t:'Detecção de versão nova mais confiável',b:['A conferência de versão nova ficou mais confiável: o dashboard lê a lista pública de versões do jeito certo e mantém o atualizador como caminho de reserva.','Em Automações, o cartão da atualização automática agora deixa claro que a verificação acontece a cada 15 minutos e que a madrugada é a rede de segurança.','Os botões das telas de Automações e Atualizações ficaram mais fáceis de tocar no celular.','Restaurar um backup agora preserva as datas das movimentações exatamente como estavam, em qualquer fuso horário da planilha.']},
     {v:'4.6.35',t:'Versão de validação da atualização automática',b:['Esta é uma versão de validação: ela não muda nenhum comportamento do dashboard.','O objetivo é confirmar, na prática, que a atualização automática aplica a versão nova sozinha em até 15 minutos, com backup e volta automática se algo falhar.']},
     {v:'4.6.34',t:'Madrugada que conclui (e avisa quando não conclui)',b:['A atualização automática de madrugada foi corrigida: ela localiza a publicação do dashboard do jeito certo antes de trocar a versão, espera a propagação com paciência e, quando o projeto do Google não permite a troca direta, usa o atualizador hospedado — tudo sem clique.','Se a madrugada não concluir, o dashboard agora mostra o motivo em linguagem simples na próxima abertura, com o botão Atualizar agora — nada falha em silêncio.','Com a chavinha ligada, a atualização não espera mais a madrugada: o dashboard verifica a cada 15 minutos e aplica a versão nova assim que ela sair. A madrugada continua como rede de segurança, no horário que você escolher.']},
 {v:'4.6.33',d:'16/12',t:'Automações editáveis e faixas renovadas',b:['Em Configurações → Automações, cada gatilho ganhou botão Editar (horário e frequência) e chavinha para ligar e desligar.','As faixas de nova versão e de compartilhamento ganharam visual novo, com selo e textos mais claros — e agora as duas podem aparecer juntas, uma abaixo da outra, cada uma com seu Adiar 24h. Desligar um alerta em Notificações esconde a faixa dele na hora; religar traz de volta se a condição ainda existir.','O histórico de automações dos últimos 2 dias abre pelo botão Ver histórico.','Os meses da rentabilidade ficaram mais legíveis e as telas ganharam mais respiro.']},
@@ -13418,7 +13420,7 @@ function renderUpgradeAlert633_(r,manual633){
     const card600 = a600.migrado ? ('<div class="auto-job" data-job627="atualizacao600">' +
       '<span class="auto-light ' + (a600.ativo && a600.triggerOk ? 'green' : 'off') + '"></span>' +
       '<div class="auto-info"><b>Atualização automática</b>' +
-        '<em>agenda: Diário · ' + ('0' + Number(a600.hora || 3)).slice(-2) + ':' + ('0' + Number(a600.minuto || 0)).slice(-2) + ' · atualiza sozinho, com backup e volta automática se algo falhar.</em></div>' +
+        '<em>verifica a cada 15 minutos e aplica assim que uma versão nova sair · madrugada às ' + ('0' + Number(a600.hora || 3)).slice(-2) + ':' + ('0' + Number(a600.minuto || 0)).slice(-2) + ' como rede de segurança, com backup e volta automática se algo falhar.</em></div>' +
       '<span class="auto-status ' + (a600.ativo ? 'green' : 'off') + '">' + (a600.ativo ? 'Ativo' : 'Desligado') + '</span>' +
       '<div class="auto-job-acts">' +
         '<label class="auto-toggle" title="Ligar ou desligar a atualização automática"><input type="checkbox" class="nt-sw"' + (a600.ativo ? ' checked' : '') + ' onchange="alternarAtualizacao600UI(this)"><span class="nt-track"></span>' + (a600.ativo ? 'Ligado' : 'Desligado') + '</label>' +
@@ -13468,7 +13470,7 @@ function renderUpgradeAlert633_(r,manual633){
     return '<div class="ae-field"><label>Horário</label><input type="time" id="aeHora-atualizacao600" value="' + ('0' + Number(a.hora || 3)).slice(-2) + ':' + ('0' + Number(a.minuto || 0)).slice(-2) + '"></div>' +
       '<button type="button" class="auto-btn" onclick="salvarHora600UI(this)">Salvar agenda</button>' +
       '<button type="button" class="auto-btn" onclick="fecharEditor627_(\'atualizacao600\')">Cancelar</button>' +
-      '<span class="ae-hint">A atualização roda neste horário, sem aviso, com backup e volta automática.</span>';
+      '<span class="ae-hint">Este horário é a rede de segurança da madrugada. Com a atualização ligada, o dashboard também verifica a cada 15 minutos e aplica a versão nova assim que ela sair, com backup e volta automática.</span>';
   }
   function trocarUnidade627_(jobId){
     const u = $('aeUnidade-' + jobId), v = $('aeValor-' + jobId);
