@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 16/12/2026
-**Versão alvo:** 4.6.33
+**Versão alvo:** 4.6.34
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -205,6 +205,11 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.6.32-01 | P1 | Links do GitHub no endereço atual (622) | Abrir Sobre → Código que está rodando e clicar nos links (manifesto, release, código) | Todos abrem em github.com/eduardodba/satoshi-ledger, sem o nome antigo do repositório |
 | R-4.6.32-02 | P0 | Verificação de atualização pelo endereço novo (622) | Tocar em Verificar atualizações com uma versão nova publicada | A verificação encontra a versão nova pelo manifesto no endereço atual e a faixa aparece |
 | R-4.6.32-03 | P1 | Backup com código da versão (622) | Criar backup e conferir o pacote gerado | O backup conclui e o código de referência vem do endereço atual do repositório |
+| R-4.6.34-01 | P0 | Madrugada conclui sozinha (636) | Com a chavinha ligada e versão nova aprovada, deixar o gatilho da madrugada rodar sem nenhum clique | O dashboard acorda na versão nova (pin sobe), com backup antes e volta automática se a conferência falhar |
+| R-4.6.34-02 | P0 | Madrugada sem API no projeto (637) | Projeto do usuário sem a Apps Script API ligada no Google Cloud dele | A troca acontece pelo atualizador hospedado, sem exigir ajuste de Google Cloud do usuário |
+| R-4.6.34-03 | P0 | Falha da madrugada visível (638) | Forçar uma falha da atualização de madrugada e abrir o dashboard | A faixa mostra o motivo em linguagem simples com Atualizar agora; a aba Atualizações também registra a falha |
+| R-4.6.34-04 | P1 | Adiar da faixa de falha (638) | Tocar em Adiar 24h na faixa de falha e reabrir | A faixa some por 24h; uma falha nova volta a aparecer na hora |
+| R-4.6.34-05 | P0 | Atualiza assim que sair (640) | Com a chavinha ligada, publicar uma versão nova e esperar sem clicar | Em até 15 minutos o dashboard sobe sozinho para a versão nova; sem versão nova, nada é gravado |
 | R-4.6.33-01 | P0 | Editar agenda de gatilho (627) | Em Automações, Editar o Snapshot diário para outro horário e salvar | O gatilho é recriado no novo horário; a agenda mostrada reflete o horário salvo |
 | R-4.6.33-02 | P0 | Ligar/desligar gatilho (627) | Desligar um gatilho pela chavinha e religar | Desligado some o gatilho e o status mostra Desligado sem aviso de falha; religado volta a executar |
 | R-4.6.33-03 | P1 | Histórico de 2 dias (632) | Tocar em Ver histórico em Automações | Aparecem as execuções dos últimos 2 dias com status e horário; tocar de novo recolhe |

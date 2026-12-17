@@ -1,4 +1,11 @@
+## 4.6.34 — Madrugada que conclui (e avisa quando não conclui)
+
+- A atualização automática de madrugada foi corrigida: ela localiza a publicação do dashboard do jeito certo antes de trocar a versão, espera a propagação com paciência e, quando o projeto do Google não permite a troca direta, usa o atualizador hospedado — tudo sem clique.
+- Se a madrugada não concluir, o dashboard agora mostra o motivo em linguagem simples na próxima abertura, com o botão Atualizar agora — nada falha em silêncio.
+- Com a chavinha ligada, a atualização não espera mais a madrugada: o dashboard verifica a cada 15 minutos e aplica a versão nova assim que ela sair. A madrugada continua como rede de segurança, no horário que você escolher em Automações.
+
 ## 4.6.33 — Automações editáveis e faixas renovadas
+
 
 - Em Configurações → Automações, cada gatilho ganhou botão Editar para mudar horário e frequência, e uma chavinha para ligar e desligar — inclusive a atualização de madrugada.
 - O histórico das automações dos últimos 2 dias abre pelo botão Ver histórico.

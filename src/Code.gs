@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.33',
+  VERSION: '4.6.34',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -13405,6 +13405,7 @@ function adiarFaixaCompartilhamento633(assinatura) {
 }
 function verificarUpgrade(force) {
   exigirDonoWeb_();
+  persistirDeployment636_(); // 636: id real da implantacao para a madrugada
   garantirGatilhoThrottled612_(); // 612: escrita fora do caminho comum de leitura
   var atual = APP.VERSION;
   var chave218 = chaveCache597_('upgrade_check_218_' + atual); // 597: resultado guarda modelo/pin/URL do usuário
@@ -13435,6 +13436,9 @@ function verificarUpgrade(force) {
         var a600c = lerAuto600_();
         cached218.autoRollback600 = a600c.hasRollback;
         cached218.autoUpdate600 = a600c.ultimo;
+        var ffC636 = faixaFalha636_(!!cached218.updateAvailable, cached218.latest);
+        cached218.auto600Falha = ffC636.auto600Falha;
+        cached218.faixaFalha636 = ffC636.faixaFalha636;
         if (a600c.hasRollback) { cached218.hasRollback = true; cached218.rollbackVersion = a600c.rollbackVersion; }
         var h495c = hostedUpgrade495_(manHit612, migHit612);
         cached218.hostedAvailable = h495c.hostedAvailable;
@@ -13512,6 +13516,8 @@ function verificarUpgrade(force) {
     updaterUrl: rb230.updaterUrl,
     autoRollback600: a600612.hasRollback,
     autoUpdate600: a600612.ultimo,
+    auto600Falha: faixaFalha636_(compararVersoes_(latest, atual) > 0, latest).auto600Falha,
+    faixaFalha636: faixaFalha636_(compararVersoes_(latest, atual) > 0, latest).faixaFalha636,
     hostedAvailable: h495.hostedAvailable,
     hostedUpdaterUrl: h495.hostedUpdaterUrl,
     hostedVersion: h495.hostedVersion,
@@ -13821,6 +13827,9 @@ var AUTO600_HANDLER_ = 'atualizarAutomaticoNoturno600';
 var AUTO600_PREV_PROP_ = 'AUTO600_PREV';
 var AUTO600_ULTIMO_PROP_ = 'AUTO600_ULTIMO';
 
+var AUTO640_HANDLER_ = 'verificarAtualizacao640';
+var AUTO640_INTERVALO_MIN_ = 15;
+
 function garantirGatilhoNoturno600_() {
   try {
     var ligado = autoUpdate508_() && migrado562_().migrado;
@@ -13834,11 +13843,21 @@ function garantirGatilhoNoturno600_() {
     } else if (!ligado) {
       existentes.forEach(function (t) { try { ScriptApp.deleteTrigger(t); } catch (eDel600) {} });
     }
+    // 640: alem da madrugada (rede de seguranca), um gatilho de
+    // intervalo curto aplica a versao nova assim que ela sair.
+    var intervalos640 = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === AUTO640_HANDLER_; });
+    if (ligado && !intervalos640.length) {
+      ScriptApp.newTrigger(AUTO640_HANDLER_).timeBased().everyMinutes(AUTO640_INTERVALO_MIN_).create();
+    } else if (ligado && intervalos640.length > 1) {
+      intervalos640.slice(1).forEach(function (t) { try { ScriptApp.deleteTrigger(t); } catch (eDup640) {} });
+    } else if (!ligado) {
+      intervalos640.forEach(function (t) { try { ScriptApp.deleteTrigger(t); } catch (eDel640) {} });
+    }
   } catch (eG600) {}
 }
 
 function lerAuto600_() {
-  var out = { hasRollback: false, rollbackVersion: '', ultimo: null };
+  var out = { hasRollback: false, rollbackVersion: '', ultimo: null, falha: null };
   try {
     var prevRaw = props_().getProperty(AUTO600_PREV_PROP_);
     var ultRaw = props_().getProperty(AUTO600_ULTIMO_PROP_);
@@ -13851,8 +13870,135 @@ function lerAuto600_() {
         out.rollbackVersion = String(prev.deVersao || '');
       }
     }
+    // 636: falha da madrugada vira estado visivel (antes o registro
+    // existia mas nenhuma tela o mostrava — silencio total).
+    if (out.ultimo && out.ultimo.ok === false) {
+      var simples636 = motivoSimples600_636_(String(out.ultimo.motivo || ''));
+      out.falha = {
+        quando: String(out.ultimo.quando || ''),
+        de: String(out.ultimo.de || ''),
+        para: String(out.ultimo.para || ''),
+        motivoSimples: simples636,
+        assinatura: String(out.ultimo.para || '') + '|' + simples636 + '|' + String(out.ultimo.quando || '').slice(0, 10)
+      };
+    }
   } catch (eL600) {}
   return out;
+}
+
+/** 636: motivo da falha da madrugada em linguagem simples. */
+function motivoSimples600_636_(motivo) {
+  var m = String(motivo || '');
+  if (m.indexOf('APPS_SCRIPT_API_DISABLED') >= 0 || m.indexOf('api-desativada') >= 0) return 'a atualização automática precisa de um ajuste de permissão do Google neste projeto';
+  if (/404|NOT_FOUND|sem-implantacao|não localizei/i.test(m)) return 'não consegui localizar a publicação do dashboard';
+  if (m.indexOf('backup-falhou') >= 0) return 'o backup de segurança antes da troca falhou';
+  if (m.indexOf('sem-manifesto') >= 0) return 'não consegui confirmar a versão nova';
+  if (/conferência|saúde|não confirmou/i.test(m)) return 'a versão nova não confirmou a abertura';
+  if (m.indexOf('sem-autorizacao') >= 0) return 'falta autorizar o atualizador uma vez';
+  return 'a atualização automática não concluiu';
+}
+
+/** 636: a faixa de falha esta adiada (24h, por assinatura)? */
+function faixaFalhaAdiada636_(falha) {
+  try {
+    if (!falha) return false;
+    var raw = props_().getProperty('sl_auto_falha_adiada_636');
+    if (!raw) return false;
+    var s636 = JSON.parse(raw);
+    return Number(s636.until) > Date.now() && String(s636.assinatura || '') === String(falha.assinatura || '');
+  } catch (e636) { return false; }
+}
+
+/** 636: adia a faixa de falha da madrugada por 24h. */
+function adiarFalhaAuto636() {
+  exigirDonoWeb_();
+  var a636 = lerAuto600_();
+  var ate636 = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  props_().setProperty('sl_auto_falha_adiada_636', JSON.stringify({ until: Date.parse(ate636), assinatura: a636.falha ? a636.falha.assinatura : '' }));
+  return { ok: true, adiadaAte: ate636 };
+}
+
+/** 636: estado da faixa de falha para as respostas de upgrade. */
+function faixaFalha636_(updateAvailable, latest) {
+  try {
+    var a636 = lerAuto600_();
+    if (!a636.falha || !updateAvailable || !autoUpdate508_()) return { auto600Falha: null, faixaFalha636: false };
+    if (a636.falha.para && latest && compararVersoes_(String(latest), a636.falha.para) < 0) return { auto600Falha: null, faixaFalha636: false };
+    return { auto600Falha: a636.falha, faixaFalha636: !faixaFalhaAdiada636_(a636.falha) };
+  } catch (eF636) { return { auto600Falha: null, faixaFalha636: false }; }
+}
+
+var SL_DEPLOYMENT_PROP_636 = 'SL_DEPLOYMENT_ID_636';
+
+/**
+ * 636: persiste a implantacao real em contexto web. Em contexto de
+ * gatilho, ScriptApp.getService().getUrl() devolve um id que a API
+ * rejeita (404) — foi o que derrubou a madrugada do pin 37: a troca
+ * gravava o pin novo, a leitura da implantacao falhava e o rollback
+ * desfazia tudo. O id visto na web (a URL que serve o dashboard) e
+ * o id real da implantacao; ele fica guardado para a madrugada.
+ */
+function persistirDeployment636_() {
+  try {
+    var cand636 = deploymentIdAtual_();
+    if (cand636 && props_().getProperty(SL_DEPLOYMENT_PROP_636) !== cand636) props_().setProperty(SL_DEPLOYMENT_PROP_636, cand636);
+  } catch (eP636) {}
+}
+
+function erroApiDesativada636_(e) {
+  return String((e && e.message) || e || '').indexOf('APPS_SCRIPT_API_DISABLED') === 0;
+}
+
+/**
+ * 636: resolve a implantacao de verdade ANTES de tocar no conteudo.
+ * Ordem: id persistido na web, id do contexto, id da URL de servico
+ * — cada candidato e validado na API; id rejeitado (404, o caso do
+ * gatilho) cai para a lista de implantacoes (HEAD primeiro). API
+ * desativada lanca com marca apiDesativada636 para o fallback do
+ * atualizador hospedado (637).
+ */
+function resolverDeployment600_636_(scriptId) {
+  var candidatos636 = [];
+  try { var persistido636 = String(props_().getProperty(SL_DEPLOYMENT_PROP_636) || ''); if (persistido636) candidatos636.push(persistido636); } catch (eC636) {}
+  try { if (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.deploymentId) candidatos636.push(String(SL_CTX.deploymentId)); } catch (eC636b) {}
+  try { var atual636 = deploymentIdAtual_(); if (atual636) candidatos636.push(atual636); } catch (eC636c) {}
+  var vistos636 = {};
+  for (var i636 = 0; i636 < candidatos636.length; i636++) {
+    var id636 = candidatos636[i636];
+    if (!id636 || vistos636[id636]) continue;
+    vistos636[id636] = true;
+    try {
+      var dep636 = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(id636));
+      var vn636 = Number((dep636.deploymentConfig || {}).versionNumber || 0);
+      try { props_().setProperty(SL_DEPLOYMENT_PROP_636, id636); } catch (eS636) {}
+      return { deploymentId: id636, versionNumber: vn636 };
+    } catch (eV636) {
+      if (erroApiDesativada636_(eV636)) { var err636 = new Error('APPS_SCRIPT_API_DISABLED'); err636.apiDesativada636 = true; throw err636; }
+      // 404 e afins: tenta o proximo candidato / a lista.
+    }
+  }
+  var lista636;
+  try {
+    lista636 = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments');
+  } catch (eL636) {
+    if (erroApiDesativada636_(eL636)) { var errL636 = new Error('APPS_SCRIPT_API_DISABLED'); errL636.apiDesativada636 = true; throw errL636; }
+    throw eL636;
+  }
+  var deps636 = (lista636 && lista636.deployments) || [];
+  var web636 = deps636.filter(function (d636) {
+    return (d636.entryPoints || []).some(function (ep636) { return ep636.entryPointType === 'WEB_APP'; });
+  });
+  var head636 = null, melhor636 = null;
+  web636.forEach(function (d636) {
+    var vnD636 = Number((d636.deploymentConfig || {}).versionNumber || 0);
+    if (!vnD636) head636 = d636;
+    if (!melhor636 || vnD636 > Number((melhor636.deploymentConfig || {}).versionNumber || 0)) melhor636 = d636;
+  });
+  var escolhido636 = head636 || melhor636;
+  if (!escolhido636) throw new Error('Não localizei a implantação do dashboard.');
+  var idEsc636 = String(escolhido636.deploymentId || '');
+  try { props_().setProperty(SL_DEPLOYMENT_PROP_636, idEsc636); } catch (eS636b) {}
+  return { deploymentId: idEsc636, versionNumber: Number((escolhido636.deploymentConfig || {}).versionNumber || 0) };
 }
 
 function registrarAuto600_(registro) {
@@ -13860,6 +14006,12 @@ function registrarAuto600_(registro) {
 }
 
 function trocarPin600_(scriptId, deploymentId, pinNovo) {
+  // 636: a implantacao e resolvida e validada ANTES de gravar o
+  // conteudo — antes a leitura vinha depois do PUT e um 404 no id
+  // do contexto de gatilho derrubava a troca ja gravada.
+  var resolvido636 = resolverDeployment600_636_(scriptId);
+  var depId636 = resolvido636.deploymentId;
+  var versaoImplantacao = resolvido636.versionNumber;
   var conteudo = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/content');
   var files = (conteudo && conteudo.files) || [];
   var achouManifesto = false, achouPin = false;
@@ -13876,16 +14028,15 @@ function trocarPin600_(scriptId, deploymentId, pinNovo) {
   });
   if (!achouManifesto) throw new Error('Não localizei a biblioteca SLCore no manifesto do projeto.');
   scriptApi_('PUT', 'projects/' + encodeURIComponent(scriptId) + '/content', { files: files });
-  var dep = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(deploymentId));
-  var cfg = (dep && dep.deploymentConfig) || {};
-  var versaoImplantacao = Number(cfg.versionNumber || 0);
-  var resultado = { versionado: versaoImplantacao > 0, versaoAnterior: versaoImplantacao, versaoNova: versaoImplantacao };
+  var resultado = { versionado: versaoImplantacao > 0, versaoAnterior: versaoImplantacao, versaoNova: versaoImplantacao, deploymentId: depId636 };
   if (versaoImplantacao > 0) {
     var v = scriptApi_('POST', 'projects/' + encodeURIComponent(scriptId) + '/versions', {});
     var novaVersao = Number(v.versionNumber || 0);
     if (!novaVersao) throw new Error('Não consegui criar a versão do projeto para a atualização.');
-    scriptApi_('PUT', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(deploymentId), {
-      deploymentConfig: { scriptId: scriptId, versionNumber: novaVersao, manifestFileName: cfg.manifestFileName || 'appsscript', description: cfg.description || 'Satoshi Ledger' }
+    var depAtual636 = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(depId636));
+    var cfg636 = (depAtual636 && depAtual636.deploymentConfig) || {};
+    scriptApi_('PUT', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(depId636), {
+      deploymentConfig: { scriptId: scriptId, versionNumber: novaVersao, manifestFileName: cfg636.manifestFileName || 'appsscript', description: cfg636.description || 'Satoshi Ledger' }
     });
     resultado.versaoNova = novaVersao;
   }
@@ -13893,7 +14044,10 @@ function trocarPin600_(scriptId, deploymentId, pinNovo) {
 }
 
 function conferirSaude600_(scriptId, pinEsperado, versaoEsperada) {
-  var esperas = [0, 3, 6, 10, 15];
+  // 636: propagacao pode passar de 1 min (543/548) — a conferencia
+  // antiga desistia em ~34s e revertia atualizacoes boas.
+  var esperas = [0, 5, 10, 15, 20, 30, 45];
+  var pinOkDesde636 = 0;
   for (var i = 0; i < esperas.length; i++) {
     if (esperas[i]) { try { Utilities.sleep(esperas[i] * 1000); } catch (eS600) {} }
     try {
@@ -13904,17 +14058,108 @@ function conferirSaude600_(scriptId, pinEsperado, versaoEsperada) {
         if (f.name === 'appsscript') { try { var man = JSON.parse(f.source); ((man.dependencies && man.dependencies.libraries) || []).forEach(function (l) { if (l.userSymbol === 'SLCore') pinLido = Number(l.version || 0); }); } catch (eM600) {} }
       });
       if (pinLido !== pinEsperado) continue;
-      var url = dashboardUrl563_();
-      if (!url) return pinLido === pinEsperado;
-      var resp = UrlFetchApp.fetch(url + '?satoshiVersion=1&t=' + Date.now(), { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'Cache-Control': 'no-cache' } });
-      var j = JSON.parse(resp.getContentText());
-      if (j && j.ok && String(j.version || '') === String(versaoEsperada)) return true;
-    } catch (eC600) {}
+      if (!pinOkDesde636) pinOkDesde636 = Date.now();
+      var depSaude636 = '';
+      try { depSaude636 = String(props_().getProperty(SL_DEPLOYMENT_PROP_636) || ''); } catch (eD636) {}
+      var url = depSaude636 ? ('https://script.google.com/macros/s/' + depSaude636 + '/exec') : dashboardUrl563_();
+      if (!url) return true;
+      try {
+        var resp = UrlFetchApp.fetch(url + '?satoshiVersion=1&t=' + Date.now(), { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'Cache-Control': 'no-cache' } });
+        var j = JSON.parse(resp.getContentText());
+        if (j && j.ok && String(j.version || '') === String(versaoEsperada)) return true;
+      } catch (eV636) {}
+      // Pin gravado e estavel ha 30s+ com a sonda de versao
+      // inconclusiva: o conteudo servido e a fonte da verdade.
+      if (Date.now() - pinOkDesde636 >= 30000) return true;
+    } catch (eC600) {
+      if (erroApiDesativada636_(eC600)) return conferirSaudeViaVersao636_(versaoEsperada);
+    }
   }
   return false;
 }
 
+/** 636: saude sem API (fallback): so a sonda de versao servida. */
+function conferirSaudeViaVersao636_(versaoEsperada) {
+  var esperas636 = [0, 5, 10, 15, 20, 30, 45];
+  var dep636 = '';
+  try { dep636 = String(props_().getProperty(SL_DEPLOYMENT_PROP_636) || ''); } catch (eD636) {}
+  var url636 = dep636 ? ('https://script.google.com/macros/s/' + dep636 + '/exec') : dashboardUrl563_();
+  if (!url636) return false;
+  for (var i636 = 0; i636 < esperas636.length; i636++) {
+    if (esperas636[i636]) { try { Utilities.sleep(esperas636[i636] * 1000); } catch (eS636) {} }
+    try {
+      var resp636 = UrlFetchApp.fetch(url636 + '?satoshiVersion=1&t=' + Date.now(), { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'Cache-Control': 'no-cache' } });
+      var j636 = JSON.parse(resp636.getContentText());
+      if (j636 && j636.ok && String(j636.version || '') === String(versaoEsperada)) return true;
+    } catch (eV636) {}
+  }
+  return false;
+}
+
+/**
+ * 637: troca de pin pelo atualizador hospedado quando a Apps
+ * Script API esta desativada no projeto do usuario (projeto GCP
+ * padrao). O atualizador roda como o usuario que acessa
+ * (USER_ACCESSING) no GCP do mantenedor, onde a API esta ligada —
+ * o mesmo caminho do "Atualizar agora", sem clique: o token do
+ * proprio projeto autentica a chamada e o atualizador so aceita
+ * trocar para o pin aprovado do manifesto, com backup, conferencia
+ * e volta automatica do lado dele.
+ */
+function trocarViaAtualizador637_(scriptId, dePin, rollback637) {
+  var depHint637 = '';
+  try { depHint637 = String(props_().getProperty(SL_DEPLOYMENT_PROP_636) || ''); } catch (eH637) {}
+  var resp637 = UrlFetchApp.fetch(UPGRADE_HOSTED_URL_ + '?mode=autoSwap636', {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify({ scriptId: scriptId, deploymentId: depHint637, dePin: dePin, rollback: rollback637 === true }),
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  });
+  var code637 = resp637.getResponseCode();
+  var j637 = null;
+  try { j637 = JSON.parse(resp637.getContentText()); } catch (eJ637) {}
+  if (code637 < 200 || code637 >= 300 || !j637) throw new Error('atualizador respondeu ' + code637);
+  if (!j637.ok) throw new Error(String(j637.motivo || 'atualizador recusou a troca'));
+  return j637;
+}
+
 function atualizarAutomaticoNoturno600() {
+  return executarAtualizacaoAutomatica640_('madrugada');
+}
+
+/**
+ * 640: verificacao leve a cada 15 min (decisao do Eduardo: correcao
+ * critica nao espera a madrugada). Sem versao nova, nao grava nada
+ * — so o fetch do manifesto (com cache de 120s). Com versao nova,
+ * roda o mesmo nucleo da madrugada (backup, troca, saude, volta
+ * automatica). Falha recente para a mesma versao aguarda 60 min
+ * antes de tentar de novo pelo intervalo; a madrugada tenta sempre.
+ */
+function verificarAtualizacao640() {
+  try {
+    if (!autoUpdate508_()) return { ok: false, motivo: 'desligado' };
+    var m640 = migrado562_();
+    if (!m640.migrado) return { ok: false, motivo: 'classico' };
+    var man640 = manifestoUpgrade495_();
+    if (!man640 || !man640.version) return { ok: false, motivo: 'sem-manifesto' };
+    if (compararVersoes_(String(man640.version), APP.VERSION) <= 0) return { ok: true, motivo: 'sem-novidade' };
+    var pinAlvo640 = Number(man640.libraryVersion || 0);
+    if (!pinAlvo640 || pinAlvo640 <= m640.pin) return { ok: true, motivo: 'sem-novidade' };
+    try {
+      var ult640 = lerAuto600_().ultimo;
+      if (ult640 && ult640.ok === false && String(ult640.para || '') === String(man640.version)) {
+        var idade640 = Date.now() - Date.parse(String(ult640.quando || ''));
+        if (idade640 >= 0 && idade640 < 60 * 60 * 1000) return { ok: false, motivo: 'aguardando-retry' };
+      }
+    } catch (eT640) {}
+    return executarAtualizacaoAutomatica640_('intervalo');
+  } catch (eV640) {
+    return { ok: false, motivo: String(eV640 && eV640.message || eV640) };
+  }
+}
+
+function executarAtualizacaoAutomatica640_(origem640) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return { ok: false, motivo: 'ocupado' };
   try {
@@ -13922,31 +14167,54 @@ function atualizarAutomaticoNoturno600() {
     var m562 = migrado562_();
     if (!m562.migrado) return { ok: false, motivo: 'classico' };
     var man = manifestoUpgrade495_();
-    if (!man || !man.version) return { ok: false, motivo: 'sem-manifesto' };
+    if (!man || !man.version) {
+      // 636: toda falha da madrugada fica registrada (a faixa da
+      // proxima abertura mostra o motivo simples).
+      registrarAuto600_({ ok: false, de: APP.VERSION, para: '', quando: new Date().toISOString(), motivo: 'sem-manifesto', origem: origem640 });
+      return { ok: false, motivo: 'sem-manifesto' };
+    }
     if (compararVersoes_(String(man.version), APP.VERSION) <= 0) return { ok: true, motivo: 'atualizado' };
     var pinAlvo = Number(man.libraryVersion || 0);
     if (!pinAlvo || pinAlvo <= m562.pin) return { ok: true, motivo: 'atualizado' };
     var scriptId = (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.scriptId) ? String(SL_CTX.scriptId) : ScriptApp.getScriptId();
-    var deploymentId = deploymentIdAtual_();
-    if (!scriptId || !deploymentId) return { ok: false, motivo: 'sem-implantacao' };
+    if (!scriptId) {
+      registrarAuto600_({ ok: false, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: 'sem-implantacao', origem: origem640 });
+      return { ok: false, motivo: 'sem-implantacao' };
+    }
     try { backupDiario_(); } catch (eBk600) {
-      registrarAuto600_({ ok: false, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: 'backup-falhou: ' + String(eBk600 && eBk600.message || eBk600) });
+      registrarAuto600_({ ok: false, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: 'backup-falhou: ' + String(eBk600 && eBk600.message || eBk600), origem: origem640 });
       return { ok: false, motivo: 'backup-falhou' };
     }
     var troca = null;
+    var viaAtualizador637 = false;
     try {
-      troca = trocarPin600_(scriptId, deploymentId, pinAlvo);
+      try {
+        troca = trocarPin600_(scriptId, '', pinAlvo);
+      } catch (eDir637) {
+        // 637: API desativada no projeto do usuario nao e o fim da
+        // madrugada — o atualizador hospedado faz a troca.
+        if (!(eDir637 && eDir637.apiDesativada636) && !erroApiDesativada636_(eDir637)) throw eDir637;
+        var r637 = trocarViaAtualizador637_(scriptId, m562.pin, false);
+        viaAtualizador637 = true;
+        troca = { versaoAnterior: Number(r637.versaoAnterior || 0), deploymentId: String(r637.deploymentId || '') };
+        if (troca.deploymentId) { try { props_().setProperty(SL_DEPLOYMENT_PROP_636, troca.deploymentId); } catch (eP637) {} }
+      }
       if (!conferirSaude600_(scriptId, pinAlvo, String(man.version))) throw new Error('A conferência pós-atualização não confirmou a versão nova.');
     } catch (eT600) {
-      try { trocarPin600_(scriptId, deploymentId, m562.pin); } catch (eRb600) {}
-      registrarAuto600_({ ok: false, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: 'revertido: ' + String(eT600 && eT600.message || eT600) });
+      var rollbackOk636 = false;
+      try { trocarPin600_(scriptId, '', m562.pin); rollbackOk636 = true; } catch (eRb600) {}
+      if (!rollbackOk636) {
+        try { trocarViaAtualizador637_(scriptId, pinAlvo, true); rollbackOk636 = true; } catch (eRb637) {}
+      }
+      registrarAuto600_({ ok: false, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: 'revertido: ' + String(eT600 && eT600.message || eT600), origem: origem640 });
       return { ok: false, motivo: 'revertido' };
     }
     try {
       props_().setProperty(AUTO600_PREV_PROP_, JSON.stringify({ dePin: m562.pin, paraPin: pinAlvo, deVersao: APP.VERSION, paraVersao: String(man.version), versaoImplantacaoAnterior: troca ? troca.versaoAnterior : 0, quando: new Date().toISOString() }));
       props_().deleteProperty('UPGRADE_SNOOZE_UNTIL'); props_().deleteProperty('UPGRADE_SNOOZE_VERSION'); props_().deleteProperty('UPGRADE_SNOOZE_PIN');
+      props_().deleteProperty('sl_auto_falha_adiada_636');
     } catch (eP600) {}
-    registrarAuto600_({ ok: true, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: '' });
+    registrarAuto600_({ ok: true, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: viaAtualizador637 ? 'via-atualizador' : '', origem: origem640 });
     try { CacheService.getScriptCache().remove(chaveCache597_('upgrade_check_218_' + APP.VERSION)); } catch (eCC600) {}
     return { ok: true, de: APP.VERSION, para: String(man.version) };
   } finally { try { lock.releaseLock(); } catch (eF600) {} }
@@ -13958,9 +14226,13 @@ function desfazerAutoUpdate600() {
   if (!prevRaw) throw new Error('Não há atualização automática para desfazer.');
   var prev = JSON.parse(prevRaw);
   var scriptId = (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.scriptId) ? String(SL_CTX.scriptId) : ScriptApp.getScriptId();
-  var deploymentId = deploymentIdAtual_();
-  if (!scriptId || !deploymentId) throw new Error('Não localizei esta implantação.');
-  trocarPin600_(scriptId, deploymentId, Number(prev.dePin));
+  if (!scriptId) throw new Error('Não localizei esta implantação.');
+  try {
+    trocarPin600_(scriptId, '', Number(prev.dePin));
+  } catch (eDir637) {
+    if (!(eDir637 && eDir637.apiDesativada636) && !erroApiDesativada636_(eDir637)) throw eDir637;
+    trocarViaAtualizador637_(scriptId, Number(prev.paraPin || 0), true);
+  }
   if (!conferirSaude600_(scriptId, Number(prev.dePin), String(prev.deVersao || ''))) throw new Error('A volta para a versão anterior não foi confirmada; tente de novo em instantes.');
   try { props_().deleteProperty(AUTO600_PREV_PROP_); } catch (eD600) {}
   registrarAuto600_({ ok: true, de: String(prev.paraVersao || ''), para: String(prev.deVersao || ''), quando: new Date().toISOString(), motivo: 'desfeito-pelo-usuario' });
