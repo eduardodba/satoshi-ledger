@@ -1,9 +1,9 @@
 {
-  "libraryHash": "cebf0c814c5b62fe80cb34d53b74096eb6ebdf1e642c223d1a4b603a31d8b0cc",
+  "libraryHash": "d95b708911d857118fe8510c95e69fd2e85ef2d0d33d9e8a2f6866c486cdc12e",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 39,
+  "libraryVersion": 40,
   "loaderFingerprint": "be5defa44d82e298d27953d3ae6850a8e7e329db80d789e84ee181ce8aeb30b6",
-  "notes": "Os links para o GitHub (manifesto, releases, código e guia de atualização) passaram a apontar para o endereço atual do projeto.",
+  "notes": "Em Configurações → Automações, cada gatilho ganhou botão Editar para mudar horário e frequência, e uma chavinha para ligar e desligar — inclusive a atualização de madrugada.",
   "publishedAt": "2026-12-16",
-  "version": "4.6.32"
+  "version": "4.6.33"
 }
