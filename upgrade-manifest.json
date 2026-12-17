@@ -1,9 +1,9 @@
 {
-  "libraryHash": "b9ef3e9722ccb5f56dbc8ccd30567649adcabac71572f27103069765cf6a18ce",
+  "libraryHash": "34ce6cdef7ff9c060fddd8f680777384dd9a132fe42c79caec17adb80c0af322",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 41,
+  "libraryVersion": 42,
   "loaderFingerprint": "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc",
-  "notes": "A atualização automática de madrugada foi corrigida: ela localiza a publicação do dashboard do jeito certo antes de trocar a versão, espera a propagação com paciência e, quando o projeto do Google não permite a troca direta, usa o atualizador hospedado — tudo sem clique.",
+  "notes": "Esta é uma versão de validação: ela não muda nenhum comportamento do dashboard.",
   "publishedAt": "2026-12-17",
-  "version": "4.6.34"
+  "version": "4.6.35"
 }
