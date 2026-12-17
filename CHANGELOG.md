@@ -2,7 +2,7 @@
 
 - Em Configurações → Automações, cada gatilho ganhou botão Editar para mudar horário e frequência, e uma chavinha para ligar e desligar — inclusive a atualização de madrugada.
 - O histórico das automações dos últimos 2 dias abre pelo botão Ver histórico.
-- As faixas de nova versão e de compartilhamento ganharam visual novo, com selo, textos mais claros e botões em pílula.
+- As faixas de nova versão e de compartilhamento ganharam visual novo, com selo, textos mais claros e botões em pílula — e agora as duas podem aparecer juntas, uma abaixo da outra, cada uma com seu Adiar 24h. Desligar um alerta em Notificações esconde a faixa dele na hora; religar traz de volta se a condição ainda existir.
 - Os meses da rentabilidade mês a mês ficaram em branco no tema escuro, mais legíveis.
 - Notificações e a escolha de pasta do Drive ganharam mais respiro e organização.
 

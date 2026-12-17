@@ -181,6 +181,10 @@
        compactos. Empilham em #topStrips, acima da toolbar. */
     .top-strips{display:flex;flex-direction:column;gap:8px;transition:margin-bottom .35s ease}
     .top-strips:has(>.top-strip:not(.hidden)){margin-bottom:14px}
+    /* 633: as faixas empilham — compartilhamento (segurança) sempre
+       no topo, nova versão logo abaixo; nenhuma esconde a outra. */
+    #sharingAlert{order:1}
+    #upgradeAlert,#upgradeBanner{order:2}
     /* 218: as faixas surgem DEPOIS da abertura (checks assíncronos).
        A entrada anima altura/opacidade para o conteúdo abaixo deslizar
        suave em vez de pular; a saída faz o caminho inverso. */
@@ -220,7 +224,9 @@
     /* 231 (mobile): icone alinhado a primeira linha (nao flutua no
        meio do texto longo) e acoes em uma linha so, sem rotulo
        quebrando em duas linhas ("Verificar de novo"). */
-    @media(max-width:640px){.top-strip{padding:11px 12px;align-items:flex-start}.ts-ic{width:34px;height:34px;margin-top:1px}.ts-actions{margin-left:0;width:100%;flex-wrap:nowrap}.ts-actions>*{flex:1 1 0;min-width:0;padding:0 4px;font-size:10.5px;white-space:nowrap;text-align:center;justify-content:center}}
+    /* 635 (mobile 390px): botoes tocaveis empilham 2 por linha sem
+       cortar rotulo; texto da faixa quebra sem estourar a largura. */
+    @media(max-width:640px){.top-strip{padding:11px 12px;align-items:flex-start;gap:10px}.ts-ic{width:34px;height:34px;margin-top:1px}.ts-txt{flex:1 1 200px}.ts-actions{margin-left:0;width:100%;flex-wrap:wrap;gap:6px}.ts-actions>*{flex:1 1 42%;min-width:0;min-height:40px;padding:0 8px;font-size:11px;white-space:nowrap;text-align:center;justify-content:center}}
     .sec-summary{display:flex;align-items:center;gap:9px;padding:11px 14px;border-radius:13px;border:1px solid var(--border);background:var(--surface-2);margin-bottom:11px;font-size:12px}
     /* 231 (mobile): o resumo nao espreme o titulo em 3 linhas ao lado
        da data — a data desce para a linha de baixo, alinhada ao texto. */
@@ -1799,7 +1805,7 @@
     </header>
 
     <main>
-      <div class="top-strips" id="topStrips"><div id="sharingAlert" class="top-strip top-strip--warn sharing-alert hidden" role="alert"></div></div>
+      <div class="top-strips" id="topStrips"><div id="sharingAlert" class="top-strip top-strip--warn sharing-alert hidden" role="alert"></div><div id="upgradeAlert" class="top-strip top-strip--upgrade upgrade-alert hidden" role="status"></div></div>
       <div class="toolbar" id="toolbar">
         <button type="button" class="tb-toggle" id="tbToggle" onclick="toggleToolbarPanel()" aria-expanded="false" aria-controls="periodFilter">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></svg>
@@ -10534,7 +10540,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
-    {v:'4.6.33',d:'16/12',t:'Automações editáveis e faixas renovadas',b:['Em Configurações → Automações, cada gatilho ganhou botão Editar (horário e frequência) e chavinha para ligar e desligar.','As faixas de nova versão e de compartilhamento ganharam visual novo, com selo e textos mais claros.','O histórico de automações dos últimos 2 dias abre pelo botão Ver histórico.','Os meses da rentabilidade ficaram mais legíveis e as telas ganharam mais respiro.']},
+    {v:'4.6.33',d:'16/12',t:'Automações editáveis e faixas renovadas',b:['Em Configurações → Automações, cada gatilho ganhou botão Editar (horário e frequência) e chavinha para ligar e desligar.','As faixas de nova versão e de compartilhamento ganharam visual novo, com selo e textos mais claros — e agora as duas podem aparecer juntas, uma abaixo da outra, cada uma com seu Adiar 24h. Desligar um alerta em Notificações esconde a faixa dele na hora; religar traz de volta se a condição ainda existir.','O histórico de automações dos últimos 2 dias abre pelo botão Ver histórico.','Os meses da rentabilidade ficaram mais legíveis e as telas ganharam mais respiro.']},
     {v:'4.6.32',d:'16/12',t:'Links do GitHub no endereço atual',b:['Os links para o GitHub passaram a apontar para o endereço atual do projeto.']},
     {v:'4.6.31',d:'16/12',t:'Tela de atualização mais simples',b:['A tela que aparece ao terminar de atualizar ficou mais simples: ela só avisa que a atualização finalizou, com o botão para recarregar o dashboard.']},
     {v:'4.6.30',d:'16/12',t:'Aviso de automação sem repetição de hora em hora',b:['O aviso de automação com problema não repete mais de hora em hora. Ele chega uma vez e só volta a avisar se a falha mudar ou depois de alguns dias.']},
@@ -11988,9 +11994,36 @@ let _settingsPrefetched = false;
     box.classList.add('strip-exit218');
     setTimeout(function(){if(box.classList.contains('strip-exit218')){box.className=cls;box.innerHTML=''}},260);
   }
+  // 633: Adiar 24h próprio da faixa de compartilhamento (independente
+  // do Adiar da faixa de nova versão). A assinatura amarra o adiamento
+  // ao estado atual: se o risco mudar (novo problema, outra parte
+  // exposta), a faixa volta na hora, mesmo dentro das 24h.
+  function assinaturaFaixaShare633_(st){
+    if(!st)return '';
+    return String(st.nivel||'')+'|'+(st.problemas||[]).join('|')+'|dep:'+((st.deployment&&st.deployment.risco)?'1':'0')+'|plan:'+((st.planilha&&st.planilha.risco)?'1':'0');
+  }
+  function faixaShareAdiada633_(st){
+    const ass=assinaturaFaixaShare633_(st);
+    const a=st&&st.adiar633;
+    if(a&&Number(a.until)>Date.now()&&String(a.assinatura||'')===ass)return true;
+    try{const raw=localStorage.getItem('sl-share-adiada-633');if(raw){const s=JSON.parse(raw);if(Number(s.until)>Date.now()&&String(s.assinatura||'')===ass)return true}}catch(e633s){}
+    return false;
+  }
+  function adiarFaixaShare633_(){
+    const st=_sharingStatus;if(!st)return;
+    const ass=assinaturaFaixaShare633_(st);
+    const ate=new Date(Date.now()+24*60*60*1000).toISOString();
+    if(_sharingStatus)_sharingStatus.adiar633={until:Date.parse(ate),assinatura:ass};
+    try{localStorage.setItem('sl-share-adiada-633',JSON.stringify({until:Date.parse(ate),assinatura:ass}))}catch(e633l){}
+    const box=$('sharingAlert');if(box)esconderFaixa218_(box,'top-strip top-strip--warn sharing-alert hidden');
+    gas('adiarFaixaCompartilhamento633',ass).catch(function(){});
+    toast('Aviso de compartilhamento adiado por 24 horas. A aba Segurança continua mostrando o estado real.','ok');
+  }
   function renderSharingAlert_(){
     const box=$('sharingAlert');if(!box)return;
     const st=_sharingStatus;
+    // 633: adiamento vigente (mesma assinatura) esconde só esta faixa.
+    if(st&&st.monitorAtivo!==false&&(st.risco||st.nivel==='desconhecido')&&faixaShareAdiada633_(st)){esconderFaixa218_(box,'top-strip top-strip--warn sharing-alert hidden');return}
     // 231 fail-safe: verificacao concluida sem confirmar um item
     // (dashboard ou planilha) gera faixa de atencao — "nao confirmado"
     // nunca pode parecer seguro em silencio.
@@ -12002,7 +12035,8 @@ let _settingsPrefetched = false;
         '<div class="ts-txt sa-txt"><b>Não foi possível confirmar se seu dashboard está restrito.</b>'+
         '<span class="ts-sub sa-detail">Confira em Configurações → Segurança: sem confirmação, não dá para garantir que só você tem acesso.</span></div>'+
         '<div class="ts-actions sa-actions"><button type="button" class="primary-btn" onclick="openSettings(\'security\')">Ver os passos</button>'+
-        '<button type="button" class="soft-btn" onclick="loadSharingStatus(true)">Verificar de novo</button></div>';
+        '<button type="button" class="soft-btn" onclick="loadSharingStatus(true)">Verificar de novo</button>'+
+        '<button type="button" class="soft-btn" onclick="adiarFaixaShare633_()" title="Esconder esta faixa por 24 horas. Se o risco mudar, ela volta na hora.">Adiar 24h</button></div>';
       return;
     }
     // 502 (decisão do Eduardo): versões não geram faixa no topo —
@@ -12027,7 +12061,52 @@ let _settingsPrefetched = false;
       '<span class="ts-sub sa-detail">Outras pessoas podem ver seus dados. Restrinja para Somente eu.</span>'+
       (itens?'<ul>'+itens+'</ul>':'')+'</div>'+
       '<div class="ts-actions sa-actions">'+acoes+
-      '<button type="button" class="soft-btn" onclick="loadSharingStatus(true)">Verificar de novo</button></div>';
+      '<button type="button" class="soft-btn" onclick="loadSharingStatus(true)">Verificar de novo</button>'+
+      '<button type="button" class="soft-btn" onclick="adiarFaixaShare633_()" title="Esconder esta faixa por 24 horas. Se o risco mudar, ela volta na hora.">Adiar 24h</button></div>';
+  }
+  // 633: faixa de nova versão do caminho clássico. Antes ela só
+  // existia no cliente da biblioteca (SLCore): no clássico puro a
+  // verificação achava a versão nova, mas nenhuma faixa aparecia —
+  // com o alerta de compartilhamento visível, parecia que uma faixa
+  // excluía a outra. Agora o clássico renderiza a própria faixa em
+  // #upgradeAlert, empilhada abaixo da de compartilhamento, com
+  // Adiar 24h independente. Com a biblioteca presente
+  // (__slUpgradeReady / #upgradeBanner), quem manda é ela.
+  function faixaUpgradeAdiada633_(r){
+    if(r&&r.faixaAdiada633===true)return true;
+    try{const raw=localStorage.getItem('sl-upgrade-adiada-633');if(raw){const s=JSON.parse(raw);if(Number(s.until)>Date.now()&&String(s.version||'')>=String((r&&r.latest)||''))return true}}catch(e633u){}
+    return false;
+  }
+  function adiarFaixaUpgrade633_(){
+    const r=_upgradeCache||_upgradeInfo230||{};
+    const versao=String(r.latest||'');
+    const ate=new Date(Date.now()+24*60*60*1000).toISOString();
+    if(_upgradeCache)_upgradeCache.faixaAdiada633=true;
+    try{localStorage.setItem('sl-upgrade-adiada-633',JSON.stringify({until:Date.parse(ate),version:versao}))}catch(e633l){}
+    const box=$('upgradeAlert');if(box)esconderFaixa218_(box,'top-strip top-strip--upgrade upgrade-alert hidden');
+    gas('adiarFaixaUpgrade633',versao).catch(function(){});
+    toast('Faixa de nova versão adiada por 24 horas. Para atualizar antes, use Configurações → Atualizações.','ok');
+  }
+  function renderUpgradeAlert633_(r,manual633){
+    const box=$('upgradeAlert');if(!box||!r)return;
+    // 633: com o cliente da biblioteca ativo, a faixa dele
+    // (#upgradeBanner) é a única de versão — a nativa fica oculta.
+    if(window.__slUpgradeReady||document.getElementById('upgradeBanner')){esconderFaixa218_(box,'top-strip top-strip--upgrade upgrade-alert hidden');return}
+    if(!r.updateAvailable){esconderFaixa218_(box,'top-strip top-strip--upgrade upgrade-alert hidden');return}
+    // 634: alertas de nova versão DESLIGADOS escondem a faixa sempre
+    // (inclusive após verificação manual — a aba Atualizações mostra
+    // a versão nova; a faixa só volta ao religar os alertas).
+    if(r.alertasAtivos===false){esconderFaixa218_(box,'top-strip top-strip--upgrade upgrade-alert hidden');return}
+    // 601/633: verificação manual ignora o Adiar 24h; a abertura respeita.
+    if(!manual633&&faixaUpgradeAdiada633_(r)){esconderFaixa218_(box,'top-strip top-strip--upgrade upgrade-alert hidden');return}
+    const faixaNova633=box.classList.contains('hidden');
+    box.className='top-strip top-strip--upgrade upgrade-alert'+(faixaNova633?' strip-enter218':'');
+    box.innerHTML='<span class="ts-ic"><svg viewBox="0 0 24 24"><path d="M12 16V5"/><path d="m6 11 6-6 6 6"/><path d="M5 20h14"/></svg></span>'+
+      '<div class="ts-txt"><b>Nova versão disponível</b><span class="ts-ver">v'+esc(r.latest||'')+'</span>'+
+      '<span class="ts-sub">Atualização pronta para instalar, com backup automático.</span></div>'+
+      '<div class="ts-actions"><button type="button" class="soft-btn" onclick="openSettings(\'updates\')">Ver novidades</button>'+
+      '<button type="button" class="primary-btn" onclick="atualizarAgora586_(this)">Atualizar agora</button>'+
+      '<button type="button" class="soft-btn" onclick="adiarFaixaUpgrade633_()" title="Esconder esta faixa por 24 horas. Para atualizar antes, use Configurações → Atualizações.">Adiar 24h</button></div>';
   }
   function secCardHtml_(titulo,badge,badgeCls,corpo,acoes,wide){
     return '<div class="sec-card '+badgeCls+(wide?' wide':'')+'"><div class="sec-head"><span class="sec-dot '+badgeCls+'"></span><b>'+esc(titulo)+'</b><span class="sec-badge '+badgeCls+'">'+esc(badge)+'</span></div>'+corpo+(acoes?'<div class="sec-actions">'+acoes+'</div>':'')+'</div>';
@@ -12086,7 +12165,7 @@ let _settingsPrefetched = false;
       // afirmar "atualizado" antes do fresco; _minimo612 (sem cache)
       // mostra so a versao conhecida, sem chavinha (estado dela
       // ainda nao foi lido).
-      if(!r._verificando612){_upgradeInfo230=r;_upgradeCache=r;window.__upgradeCacheEm612=Date.now();}
+      if(!r._verificando612){_upgradeInfo230=r;_upgradeCache=r;window.__upgradeCacheEm612=Date.now();renderUpgradeAlert633_(r,false);}
       else if(!r._minimo612){_upgradeInfo230=r;}
       // 499: a aba real e o render legado compartilham o mesmo cache —
       // o botão de ativação lê _upgradeCache e ficava mudo quando só
@@ -12096,7 +12175,7 @@ let _settingsPrefetched = false;
       // receber o `current` do servidor, os rótulos convergem nele.
       if(r&&r.current){window.__slVersaoServida231=String(r.current);syncVersionLabels();}
       // 221: sincroniza o toggle de Notificações com o estado salvo.
-      if(r&&typeof r.alertasAtivos==='boolean'){window.__slUpgradeAlerts=r.alertasAtivos;syncNotifAlertToggles_()}
+      if(r&&typeof r.alertasAtivos==='boolean'){window.__slUpgradeAlerts=r.alertasAtivos;if(_settingsCache.notif)_settingsCache.notif.upgradeAlerts=r.alertasAtivos;syncNotifAlertToggles_()}
       const nova=!!(r&&r.updateAvailable);
       // 577: verificacao degradada (GitHub fora) — a aba mostra o
       // estado real instalado e o motivo, sem afirmar "atualizado".
@@ -12142,6 +12221,7 @@ let _settingsPrefetched = false;
     try{
       const r=await gas('verificarUpgrade',force===true);
       renderUpdatesTab561_(r);
+      renderUpgradeAlert633_(r,force===true); // 606/633: manual mostra a faixa na hora, empilhada
       // 612: sem a segunda chamada de sincronizar faixa aqui — no
       // caminho com biblioteca ela ja roda no ramo __slUpgradeReady
       // (single-flight); no classico puro nao ha faixa do cliente.
@@ -12236,6 +12316,11 @@ let _settingsPrefetched = false;
       try{
         const res=await gas('setSharingMonitor',false,'RISCO_POR_MINHA_CONTA');
         closeModal('confirmModal');
+        // 635: a faixa some NA HORA ao desligar (sem esperar a
+        // releitura) e não volta enquanto o monitoramento estiver off.
+        if(_sharingStatus){_sharingStatus.monitorAtivo=false;_sharingStatus.risco=false;}
+        renderSharingAlert_();
+        syncNotifAlertToggles_();
         toast(res.message||'Monitoramento desativado por sua conta e risco.','ok');
         await loadSharingStatus(true);
       }catch(e){toast(e.message||e,'error');btn.disabled=false;btn.textContent='Desativar mesmo assim'}
@@ -12246,6 +12331,9 @@ let _settingsPrefetched = false;
       const res=await gas('setSharingMonitor',true);
       _sharingGen222++;_sharingBusy=false;_sharingPartes222={deployment:null,planilha:null};
       _sharingStatus=(res&&res.status)||null;_sharingCheckedAt218=Date.now();
+      // 635: religar limpa o Adiar 24h — a faixa volta se o risco existir.
+      try{localStorage.removeItem('sl-share-adiada-633')}catch(e635s){}
+      if(_sharingStatus)_sharingStatus.adiar633=null;
       if(_sharingStatus&&_sharingStatus.tempos222)_sharingTempos222={deploymentMs:_sharingStatus.tempos222.deploymentMs||0,planilhaMs:_sharingStatus.tempos222.planilhaMs||0};
       renderSharingAlert_();
       renderSharingStatus_();
@@ -12310,6 +12398,7 @@ let _settingsPrefetched = false;
       nivel:risco?'critico':((ambasOk&&dep.confirmado&&plan.confirmado)?'ok':'desconhecido'),
       problemas:problemas,
       deployment:dep,planilha:plan,projeto:null,
+      adiar633:(pd&&pd.adiar633)||(pp&&pp.adiar633)||prev.adiar633||null,
       verificando222:(!ambasOk&&!(pd&&pd.estado==='erro'&&pp&&pp.estado==='erro'))||_fbPendente578
     };
     if(pd&&pd.tempos222&&pp&&pp.tempos222)_sharingTempos222={deploymentMs:pd.tempos222.totalMs||0,planilhaMs:pp.tempos222.totalMs||0};
@@ -12320,12 +12409,12 @@ let _settingsPrefetched = false;
     // Servidor antigo sem suporte a partes devolve o status completo:
     // aproveita as duas partes dele de uma vez.
     if(res&&!res.parte&&res.deployment&&res.planilha&&res.monitorAtivo!==false){
-      _sharingPartes222.deployment={estado:'ok',dados:res.deployment,problema:res.deployment.risco?(res.problemas||[])[0]:null,checkedAt:res.checkedAt,tempos222:res.tempos222?{totalMs:res.tempos222.deploymentMs||0}:null};
-      _sharingPartes222.planilha={estado:'ok',dados:res.planilha,problema:res.planilha.risco?'A planilha está compartilhada além de você.':null,checkedAt:res.checkedAt,tempos222:res.tempos222?{totalMs:res.tempos222.planilhaMs||0}:null};
+      _sharingPartes222.deployment={estado:'ok',dados:res.deployment,problema:res.deployment.risco?(res.problemas||[])[0]:null,checkedAt:res.checkedAt,tempos222:res.tempos222?{totalMs:res.tempos222.deploymentMs||0}:null,adiar633:res.adiar633||null};
+      _sharingPartes222.planilha={estado:'ok',dados:res.planilha,problema:res.planilha.risco?'A planilha está compartilhada além de você.':null,checkedAt:res.checkedAt,tempos222:res.tempos222?{totalMs:res.tempos222.planilhaMs||0}:null,adiar633:res.adiar633||null};
     }else if(parte==='deployment'){
-      _sharingPartes222.deployment={estado:'ok',dados:res.deployment,problema:res.problema||null,checkedAt:res.checkedAt,tempos222:res.tempos222||null};
+      _sharingPartes222.deployment={estado:'ok',dados:res.deployment,problema:res.problema||null,checkedAt:res.checkedAt,tempos222:res.tempos222||null,adiar633:res.adiar633||null};
     }else{
-      _sharingPartes222.planilha={estado:'ok',dados:res.planilha,problema:res.problema||null,checkedAt:res.checkedAt,tempos222:res.tempos222||null};
+      _sharingPartes222.planilha={estado:'ok',dados:res.planilha,problema:res.problema||null,checkedAt:res.checkedAt,tempos222:res.tempos222||null,adiar633:res.adiar633||null};
     }
     comporStatus222_();
     renderSharingAlert_();
@@ -12462,6 +12551,12 @@ let _settingsPrefetched = false;
     _checks218Feitos=true;
     try{await loadSharingStatus(false)}catch(e218){}
     for(const fn218 of _checks218Fila){try{await fn218()}catch(e218f){}}
+    // 633: sem o cliente da biblioteca (clássico puro), a checagem de
+    // nova versão da abertura roda aqui e renderiza a faixa nativa —
+    // depois da de compartilhamento, empilhando com ela.
+    if(!window.__slUpgradeReady&&!document.getElementById('upgradeBanner')){
+      try{const r633=await gas('verificarUpgrade',false);if(r633&&!r633._verificando612){_upgradeCache=r633;_upgradeInfo230=r633;window.__upgradeCacheEm612=Date.now();renderUpgradeAlert633_(r633,false)}}catch(e633c){}
+    }
     if(!_settingsPrefetched){_settingsPrefetched=true;if(window.requestIdleCallback)requestIdleCallback(function(){prefetchSettings(false)},{timeout:4000});else setTimeout(function(){prefetchSettings(false)},600)}
   }
   function agendarChecksPosRevelacao218_(){
@@ -12518,9 +12613,30 @@ let _settingsPrefetched = false;
       up.addEventListener('change', async function(){
         const v = up.checked;
         try {
-          if (typeof window.__slUpgradeSetAlerts === 'function') await window.__slUpgradeSetAlerts(v);
+          const viaBiblioteca634 = typeof window.__slUpgradeSetAlerts === 'function';
+          if (viaBiblioteca634) await window.__slUpgradeSetAlerts(v);
           else await gas('setUpgradeAlerts', v);
           window.__slUpgradeAlerts = v;
+          // 635: cache das Configurações acompanha o toggle — sem isso,
+          // reabrir Notificações renderizava o estado antigo e revertia
+          // a religação (a faixa não voltava).
+          if (_settingsCache.notif) _settingsCache.notif.upgradeAlerts = v;
+          // 634: a faixa do topo acompanha o toggle NA HORA — desligar
+          // esconde (e nenhuma renderização a traz de volta enquanto
+          // estiver desligada); religar reexibe se houver versão nova.
+          if (_upgradeCache) _upgradeCache.alertasAtivos = v;
+          if (_upgradeInfo230) _upgradeInfo230.alertasAtivos = v;
+          if (!v) {
+            const ub634 = document.getElementById('upgradeBanner'); if (ub634) ub634.remove();
+            const box634 = $('upgradeAlert'); if (box634) esconderFaixa218_(box634, 'top-strip top-strip--upgrade upgrade-alert hidden');
+          } else if (!viaBiblioteca634) {
+            // 635: religar limpa o Adiar 24h local — faixa volta se houver versão nova.
+            try { localStorage.removeItem('sl-upgrade-adiada-633'); } catch(e635u) {}
+            if (_upgradeCache) _upgradeCache.faixaAdiada633 = false;
+            const r634 = _upgradeCache || _upgradeInfo230;
+            if (r634 && r634.updateAvailable) renderUpgradeAlert633_(r634, false);
+            else gas('verificarUpgrade', false).then(function(rf634){ _upgradeCache = rf634; _upgradeInfo230 = rf634; window.__upgradeCacheEm612 = Date.now(); renderUpgradeAlert633_(rf634, false); }).catch(function(){});
+          }
           toast(v ? 'Alertas de nova versão ativados.' : 'Alertas de nova versão desativados. Você ainda pode verificar em Atualizações.', 'ok');
         } catch(e) { up.checked = !v; toast('Não consegui salvar agora. Tente de novo em instantes.', 'error'); }
       });
@@ -13999,7 +14115,7 @@ let _settingsPrefetched = false;
   async function init(){restaurarContexto_();state.theme=localStorage.getItem('satoshi-theme')||'dark';state.privacy=localStorage.getItem('satoshi-privacy')==='true';document.body.classList.toggle('privacy',state.privacy);state.wealthScale='linear';document.body.dataset.theme=state.theme;bindControls();setActive('currencyFilter',state.currency);setActive('periodFilter',state.period);setActive('tradeRangeFilter',state.tradeRange);{const op=$('tradeOpFilter');if(op)op.value=state.tradeOp}syncPeriodLabel();bindExplainers();bindSpecialModal();initPrivacyTitlesObserver();pintarResumoCache_();await refreshData();verificarOpLedgerPendente_();verificarCompartilhamento_()}
 
   // Expõe no escopo global os handlers usados por onclick inline (necessário no iframe do Apps Script).
-  Object.assign(window,{buscarHistoricoAave_,tentarHalvingDeNovo_,aavePayDateChanged_,aaveRecarregarAviso_,goToSection,openTradeModal,editTrade,askDelete,saveTrade,updateTradeCoinDelta,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,syncIrpfDateQuote_,irpfPriceEdited,irpfFxEdited,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,expandirClique538_,expandirCard555_,closeChartFull,togglePriceOps,togglePriceSeries,selectMonthly205_,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadSharingStatus,desativarMonitoramentoUI,reativarMonitoramentoUI,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,alternarAquecimento,alternarGatilhoUI,editarGatilhoUI,fecharEditor627_,salvarAgendaUI,salvarHora600UI,alternarAtualizacao600UI,alternarHistorico632,trocarUnidade627_,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,confirmarRestorePendente_,irParaBackup,loadUpgradeTab,loadUpdatesTab213_,aplicarUpgradeUI,atualizarAgora586_,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearIrpfPm});
+  Object.assign(window,{buscarHistoricoAave_,tentarHalvingDeNovo_,aavePayDateChanged_,aaveRecarregarAviso_,goToSection,openTradeModal,editTrade,askDelete,saveTrade,updateTradeCoinDelta,openBanditMode,newIrpfItem,editIrpfItem,updateIrpfHint,syncIrpfDateQuote_,irpfPriceEdited,irpfFxEdited,saveIrpfItem,removeIrpfItem,removeFiscalItem,hideIrpfItem,restoreIrpfHidden,editIrpfPm,saveIrpfPm,cancelIrpfPm,openModal,closeModal,modalBackdrop,toggleTheme,togglePrivacy,refreshData,updateEstimate,openTaxDetail,openDcaOriginModal,openRangeModal,applyCustomRange,openChartFull,expandirClique538_,expandirCard555_,closeChartFull,togglePriceOps,togglePriceSeries,selectMonthly205_,openCashModal,saveCash,setWealthScale,setTradeOrigin,openDcaHelp,closeDcaHelp,openNotif,openSettings,prefetchSettings,setSettingsTab,loadSharingStatus,adiarFaixaShare633_,adiarFaixaUpgrade633_,renderUpgradeAlert633_,desativarMonitoramentoUI,reativarMonitoramentoUI,loadNotifSettings,loadAutomations,renderAutomations,runAutomation,runAutomationConfirmed,alternarAquecimento,alternarGatilhoUI,editarGatilhoUI,fecharEditor627_,salvarAgendaUI,salvarHora600UI,alternarAtualizacao600UI,alternarHistorico632,trocarUnidade627_,reinstalarGatilhos,reinstalarGatilhosConfirmed,clearAutoNotice,saveNotif,clearIrpfError,onTradeCurrencyChange,loadBackupTab,backupPontualUI,backupDestDefault,openBackupFolderPicker,searchBackupFolders,escolherPastaBackup,usarPastaBackupLink,validarBackupSelecionado,restaurarBackupSelecionado,validarBackupUI,restaurarBackupUI,confirmarRestorePendente_,irParaBackup,loadUpgradeTab,loadUpdatesTab213_,aplicarUpgradeUI,atualizarAgora586_,sendTypeTest,sendDcaTest,openSpecialModal,openSpecialHelp,pickSpecialPreset,setSpecialType,updateSpecialPreview,saveSpecial,clearIrpfPm});
 
   document.addEventListener('DOMContentLoaded',init);
 </script>

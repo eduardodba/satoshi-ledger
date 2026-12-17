@@ -13357,6 +13357,52 @@ function dashboardUrl563_() {
     return u563 ? u563.replace(/\/dev(\?|$)/, '/exec$1') : '';
   } catch (e563) { return ''; }
 }
+/**
+ * 633: Adiar 24h independente por faixa do topo.
+ * - Nova versão: guarda {until, version}; uma versão maior que a
+ *   adiada faz a faixa voltar na hora.
+ * - Compartilhamento: guarda {until, assinatura}; se o estado de
+ *   risco mudar (assinatura diferente), a faixa volta na hora.
+ * Adiar uma faixa nunca afeta a outra.
+ */
+function lerAdiarUpgrade633_() {
+  try {
+    var raw = props_().getProperty('sl_upgrade_adiada_633');
+    if (!raw) return null;
+    var s = JSON.parse(raw);
+    if (!(Number(s.until) > Date.now())) return null;
+    return s;
+  } catch (e633a) { return null; }
+}
+function faixaUpgradeAdiada633_(latest) {
+  var s = lerAdiarUpgrade633_();
+  if (!s) return false;
+  return compararVersoes_(String(s.version || ''), String(latest || '')) >= 0;
+}
+function adiarFaixaUpgrade633(versao) {
+  exigirDonoWeb_();
+  var ate = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  var v = String(versao || '').replace(/^v/i, '');
+  if (!/^\d+\.\d+\.\d+$/.test(v)) { try { v = String(verificarUpgrade(false).latest || APP.VERSION); } catch (e633v) { v = APP.VERSION; } }
+  props_().setProperty('sl_upgrade_adiada_633', JSON.stringify({ until: Date.parse(ate), version: v }));
+  return { ok: true, adiadaAte: ate, versaoAdiada: v };
+}
+function lerAdiarCompartilhamento633_() {
+  try {
+    var raw = props_().getProperty('sl_share_adiada_633');
+    if (!raw) return null;
+    var s = JSON.parse(raw);
+    if (!(Number(s.until) > Date.now())) return null;
+    return { until: Number(s.until), assinatura: String(s.assinatura || '') };
+  } catch (e633b) { return null; }
+}
+function adiarFaixaCompartilhamento633(assinatura) {
+  exigirDonoWeb_();
+  var ate = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  var ass = String(assinatura || '').slice(0, 500);
+  props_().setProperty('sl_share_adiada_633', JSON.stringify({ until: Date.parse(ate), assinatura: ass }));
+  return { ok: true, adiadaAte: ate, assinatura: ass };
+}
 function verificarUpgrade(force) {
   exigirDonoWeb_();
   garantirGatilhoThrottled612_(); // 612: escrita fora do caminho comum de leitura
@@ -13378,6 +13424,7 @@ function verificarUpgrade(force) {
         var cached218 = JSON.parse(hit218);
         cached218.current = atual;
         cached218.alertasAtivos = upgradeAlertasAtivos_();
+        cached218.faixaAdiada633 = faixaUpgradeAdiada633_(cached218.latest);
         var manHit612 = manifestoUpgrade495_();
         var instHit612 = bibliotecaInstalada514_();
         var migHit612 = migrado562_(instHit612);
@@ -13459,6 +13506,7 @@ function verificarUpgrade(force) {
     updateAvailable: compararVersoes_(latest, atual) > 0,
     ahead: compararVersoes_(atual, latest) > 0,
     alertasAtivos: upgradeAlertasAtivos_(),
+    faixaAdiada633: faixaUpgradeAdiada633_(latest),
     hasRollback: rb230.hasRollback,
     rollbackVersion: rb230.rollbackVersion,
     updaterUrl: rb230.updaterUrl,
@@ -13924,6 +13972,12 @@ function setUpgradeAlerts(enabled) {
   var props = props_();
   if (enabled === true) {
     props.deleteProperty(UPGRADE_ALERTS_PROP_);
+    // 635: religar os alertas limpa o Adiar 24h — a faixa volta na
+    // hora se houver versão nova.
+    props.deleteProperty('sl_upgrade_adiada_633');
+    props.deleteProperty('UPGRADE_SNOOZE_UNTIL');
+    props.deleteProperty('UPGRADE_SNOOZE_VERSION');
+    props.deleteProperty('UPGRADE_SNOOZE_PIN');
   } else {
     props.setProperty(UPGRADE_ALERTS_PROP_, '1');
   }
@@ -14371,6 +14425,9 @@ function setSharingMonitor(enabled, confirmacao) {
   var props = props_();
   if (enabled === true) {
     props.deleteProperty(SHARING_MONITOR_PROP_);
+    // 635: religar o monitoramento limpa o Adiar 24h — a faixa volta
+    // na hora se o risco ainda existir.
+    props.deleteProperty('sl_share_adiada_633');
     try { CacheService.getScriptCache().remove(chaveCache597_(SHARING_CACHE_KEY_)); } catch (eC) {}
     try { CacheService.getScriptCache().remove(chaveCache597_(SHARING_DEP_CACHE_KEY_222)); } catch (eC222) {}
     try { CacheService.getScriptCache().remove(chaveCache597_(SHARING_PLAN_CACHE_KEY_222)); } catch (eC222b) {}
@@ -14394,7 +14451,7 @@ function parteDeployment222_(force) {
   } else {
     try {
       var hitDep = cache.get(chaveCache597_(SHARING_DEP_CACHE_KEY_222));
-      if (hitDep) return JSON.parse(hitDep);
+      if (hitDep) { var hitDepObj = JSON.parse(hitDep); hitDepObj.adiar633 = lerAdiarCompartilhamento633_(); return hitDepObj; }
     } catch (eCacheDep) {}
   }
   var t0 = Date.now();
@@ -14404,6 +14461,7 @@ function parteDeployment222_(force) {
   var scriptId = hostScriptId213_();
   var res = {
     ok: true, monitorAtivo: true, parte: 'deployment',
+    adiar633: lerAdiarCompartilhamento633_(),
     checkedAt: new Date().toISOString(),
     problema: dep.risco
       ? (dep.anonimo
@@ -14442,7 +14500,7 @@ function partePlanilha222_(force) {
   } else {
     try {
       var hitPlan = cache.get(chaveCache597_(SHARING_PLAN_CACHE_KEY_222));
-      if (hitPlan) return JSON.parse(hitPlan);
+      if (hitPlan) { var hitPlanObj = JSON.parse(hitPlan); hitPlanObj.adiar633 = lerAdiarCompartilhamento633_(); return hitPlanObj; }
     } catch (eCachePlan) {}
   }
   var t0 = Date.now();
@@ -14453,6 +14511,7 @@ function partePlanilha222_(force) {
   try { planilha = statusDriveItem_(DriveApp.getFileById(getSpreadsheet_().getId()), 'Planilha'); } catch (ePl) { planilha = { rotulo: 'Planilha', risco: false, confirmado: false, erro: String(ePl && ePl.message || ePl || '') }; }
   var res = {
     ok: true, monitorAtivo: true, parte: 'planilha',
+    adiar633: lerAdiarCompartilhamento633_(),
     checkedAt: new Date().toISOString(),
     problema: (planilha && planilha.risco) ? 'A planilha está compartilhada além de você.' : null,
     planilha: planilha,
@@ -14494,7 +14553,7 @@ function getSharingStatus(force, parte) {
   } else {
     try {
       var hit = cache.get(chaveCache597_(SHARING_CACHE_KEY_));
-      if (hit) return JSON.parse(hit);
+      if (hit) { var hitObj = JSON.parse(hit); hitObj.adiar633 = lerAdiarCompartilhamento633_(); return hitObj; }
     } catch (eCache) {}
   }
   var depParte = parteDeployment222_(force === true);
@@ -14508,6 +14567,7 @@ function getSharingStatus(force, parte) {
   var res = {
     ok: true,
     monitorAtivo: true,
+    adiar633: lerAdiarCompartilhamento633_(),
     checkedAt: new Date().toISOString(),
     risco: risco,
     nivel: risco ? 'critico' : ((dep.confirmado && planilha && planilha.confirmado) ? 'ok' : 'desconhecido'),
