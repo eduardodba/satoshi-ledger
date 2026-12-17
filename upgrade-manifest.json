@@ -1,9 +1,9 @@
 {
-  "libraryHash": "d95b708911d857118fe8510c95e69fd2e85ef2d0d33d9e8a2f6866c486cdc12e",
+  "libraryHash": "b9ef3e9722ccb5f56dbc8ccd30567649adcabac71572f27103069765cf6a18ce",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 40,
-  "loaderFingerprint": "be5defa44d82e298d27953d3ae6850a8e7e329db80d789e84ee181ce8aeb30b6",
-  "notes": "Em Configurações → Automações, cada gatilho ganhou botão Editar para mudar horário e frequência, e uma chavinha para ligar e desligar — inclusive a atualização de madrugada.",
-  "publishedAt": "2026-12-16",
-  "version": "4.6.33"
+  "libraryVersion": 41,
+  "loaderFingerprint": "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc",
+  "notes": "A atualização automática de madrugada foi corrigida: ela localiza a publicação do dashboard do jeito certo antes de trocar a versão, espera a propagação com paciência e, quando o projeto do Google não permite a troca direta, usa o atualizador hospedado — tudo sem clique.",
+  "publishedAt": "2026-12-17",
+  "version": "4.6.34"
 }
