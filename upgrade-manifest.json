@@ -1,9 +1,9 @@
 {
-  "libraryHash": "6556cccff8a31718672d752a5b82e4b4046153cebb2bc18ffb8a8ecbd7ceb874",
+  "libraryHash": "ea5602fe02905578437f17d624c02b2d5e4d665407a788f78d57252ecd7b3d4a",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 48,
+  "libraryVersion": 49,
   "loaderFingerprint": "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
-  "notes": "Quando uma automação falhava, a nova tentativa automática podia não executar em projetos atualizados pelo modelo novo — e o aviso de falha ficava esperando. Agora a tentativa roda de verdade, e se ela não conseguir rodar, o aviso de falha chega mesmo assim, sem ficar preso.",
+  "notes": "Em alguns projetos, a atualização automática não terminava e a versão ficava parada, mesmo com a chavinha ligada. Agora ela conclui sozinha também nesses projetos, sem precisar tocar em Atualizar agora.",
   "publishedAt": "2026-12-18",
-  "version": "4.6.41"
+  "version": "4.6.42"
 }
