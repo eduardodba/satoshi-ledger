@@ -1,9 +1,9 @@
 {
-  "libraryHash": "60133cdff82d5568ab66e6c6efe30ac9b511dc6d9e38768c2afa67edf1367bcc",
+  "libraryHash": "3acd8950f232b7c19e7841305ee42068fb2126ff25150dd22fc12ee8238c422e",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 43,
+  "libraryVersion": 44,
   "loaderFingerprint": "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc",
-  "notes": "A conferência de versão nova ficou mais confiável: o dashboard lê a lista pública de versões do jeito certo e mantém o atualizador hospedado como caminho de reserva.",
+  "notes": "No celular, a mensagem de atualização de mercado agora fica numa linha própria, abaixo dos botões do topo — ela não cobre mais os botões nem atrapalha os toques.",
   "publishedAt": "2026-12-17",
-  "version": "4.6.36"
+  "version": "4.6.37"
 }
