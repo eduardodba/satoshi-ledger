@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 16/12/2026
-**Versão alvo:** 4.6.39
+**Versão alvo:** 4.6.40
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -604,6 +604,10 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 - [ ] Privacidade, acesso restrito e GitHub sem dado pessoal novo.
 - [ ] Backup conferido só quanto a existência/data/retenção — conteúdo não validado, conforme a regra.
 - [ ] Dados de teste restaurados, acesso temporário fechado e notificações de teste desligadas.
+| R-4.6.40-01 | P1 | Configurações reformuladas no celular | Abrir Configurações → Automações e Notificações no celular (360/390/412px) | Abas alinhadas, títulos inteiros sem corte, cards compactos e sem rolagem horizontal |
+| R-4.6.40-02 | P1 | Lápis e play nas automações | No celular, tocar no lápis e no play de uma automação | O lápis abre o editor de agenda e o play executa agora; alvos de pelo menos 44px |
+| R-4.6.40-03 | P1 | Selo simples de falha | No celular, abrir Automações com uma automação em nova tentativa e outra com falha esgotada | O card mostra só o selo "Tentando de novo" ou "Com problema", sem caixa de texto nem contagem; os detalhes estão em Ver histórico |
+| R-4.6.40-04 | P2 | Desktop inalterado | Abrir Configurações → Automações no computador | Botões Editar/Executar com texto e status completo da automação, como antes |
 | R-4.6.38-01 | P1 | Logo e botões na mesma linha no celular | Abrir o dashboard no celular (largura até 820px) e conferir o topo | Logo e os 6 botões estão na mesma linha, com alvos de pelo menos 40×40px e sem rolagem horizontal |
 | R-4.6.38-02 | P1 | Selo abaixo da caixa do topo | No celular, aguardar a mensagem de atualização de mercado | O selo aparece abaixo da caixa do topo, antes do filtro, sem cobrir nenhum botão; a caixa do topo não cresce |
 | R-4.6.38-03 | P2 | Desktop inalterado | Abrir no computador e conferir o topo com o selo visível | O selo continua na mesma linha dos botões, como antes |

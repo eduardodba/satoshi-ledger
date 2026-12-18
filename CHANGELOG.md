@@ -1,3 +1,10 @@
+## 4.6.40 — Configurações do celular mais claras
+
+- No celular, as telas de Notificações e Automações foram reformuladas: abas alinhadas, títulos inteiros, textos maiores e cards mais compactos.
+- Editar virou um lápis e Executar virou um botão de play, mais fáceis de tocar.
+- Quando uma automação está com problema, o card mostra só um selo simples — "Tentando de novo" ou "Com problema" — sem caixa de texto. Os detalhes continuam em Ver histórico.
+- No computador, nada muda.
+
 ## 4.6.39 — Automações tentam de novo sozinhas antes de avisar
 
 - Se uma automação falhar — como o histórico diário ou o backup — ela tenta de novo automaticamente, até 3 vezes, com alguns minutos entre as tentativas. Se der certo em alguma, nada é avisado.
