@@ -49,6 +49,16 @@
 | “Limite de 200 versões” | muitas implantações | use a URL `/dev` e mantenha uma só implantação |
 | “Você não tem permissão” ao abrir a URL | acesso não é “Somente eu” | edite a implantação |
 
+## Atualização automática e migração
+
+| Sintoma | Causa | Solução |
+|---|---|---|
+| **"Acesso bloqueado: o app Satoshi Ledger não concluiu o processo de verificação do Google — Erro 403: access_denied"** ao clicar em atualizar/migrar | enquanto a verificação oficial do Google não sai, o atualizador só aceita e-mails liberados pelo mantenedor | peça ao mantenedor a liberação do e-mail da sua conta Google; depois clique em atualizar de novo |
+| **"O Google ainda não verificou este app"** na autorização | aviso padrão para aplicativos em verificação | **Avançado → Acessar Satoshi Ledger** → escolha sua conta → **Permitir** |
+| **"Falha ao gravar o projeto (código 403). Nada foi reapontado."** na migração para o SLCore | a **API do Google Apps Script** está desligada na sua conta (o Google deixa desligada por padrão) | abra <https://script.google.com/home/usersettings>, ligue **API do Google Apps Script**, aguarde um minuto e clique em **Migrar para o SLCore** de novo |
+| Ativei a API, mas continua 403 | a tela certa é a de **configurações da conta** (`script.google.com/home/usersettings`), não a "Configurações do projeto" do editor; ou a ativação ainda não propagou | confira o link, aguarde alguns minutos e tente de novo; persistindo, anote a mensagem completa e peça ajuda |
+| A atualização automática não concluiu | o dashboard mostra o motivo em linguagem simples na faixa do topo e em **Configurações → Atualizações** | leia o motivo; em geral é só tocar em **Atualizar agora**; se o motivo falar de autorização, refaça a autorização do atualizador |
+
 ## APIs
 
 | Sintoma | Causa | Solução |

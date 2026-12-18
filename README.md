@@ -191,6 +191,14 @@ Fuso horário** para o seu (ex.: `America/Sao_Paulo`).
 
 📖 [`docs/03-apps-script.md`](docs/03-apps-script.md)
 
+Depois de instalar, ligue a atualização automática em
+**Configurações → Atualizações** (ou migre para o SLCore, se você veio do
+modelo clássico). Na primeira vez, o Google pede duas coisas: a
+autorização do atualizador e, na migração, a **API do Google Apps Script**
+ligada na sua conta. O passo a passo, incluindo as telas de aviso do
+Google, está em
+[`docs/IMPLANTACAO-E-ATUALIZACAO.md`](docs/IMPLANTACAO-E-ATUALIZACAO.md).
+
 ---
 
 ## Passo 4 — Publicar o dashboard (web app)

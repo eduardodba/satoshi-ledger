@@ -23,6 +23,31 @@ dashboard — sem colar código:
    continua o mesmo, o acesso da publicação é preservado e conferido, e o
    Desfazer volta ao modelo anterior.
 
+### A tela de autorização do Google
+
+Na primeira atualização automática (ou na migração), o Google pede a sua
+autorização para o **SL Atualizador** — o aplicativo que troca a versão
+do Satoshi Ledger no **seu** projeto, rodando como você. Ele só faz isso:
+lê o seu projeto, troca a versão da biblioteca, confere o resultado e
+volta atrás se algo falhar. Ele não acessa a sua planilha nem os seus
+dados financeiros.
+
+Duas telas podem aparecer:
+
+- **"O Google ainda não verificou este app"** (ou "app não verificado"):
+  clique em **Avançado → Acessar Satoshi Ledger**, escolha a sua conta e
+  clique em **Permitir**. É o aviso padrão do Google para aplicativos que
+  ainda estão passando pelo processo de verificação dele.
+- **"Acesso bloqueado: o app Satoshi Ledger não concluiu o processo de
+  verificação do Google — Erro 403: access_denied"**: enquanto a
+  verificação do Google não sai, o acesso ao atualizador é liberado
+  e-mail por e-mail pelo mantenedor do projeto. Se você viu essa tela,
+  o seu e-mail ainda não foi liberado: fale com o mantenedor informando
+  o e-mail da conta Google que você usa no dashboard. Depois da
+  liberação, tente atualizar de novo — a tela passa a ser a de "app não
+  verificado" acima. Seus dados não são afetados por esse bloqueio: a
+  atualização simplesmente não começa.
+
 Se a aba disser que você já está atualizado, nada a fazer. O caminho manual
 abaixo continua válido como alternativa e como reserva. Detalhes de
 implantação, migração e recuperação:
@@ -120,10 +145,15 @@ servindo o código antigo — é o erro mais comum de “atualizei e não mudou 
 | Pediu autorização de novo | escopo novo (Drive/Apps Script) | aceitar e recarregar |
 | Backup não abre | aba do 4.5.0 corrigida na 4.5.1+ | atualizar e recarregar |
 | Quero voltar atrás | — | restaure a cópia da planilha ou um backup do zip |
+| "Acesso bloqueado… Erro 403: access_denied" ao atualizar | seu e-mail ainda não foi liberado pelo mantenedor (verificação do Google pendente) | peça a liberação do seu e-mail ao mantenedor e tente de novo |
+| "Falha ao gravar o projeto (código 403)" na migração | API do Google Apps Script desligada na sua conta | ligue em <https://script.google.com/home/usersettings>, aguarde um minuto e tente de novo |
 
 > **Não** é necessário ativar a Apps Script API para a atualização manual.
-> Na **migração para o SLCore**, se o atualizador pedir, ative a Apps Script
-> API na tela indicada (é um interruptor único, na sua conta).
+> Na **migração para o SLCore**, ative a API antes de migrar: abra
+> <https://script.google.com/home/usersettings> e ligue **API do Google
+> Apps Script** (é um interruptor único, na sua conta; aguarde um minuto).
+> Sem isso, a migração para com "Falha ao gravar o projeto (código 403)" —
+> nada é alterado; ligue a API e clique em **Migrar para o SLCore** de novo.
 
 ---
 

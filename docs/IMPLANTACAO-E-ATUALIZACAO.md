@@ -105,14 +105,50 @@ reinstalar nada:
 2. Ligue o interruptor **Atualização automática** e clique em
    **Migrar para o SLCore** (na mesma versão, o texto deixa claro que é
    migração, não uma atualização nova).
-3. Na janela do atualizador, autorize o **SL Atualizador** uma única vez.
-   Se ele pedir, ative a **Apps Script API** na tela indicada (é um
-   interruptor único, na sua conta). No caminho manual, essa API nunca é
-   necessária.
-4. Aguarde **"Atualizado com sucesso."** O endereço do dashboard não muda, o
+3. **Ative a API do Google Apps Script na sua conta** (uma única vez). O
+   Google deixa essa API desligada por padrão, e a migração precisa dela
+   para gravar a nova versão no seu projeto:
+   1. Abra <https://script.google.com/home/usersettings> (é a página de
+      configurações da **sua conta** no Apps Script — não é a
+      "Configurações do projeto" de dentro do editor).
+   2. Ligue a chavinha **API do Google Apps Script**.
+   3. Aguarde cerca de um minuto para o Google aplicar.
+
+   Sem esse passo, a migração para no meio com o erro
+   "Falha ao gravar o projeto (código 403)" — nada é alterado no seu
+   projeto, é só ligar a API e tentar de novo. No caminho manual
+   (`ATUALIZAR.md`), essa API nunca é necessária.
+4. Na janela do atualizador, autorize o **SL Atualizador** uma única vez
+   (veja "A tela de autorização do Google" abaixo).
+5. Aguarde **"Atualizado com sucesso."** O endereço do dashboard não muda, o
    acesso continua **Somente eu** e os dados não são tocados.
-5. Confira em **Configurações → Segurança** (Somente eu) e em
+6. Confira em **Configurações → Segurança** (Somente eu) e em
    **Sobre → Código que está rodando** (selo "confere").
+
+### A tela de autorização do Google
+
+Na primeira atualização automática (ou na migração), o Google pede a sua
+autorização para o **SL Atualizador** — o aplicativo que troca a versão
+do Satoshi Ledger no **seu** projeto, rodando como você. Ele só faz isso:
+lê o seu projeto, troca a versão da biblioteca, confere o resultado e
+volta atrás se algo falhar. Ele não acessa a sua planilha nem os seus
+dados financeiros.
+
+Duas telas podem aparecer:
+
+- **"O Google ainda não verificou este app"** (ou "app não verificado"):
+  clique em **Avançado → Acessar Satoshi Ledger**, escolha a sua conta e
+  clique em **Permitir**. É o aviso padrão do Google para aplicativos que
+  ainda estão passando pelo processo de verificação dele.
+- **"Acesso bloqueado: o app Satoshi Ledger não concluiu o processo de
+  verificação do Google — Erro 403: access_denied"**: enquanto a
+  verificação do Google não sai, o acesso ao atualizador é liberado
+  e-mail por e-mail pelo mantenedor do projeto. Se você viu essa tela,
+  o seu e-mail ainda não foi liberado: fale com o mantenedor informando
+  o e-mail da conta Google que você usa no dashboard. Depois da
+  liberação, tente atualizar de novo — a tela passa a ser a de "app não
+  verificado" acima. Seus dados não são afetados por esse bloqueio: a
+  atualização simplesmente não começa.
 
 Se algo falhar no meio, o atualizador volta sozinho à versão anterior e
 explica a causa. Depois de uma atualização, o botão **Desfazer** volta ao
