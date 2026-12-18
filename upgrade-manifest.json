@@ -1,9 +1,9 @@
 {
-  "libraryHash": "e5322298460c0ea66087aa2148b8779ebd51d74543969211afb4b1df97782699",
+  "libraryHash": "6556cccff8a31718672d752a5b82e4b4046153cebb2bc18ffb8a8ecbd7ceb874",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 47,
-  "loaderFingerprint": "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc",
-  "notes": "No celular, as telas de Notificações e Automações foram reformuladas: abas alinhadas, títulos inteiros, textos maiores e cards mais compactos.",
-  "publishedAt": "2026-12-17",
-  "version": "4.6.40"
+  "libraryVersion": 48,
+  "loaderFingerprint": "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
+  "notes": "Quando uma automação falhava, a nova tentativa automática podia não executar em projetos atualizados pelo modelo novo — e o aviso de falha ficava esperando. Agora a tentativa roda de verdade, e se ela não conseguir rodar, o aviso de falha chega mesmo assim, sem ficar preso.",
+  "publishedAt": "2026-12-18",
+  "version": "4.6.41"
 }
