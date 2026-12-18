@@ -1,3 +1,12 @@
+## 4.6.39 — Automações tentam de novo sozinhas antes de avisar
+
+- Se uma automação falhar — como o histórico diário ou o backup — ela tenta de novo automaticamente, até 3 vezes, com alguns minutos entre as tentativas. Se der certo em alguma, nada é avisado.
+- Você só recebe o aviso de falha se as 3 tentativas falharem. As tentativas aparecem em Automações → Ver histórico.
+- Se o histórico diário não rodar no horário, ele se recupera sozinho antes de qualquer aviso.
+- A automação "Snapshot diário" agora se chama "Histórico diário".
+- No celular, as Configurações ficaram mais fáceis de ler: títulos em uma linha, mais respiro e botões maiores.
+- No celular, a cotação atual do Bitcoin aparece no card de Patrimônio, na moeda que você escolheu no filtro.
+
 ## 4.6.38 — Topo do celular mais compacto: logo e botões na mesma linha
 
 - No celular, o logo e os botões do topo agora ficam na mesma linha, e a caixa do topo ficou mais baixa, sem espaço vazio.

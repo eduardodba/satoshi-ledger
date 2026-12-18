@@ -1,9 +1,9 @@
 {
   "libraryHash": "<recalcular>",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 45,
+  "libraryVersion": 46,
   "loaderFingerprint": "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc",
-  "notes": "No celular, o logo e os botões do topo ficam na mesma linha, a caixa do topo ficou mais compacta e a mensagem de atualização de mercado aparece abaixo dela, antes do filtro.",
+  "notes": "Automações tentam de novo sozinhas antes de avisar: se uma automação falhar, ela tenta de novo até 3 vezes e você só é avisado se todas falharem; o histórico diário se recupera sozinho se não rodar no horário, as tentativas aparecem em Automações → Ver histórico no computador e no celular, a automação Snapshot diário agora se chama Histórico diário, as Configurações do celular ficaram mais fáceis de ler e a cotação do Bitcoin aparece no card de Patrimônio do celular, na moeda do filtro.",
   "publishedAt": "",
-  "version": "4.6.38"
+  "version": "4.6.39"
 }

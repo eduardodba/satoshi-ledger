@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.38',
+  VERSION: '4.6.39',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -3627,7 +3627,8 @@ function accrualAaveDebt() {
   var rateObj = getAaveUsdtRate_();
   if (!rateObj || !rateObj.ok) {
     var msg = (rateObj && rateObj.message) || 'Taxa da Aave indisponível.';
-    try { registrarExecucao_('job', 'aaveDebt', 'erro', msg, '', 0); } catch (eLog) {}
+    var retry648a = retryAposExecucao648_('aaveDebt', 'erro');
+    try { registrarExecucao_('job', 'aaveDebt', 'erro', (retry648a && retry648a.prefixo ? retry648a.prefixo : '') + msg, '', 0); } catch (eLog) {}
     return { success: false, message: msg };
   }
   var lock = LockService.getScriptLock();
@@ -3666,12 +3667,14 @@ function accrualAaveDebt() {
     if (!normalized) throw new Error('Empréstimo inválido ao acumular.');
     props_().setProperty(APP.PROPERTIES.AAVE_LOAN, JSON.stringify(aaveLoanBase_(normalized)));
     registrarAaveDebt_(taxa, debtNovo, 'trigger');
+    var retry648ok = retryAposExecucao648_('aaveDebt', 'ok');
     try {
-      registrarExecucao_('job', 'aaveDebt', 'ok', 'Dívida estimada: ' + formatMoney_(debtNovo, 'USD') + ' · ' + taxa.toFixed(2) + '% a.a. · ' + elapsedDias.toFixed(3).replace('.', ',') + ' dias', '', 0);
+      registrarExecucao_('job', 'aaveDebt', 'ok', (retry648ok && retry648ok.prefixo ? retry648ok.prefixo : '') + 'Dívida estimada: ' + formatMoney_(debtNovo, 'USD') + ' · ' + taxa.toFixed(2) + '% a.a. · ' + elapsedDias.toFixed(3).replace('.', ',') + ' dias', '', 0);
     } catch (eLog2) {}
     return { success: true, debtUsd: debtNovo, rate: taxa, elapsedDias: elapsedDias };
   } catch (e) {
-    try { registrarExecucao_('job', 'aaveDebt', 'erro', e.message, '', 0); } catch (eLog3) {}
+    var retry648e2 = retryAposExecucao648_('aaveDebt', 'erro');
+    try { registrarExecucao_('job', 'aaveDebt', 'erro', (retry648e2 && retry648e2.prefixo ? retry648e2.prefixo : '') + e.message, '', 0); } catch (eLog3) {}
     return { success: false, message: e.message };
   } finally {
     lock.releaseLock();
@@ -3739,15 +3742,15 @@ function maskValue_(value) {
 
 /** Jobs que aparecem na aba Automações. */
 var AUTOMATION_JOBS = Object.freeze([
-  { id: 'snapshot', nome: 'Snapshot diário', categoria: 'dados', fn: 'recordDailySnapshot', schedule: { type: 'daily', hour: 21 }, scheduleText: 'Diário · 21:00', expected: 24, warn: 30, red: 36, runNow: true, note: '' },
-  { id: 'backup', nome: 'Backup diário', categoria: 'dados', fn: 'backupDiario', schedule: { type: 'daily', hour: 3 }, scheduleText: 'Diário · 03:00', expected: 24, warn: 30, red: 36, runNow: true, note: '' },
-  { id: 'dca', nome: 'Alerta de DCA', categoria: 'alertas', fn: 'sendWeeklyDcaAlert', schedule: { type: 'weekly', weekday: 3, hour: 13 }, scheduleText: 'Quarta · 13:00', expected: 7 * 24, warn: 7.5 * 24, red: 8 * 24, runNow: false, note: '' },
-  { id: 'weekly', nome: 'Resumo semanal', categoria: 'relatorios', fn: 'sendWeeklySummary', schedule: { type: 'weekly', weekday: 0, hour: 20 }, scheduleText: 'Domingo · 20:00', expected: 7 * 24, warn: 7.5 * 24, red: 8 * 24, runNow: true, note: '' },
-  { id: 'monthly', nome: 'Relatório mensal', categoria: 'relatorios', fn: 'sendMonthlyReportIfNeeded', schedule: { type: 'daily', hour: 22 }, scheduleText: 'Checagem diária · 22:00', expected: 24, warn: 30, red: 36, runNow: false, note: 'Envia no último dia do mês.' },
-  { id: 'aave', nome: 'Alerta de risco Aave', categoria: 'alertas', fn: 'sendAaveLoanAlert', schedule: { type: 'hourly' }, scheduleText: 'A cada hora', expected: 1, warn: 2, red: 3, runNow: false, note: '' },
+  { id: 'snapshot', nome: 'Histórico diário', categoria: 'dados', fn: 'recordDailySnapshot', schedule: { type: 'daily', hour: 21 }, scheduleText: 'Diário · 21:00', expected: 24, warn: 30, red: 36, runNow: true, note: '', retry648: { tentativas: 3, esperaMin: 15 } },
+  { id: 'backup', nome: 'Backup diário', categoria: 'dados', fn: 'backupDiario', schedule: { type: 'daily', hour: 3 }, scheduleText: 'Diário · 03:00', expected: 24, warn: 30, red: 36, runNow: true, note: '', retry648: { tentativas: 3, esperaMin: 15 } },
+  { id: 'dca', nome: 'Alerta de DCA', categoria: 'alertas', fn: 'sendWeeklyDcaAlert', schedule: { type: 'weekly', weekday: 3, hour: 13 }, scheduleText: 'Quarta · 13:00', expected: 7 * 24, warn: 7.5 * 24, red: 8 * 24, runNow: false, note: '', retry648: { tentativas: 3, esperaMin: 15 } },
+  { id: 'weekly', nome: 'Resumo semanal', categoria: 'relatorios', fn: 'sendWeeklySummary', schedule: { type: 'weekly', weekday: 0, hour: 20 }, scheduleText: 'Domingo · 20:00', expected: 7 * 24, warn: 7.5 * 24, red: 8 * 24, runNow: true, note: '', retry648: { tentativas: 3, esperaMin: 15 } },
+  { id: 'monthly', nome: 'Relatório mensal', categoria: 'relatorios', fn: 'sendMonthlyReportIfNeeded', schedule: { type: 'daily', hour: 22 }, scheduleText: 'Checagem diária · 22:00', expected: 24, warn: 30, red: 36, runNow: false, note: 'Envia no último dia do mês.', retry648: { tentativas: 3, esperaMin: 15 } },
+  { id: 'aave', nome: 'Alerta de risco Aave', categoria: 'alertas', fn: 'sendAaveLoanAlert', schedule: { type: 'hourly' }, scheduleText: 'A cada hora', expected: 1, warn: 2, red: 3, runNow: false, note: '', retry648: { tentativas: 3, esperaMin: 15 } },
   { id: 'halving', nome: 'Cotação do halving', categoria: 'dados', fn: 'aquecerHalving', schedule: { type: 'minutes', minutes: 15 }, scheduleText: 'A cada 15 min', expected: 0.25, warn: 0.5, red: 1, runNow: true, note: 'Mantém a janela do DCA atualizada.' },
-  { id: 'aquecimento', nome: 'Pré-aquecimento do dashboard', categoria: 'dados', fn: 'aquecerDashboard', schedule: { type: 'hourly' }, scheduleText: 'A cada hora', expected: 1, warn: 2, red: 3, runNow: true, note: 'Pré-calcula mercado, histórico e resumo para a primeira abertura ser rápida. Não envia notificações nem altera dados.' },
-  { id: 'aaveDebt', nome: 'Juros Aave (coleta)', categoria: 'dados', fn: 'accrualAaveDebt', schedule: { type: 'hourly' }, scheduleText: 'A cada hora', expected: 1, warn: 2, red: 3, runNow: true, note: 'Acumula juros decorridos pela taxa pública USDT.' },
+  { id: 'aquecimento', nome: 'Pré-aquecimento do dashboard', categoria: 'dados', fn: 'aquecerDashboard', schedule: { type: 'hourly' }, scheduleText: 'A cada hora', expected: 1, warn: 2, red: 3, runNow: true, note: 'Pré-calcula mercado, histórico e resumo para a primeira abertura ser rápida. Não envia notificações nem altera dados.', retry648: { tentativas: 3, esperaMin: 15 } },
+  { id: 'aaveDebt', nome: 'Juros Aave (coleta)', categoria: 'dados', fn: 'accrualAaveDebt', schedule: { type: 'hourly' }, scheduleText: 'A cada hora', expected: 1, warn: 2, red: 3, runNow: true, note: 'Acumula juros decorridos pela taxa pública USDT.', retry648: { tentativas: 3, esperaMin: 15 } },
   { id: 'monitor', nome: 'Monitor de automações', categoria: 'dados', fn: 'monitorAutomacoes', schedule: { type: 'hourly' }, scheduleText: 'A cada hora', expected: 1, warn: 2, red: 3, runNow: false, note: 'Verifica os demais jobs.' }
 ]);
 /* 627: agenda editavel por gatilho (Configuracoes -> Automacoes).
@@ -4029,6 +4032,246 @@ function readExecucoes_(ss, limite) {
   }).filter(Boolean);
 }
 
+/**
+ * 648: retry automático das automações.
+ *
+ * Jobs com `retry648` em AUTOMATION_JOBS ganham novas tentativas
+ * automáticas quando uma execução falha: até `tentativas` execuções
+ * no total por ciclo (a execução normal conta como a 1ª), espaçadas
+ * de `esperaMin` minutos, via gatilho único (one-shot) que chama
+ * retryJob648_. O alerta de falha do monitor só sai depois da
+ * última tentativa; sucesso em qualquer tentativa limpa o estado e
+ * o status volta a refletir a última execução (regra vigente).
+ * Cada tentativa é registrada na aba Execuções com o prefixo
+ * "Tentativa X de N", então o Ver histórico mostra o caminho todo.
+ *
+ * Segurança por job (análise 648): snapshot sobrescreve a linha do
+ * dia (idempotente); backup troca o zip do dia com validação prévia
+ * e preservação do anterior; juros Aave recalculam pelo tempo
+ * decorrido e a falha de taxa não grava nada; aquecimento só grava
+ * cache; alertas/relatórios só contam como falha quando nenhum
+ * canal entregou (enviarAviso_ devolve os canais entregues) e os
+ * marcadores de envio (AAVE_ALERT_LAST, MONTHLY_REPORT_SENT_CHANNELS)
+ * impedem duplicar o que já saiu. Halving (15 min) e monitor (1h)
+ * não têm retry dedicado: o próximo ciclo é a nova tentativa.
+ */
+var RETRY648_PROP_ = 'RETRY648_STATE';
+var RETRY648_HANDLER_ = 'retryJob648_';
+var retry648Contexto_ = null; // {jobId, tentativa, total, ciclo, recuperacao} durante a execução via retry
+
+function retryConfig648_(jobId) {
+  for (var i = 0; i < AUTOMATION_JOBS.length; i++) {
+    if (AUTOMATION_JOBS[i].id === jobId) {
+      var c = AUTOMATION_JOBS[i].retry648;
+      if (!c) return null;
+      return { tentativas: Math.max(1, Number(c.tentativas) || 3), esperaMin: Math.max(1, Number(c.esperaMin) || 15) };
+    }
+  }
+  return null;
+}
+
+function retryEstado648_() {
+  try {
+    var raw = props_().getProperty(RETRY648_PROP_);
+    var st = raw ? JSON.parse(raw) : {};
+    return (st && typeof st === 'object' && !Array.isArray(st)) ? st : {};
+  } catch (e) { return {}; }
+}
+
+function retrySalvar648_(estado) {
+  try { props_().setProperty(RETRY648_PROP_, JSON.stringify(estado || {})); } catch (e) {}
+}
+
+/** Chave do ciclo agendado atual (diário/semanal: data do disparo; intervalo: janela). */
+function retryCiclo648_(job, now) {
+  try {
+    var disparo = ultimoDisparoAgendado_(job, now);
+    if (disparo) return 'd' + Utilities.formatDate(disparo, getTimeZone_(), 'yyyy-MM-dd');
+  } catch (e) {}
+  var janelaH = Math.max(0.25, Number(job && job.expected) || 1);
+  return 'h' + Math.floor(now.getTime() / (janelaH * 3600000));
+}
+
+/** Garante exatamente um gatilho one-shot para a próxima tentativa pendente. */
+function retryGarantirTrigger648_() {
+  try {
+    var estado = retryEstado648_();
+    var agora = Date.now();
+    var proxima = 0;
+    Object.keys(estado).forEach(function (k) {
+      var st = estado[k];
+      if (st && !st.esgotadoEm && st.proximaEm) {
+        var t = Date.parse(st.proximaEm);
+        if (!isNaN(t) && (!proxima || t < proxima)) proxima = t;
+      }
+    });
+    apagarTriggersFn627_(RETRY648_HANDLER_);
+    if (proxima) {
+      ScriptApp.newTrigger(RETRY648_HANDLER_).timeBased().after(Math.max(60000, proxima - agora)).create();
+    }
+  } catch (e) { console.warn('Retry 648 trigger: ' + e.message); }
+}
+
+/**
+ * Agenda a próxima tentativa após a tentativa `tentativaFeita`.
+ * Devolve true se agendou; false se as tentativas esgotaram (o
+ * monitor passa a poder alertar, com o dedup 582/595 vigente).
+ */
+function retryAgendar648_(jobId, tentativaFeita, ciclo, recuperacao, esperaMinOverride) {
+  var cfg = retryConfig648_(jobId);
+  if (!cfg) return false;
+  var estado = retryEstado648_();
+  var agora = Date.now();
+  if (tentativaFeita >= cfg.tentativas) {
+    estado[jobId] = { tentativa: tentativaFeita, total: cfg.tentativas, proximaEm: '', ciclo: ciclo || '', recuperacao: !!recuperacao, esgotadoEm: new Date(agora).toISOString() };
+    retrySalvar648_(estado);
+    retryGarantirTrigger648_();
+    return false;
+  }
+  var espera = Math.max(1, Number(esperaMinOverride) || cfg.esperaMin);
+  estado[jobId] = { tentativa: tentativaFeita, total: cfg.tentativas, proximaEm: new Date(agora + espera * 60000).toISOString(), ciclo: ciclo || '', recuperacao: !!recuperacao, esgotadoEm: '' };
+  retrySalvar648_(estado);
+  retryGarantirTrigger648_();
+  return true;
+}
+
+function retryLimpar648_(jobId) {
+  var estado = retryEstado648_();
+  if (!estado[jobId]) return;
+  delete estado[jobId];
+  retrySalvar648_(estado);
+  retryGarantirTrigger648_();
+}
+
+/** Retry pendente e válido (gatilho ainda dentro da janela tolerada). */
+function retryPendente648_(jobId, now) {
+  var st = retryEstado648_()[jobId];
+  if (!st || st.esgotadoEm || !st.proximaEm) return null;
+  var prox = Date.parse(st.proximaEm);
+  if (isNaN(prox)) return null;
+  if ((now.getTime() - prox) > 45 * 60000) return null; // gatilho perdido: a manutenção reagenda
+  return st;
+}
+
+/**
+ * Gancho pós-execução: agenda a próxima tentativa em falha, limpa o
+ * estado em sucesso/parcial/ignorado e devolve o prefixo para o
+ * detalhe registrado ("Tentativa X de N · ..."). Nunca lança.
+ */
+function retryAposExecucao648_(jobId, status) {
+  try {
+    var cfg = retryConfig648_(jobId);
+    if (!cfg) return null;
+    var ctx = (retry648Contexto_ && retry648Contexto_.jobId === jobId) ? retry648Contexto_ : null;
+    if (status !== 'erro') {
+      retryLimpar648_(jobId);
+      if (ctx && (ctx.tentativa > 1 || ctx.recuperacao)) return { prefixo: 'Tentativa ' + ctx.tentativa + ' de ' + cfg.tentativas + (ctx.recuperacao ? ' (recuperação automática)' : '') + ' · ' };
+      return null;
+    }
+    var tentativaFeita = ctx ? ctx.tentativa : 1;
+    var ciclo = ctx && ctx.ciclo ? ctx.ciclo : retryCiclo648_(jobEfetivo627_(jobId), new Date());
+    var agendou = retryAgendar648_(jobId, tentativaFeita, ciclo, !!(ctx && ctx.recuperacao));
+    return {
+      prefixo: 'Tentativa ' + tentativaFeita + ' de ' + cfg.tentativas +
+        (ctx && ctx.recuperacao ? ' (recuperação automática)' : '') +
+        (agendou ? ' · nova tentativa em ~' + cfg.esperaMin + ' min · ' : ' · tentativas esgotadas · '),
+      agendou: agendou
+    };
+  } catch (e) {
+    console.warn('Retry 648 pós-execução: ' + e.message);
+    return null;
+  }
+}
+
+/** Handler do gatilho one-shot: executa a tentativa devida mais antiga. */
+function retryJob648_() {
+  var estado = retryEstado648_();
+  var agora = Date.now();
+  var devidas = Object.keys(estado).filter(function (k) {
+    var st = estado[k];
+    return st && !st.esgotadoEm && st.proximaEm && Date.parse(st.proximaEm) <= agora + 30000;
+  }).sort(function (a, b) { return Date.parse(estado[a].proximaEm) - Date.parse(estado[b].proximaEm); });
+  if (!devidas.length) { retryGarantirTrigger648_(); return { ok: true, skipped: true, message: 'Nenhuma tentativa devida.' }; }
+  var jobId = devidas[0];
+  var st = estado[jobId];
+  var job = jobEfetivo627_(jobId);
+  if (!job || job.enabled627 === false || !retryConfig648_(jobId)) {
+    retryLimpar648_(jobId);
+    return { ok: true, skipped: true, message: 'Retry cancelado (job desligado ou sem retry).' };
+  }
+  var fns = {
+    snapshot: function () { return recordDailySnapshot(); },
+    backup: function () { return backupDiario(); },
+    dca: function () { return sendWeeklyDcaAlert(); },
+    weekly: function () { return sendWeeklySummary(); },
+    monthly: function () { return sendMonthlyReportIfNeeded(); },
+    aave: function () { return sendAaveLoanAlert(); },
+    aquecimento: function () { return aquecerDashboard(false); },
+    aaveDebt: function () { return accrualAaveDebt(); }
+  };
+  if (!fns[jobId]) { retryLimpar648_(jobId); return { ok: true, skipped: true, message: 'Retry sem executor.' }; }
+  retry648Contexto_ = { jobId: jobId, tentativa: (Number(st.tentativa) || 0) + 1, total: Number(st.total) || 3, ciclo: st.ciclo || '', recuperacao: !!st.recuperacao };
+  try {
+    fns[jobId]();
+  } catch (e) {
+    // executarJob_ já registrou o erro e agendou a próxima tentativa.
+    console.warn('Retry 648 ' + jobId + ': ' + e.message);
+  } finally {
+    retry648Contexto_ = null;
+  }
+  retryGarantirTrigger648_();
+  return { ok: true, job: jobId };
+}
+
+/**
+ * Manutenção do retry dentro do monitor (roda mesmo com o aviso de
+ * falha desligado — recuperação não é notificação): segura o alerta
+ * enquanto há tentativa pendente, reagenda gatilho perdido, cobre
+ * falha registrada sem estado e dispara a recuperação de disparo
+ * perdido (diário/semanal que não rodou até 1h após o horário —
+ * o prazo de statusDisparoPerdido_) uma vez por ciclo, antes de
+ * qualquer alerta. Devolve o mapa de jobs que NÃO devem alertar
+ * nesta rodada.
+ */
+function retryManutencao648_(status, now) {
+  var excluidos = {};
+  try {
+    var estado = retryEstado648_();
+    (status.jobs || []).forEach(function (j) {
+      var cfg = retryConfig648_(j.id);
+      if (!cfg || !j.triggerOk || j.disabled) return;
+      var job = jobEfetivo627_(j.id);
+      if (!job) return;
+      var ciclo = retryCiclo648_(job, now);
+      var st = estado[j.id];
+      if (st && !st.esgotadoEm && st.proximaEm) {
+        if (retryPendente648_(j.id, now)) { excluidos[j.id] = true; return; }
+        // Gatilho one-shot perdido: reagenda a mesma tentativa.
+        retryAgendar648_(j.id, Number(st.tentativa) || 0, st.ciclo || ciclo, !!st.recuperacao);
+        excluidos[j.id] = true;
+        return;
+      }
+      if (st && st.esgotadoEm && st.ciclo === ciclo) return; // esgotado neste ciclo: alerta normal
+      // Disparo perdido (não rodou): recuperação automática imediata.
+      if (j.missedHours !== null && j.missedHours !== undefined) {
+        retryAgendar648_(j.id, 0, ciclo, true, 1);
+        excluidos[j.id] = true;
+        return;
+      }
+      // Falha registrada sem estado de retry (gatilho perdido ou
+      // falha anterior ao 648): retoma o ciclo a partir dela.
+      if (j.last && j.last.status === 'erro') {
+        var idadeFalhaH = (now.getTime() - new Date(j.last.when).getTime()) / 3600000;
+        if (idadeFalhaH <= Math.max(1, Number(job.expected) || 1)) {
+          retryAgendar648_(j.id, 1, ciclo, false);
+          excluidos[j.id] = true;
+        }
+      }
+    });
+  } catch (e) { console.warn('Retry 648 manutenção: ' + e.message); }
+  return excluidos;
+}
+
 /** Executa um job registrando sucesso/erro e a duração. */
 function executarJob_(jobId, jobName, fn) {
   var started = Date.now();
@@ -4042,6 +4285,8 @@ function executarJob_(jobId, jobName, fn) {
     if (result && (result.success === false || result.sent === false || result.ok === false)) status = 'erro';
     if (result && result.partial) status = 'parcial';
     if (result && result.skipped) { status = 'ignorado'; detail = 'Ignorado: ' + detail; }
+    var retry648 = retryAposExecucao648_(jobId, status);
+    if (retry648 && retry648.prefixo) detail = retry648.prefixo + detail;
     var log = registrarExecucao_('job', jobId, status, detail, '', Date.now() - started);
     if (log && log.ok === false) {
       if (result && typeof result === 'object') result.logError = log.error;
@@ -4049,7 +4294,9 @@ function executarJob_(jobId, jobName, fn) {
     }
     return result;
   } catch (e) {
-    var logErro = registrarExecucao_('job', jobId, 'erro', e.message, '', Date.now() - started);
+    var retry648e = retryAposExecucao648_(jobId, 'erro');
+    var detalheErro = (retry648e && retry648e.prefixo ? retry648e.prefixo : '') + e.message;
+    var logErro = registrarExecucao_('job', jobId, 'erro', detalheErro, '', Date.now() - started);
     if (logErro && logErro.ok === false) e.message = e.message + ' (falha ao registrar execução: ' + logErro.error + ')';
     throw e;
   }
@@ -4434,6 +4681,25 @@ function buildAutomationStatus_(force, internalToken) {
     } else {
       light = 'green'; statusText = 'Ativo';
     }
+    // 648: com tentativa automática pendente, o selo diz isso (amarelo,
+    // sem fingir recuperação nem esconder a falha): a próxima tentativa
+    // está agendada e o alerta só sai se ela também falhar.
+    var retry648Info = null;
+    try {
+      var cfgR648 = retryConfig648_(j.id);
+      if (cfgR648 && triggerOk && !desligado && !semDividaAave) {
+        var stR648 = retryPendente648_(j.id, now);
+        if (stR648) {
+          var proxR648 = Date.parse(stR648.proximaEm);
+          var minsR648 = Math.max(1, Math.round((proxR648 - now.getTime()) / 60000));
+          retry648Info = { tentativa: (Number(stR648.tentativa) || 0) + 1, total: cfgR648.tentativas, proximaEm: stR648.proximaEm, recuperacao: !!stR648.recuperacao };
+          light = 'yellow';
+          statusText = stR648.recuperacao
+            ? 'Atrasado — recuperação automática em ~' + minsR648 + ' min'
+            : 'Falhou — nova tentativa em ~' + minsR648 + ' min (' + retry648Info.tentativa + ' de ' + cfgR648.tentativas + ')';
+        }
+      }
+    } catch (eR648) {}
     return {
       id: j.id,
       nome: j.nome,
@@ -4455,7 +4721,8 @@ function buildAutomationStatus_(force, internalToken) {
       editTipo: (j.schedule.type === 'daily' || j.schedule.type === 'weekly') ? j.schedule.type : 'intervalo',
       nextRun: (triggerOk && !desligado) ? (j.schedule&&j.schedule.type==='minutes'&&last?Utilities.formatDate(new Date(Math.max(now.getTime(),new Date(last.when).getTime()+Math.max(1,Number(j.schedule.minutes)||15)*60000)),getTimeZone_(),'dd/MM HH:mm'):proximaExecucao_(j, now)) : '',
       note: j.note || '',
-      runNow: !!j.runNow
+      runNow: !!j.runNow,
+      retry648: retry648Info
     };
   });
 
@@ -4598,14 +4865,21 @@ function monitorAutomacoes_(forcarTeste) {
   // de evento do gatilho tambem cai em modo real; so true e teste.
   forcarTeste = forcarTeste === true;
   try {
+    var status = buildAutomationStatus_(true, automationStatusToken_());
+    // 648: manutenção do retry roda antes (e independente) do aviso:
+    // segura o alerta enquanto há tentativa pendente, reagenda
+    // gatilho perdido e dispara a recuperação de disparo perdido.
+    // Só depois das tentativas esgotadas o job entra no fluxo de
+    // alerta vigente (dedup 582/595).
+    var retryExcluidos648 = retryManutencao648_(status, new Date());
     if (!notifBool_(APP.PROPERTIES.NOTIFY_AUTOMACAO, NOTIF_DEFAULTS.automacao)) return { ok: true, skipped: true, disabled: true, message: 'Aviso de falha em automação desligado.' };
     var canais = avisoCanais_('automacao');
     if (!canais.algum) return { ok: true, skipped: true, disabled: true, message: 'Aviso de falha em automação desligado.' };
-    var status = buildAutomationStatus_(true, automationStatusToken_());
     var temDividaAave = false;
     try { var lM = getAaveLoan_(); temDividaAave = !!(lM && cleanNumber_(lM.debtUsd) > 0); } catch (eMonA) {}
     var jobs = (status.jobs || []).filter(function (j) {
       if (j.id === 'aaveDebt' && !temDividaAave) return false;
+      if (retryExcluidos648[j.id]) return false;
       return !!j.triggerOk && !!j.scheduleText && (j.light === 'red' || (j.light === 'yellow' && (j.id === 'snapshot' || j.id === 'backup')));
     });
     // 596 (D-N1): a carga/limpeza do AUTO_ALERT_SENT roda ANTES do
@@ -4694,7 +4968,12 @@ function monitorAutomacoes_(forcarTeste) {
       if (j.statusText === 'Fonte externa indisponível há muito tempo') return 'fonte externa indisponível';
       if (!j.triggerOk) return 'sem gatilho';
       if (!j.last) return 'nunca executou';
-      if (j.last.status === 'erro') return 'falhou na última execução';
+      if (j.last.status === 'erro') {
+        // 648: o alerta só sai com as tentativas esgotadas — diz isso.
+        var stRetry648 = retryEstado648_()[j.id];
+        if (stRetry648 && stRetry648.esgotadoEm) return 'falhou ' + (Number(stRetry648.total) || 3) + ' vezes (tentativas esgotadas)';
+        return 'falhou na última execução';
+      }
       if (j.missedHours !== null && j.missedHours !== undefined) {
         var mh = Math.max(0, Number(j.missedHours) || 0);
         if (mh < 1) return 'atrasado há menos de 1h';
@@ -6762,7 +7041,13 @@ function aquecerDashboard(manual) {
   // 184: manual espera a vez (ate 30s) em vez de desistir em 5s com
   // "ocupado" silencioso; agendado mantem a tentativa curta.
   if (manual) { try { lk.waitLock(30000); } catch (eLock) { return { ok: false, motivo: 'ocupado' }; } }
-  else if (!lk.tryLock(5000)) return { ok: false, motivo: 'ocupado' };
+  else if (!lk.tryLock(5000)) {
+    // 648: lock ocupado na execução agendada agenda nova tentativa
+    // em vez de perder o aquecimento da hora em silêncio.
+    var retry648ocup = retryAposExecucao648_('aquecimento', 'erro');
+    try { registrarExecucao_('job', 'aquecimento', 'erro', (retry648ocup && retry648ocup.prefixo ? retry648ocup.prefixo : '') + 'Servidor ocupado; aquecimento adiado.', '', 0); } catch (eRegOcup) {}
+    return { ok: false, motivo: 'ocupado' };
+  }
   var t0 = Date.now();
   try {
     // Aquecimento nunca envia notificacao nem altera dados do usuario:
@@ -6776,14 +7061,16 @@ function aquecerDashboard(manual) {
     // status refletir a ultima execucao real mesmo se a escrita de
     // propriedade atrasar; o write-back do loader (591) persiste o
     // DASH_WARM_STATUS nas propriedades do projeto do usuario.
-    try { registrarExecucao_('job', 'aquecimento', 'ok', 'Caches precomputados para a primeira abertura.', '', dur); } catch (eReg) {}
+    var retry648warmOk = retryAposExecucao648_('aquecimento', 'ok');
+    try { registrarExecucao_('job', 'aquecimento', 'ok', (retry648warmOk && retry648warmOk.prefixo ? retry648warmOk.prefixo : '') + 'Caches precomputados para a primeira abertura.', '', dur); } catch (eReg) {}
     try { props_().setProperty('DASH_WARM_AT', String(Date.now())); } catch (e) {}
     try { props_().setProperty('DASH_WARM_STATUS', JSON.stringify({ when: new Date().toISOString(), status: 'ok', detalhe: 'Caches precomputados para a primeira abertura.', duracaoMs: dur })); } catch (eS) {}
     try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eC) {}
     return { ok: true, status: 'ok', detalhe: 'Caches precomputados para a primeira abertura.', ms: dur };
   } catch (e) {
     var durErro = Date.now() - t0;
-    try { registrarExecucao_('job', 'aquecimento', 'erro', e.message, '', durErro); } catch (eReg2) {}
+    var retry648warm = manual ? null : retryAposExecucao648_('aquecimento', 'erro');
+    try { registrarExecucao_('job', 'aquecimento', 'erro', (retry648warm && retry648warm.prefixo ? retry648warm.prefixo : '') + e.message, '', durErro); } catch (eReg2) {}
     try { props_().setProperty('DASH_WARM_STATUS', JSON.stringify({ when: new Date().toISOString(), status: 'erro', detalhe: e.message, duracaoMs: durErro })); } catch (eS2) {}
     try { CacheService.getScriptCache().remove(chaveCache597_(APP.CACHE.AUTO_STATUS)); } catch (eC2) {}
     return { ok: false, status: 'erro', detalhe: e.message, ms: durErro };
@@ -8402,7 +8689,7 @@ function preencherBuracosDiarios_(ss, limite) {
 }
 
 function recordDailySnapshot() {
-  return executarJob_('snapshot', 'Snapshot diário', recordDailySnapshot_);
+  return executarJob_('snapshot', 'Histórico diário', recordDailySnapshot_);
 }
 
 function recordDailySnapshot_() {
@@ -8453,7 +8740,7 @@ function recordDailySnapshot_() {
     rebuildRecentDailyUnlocked_(ss, 60);
     SpreadsheetApp.flush();
     return { success: true, date: today, diasPreenchidos: preenchidos,
-      message: 'Snapshot diário registrado' + (preenchidos ? ' (' + plural_(preenchidos, 'dia faltante preenchido', 'dias faltantes preenchidos') + ')' : '') + '.' };
+      message: 'Histórico diário registrado' + (preenchidos ? ' (' + plural_(preenchidos, 'dia faltante preenchido', 'dias faltantes preenchidos') + ')' : '') + '.' };
   } finally {
     lock.releaseLock();
   }
