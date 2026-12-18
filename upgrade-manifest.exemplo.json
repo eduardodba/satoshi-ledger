@@ -1,7 +1,7 @@
 {
   "libraryHash": "<recalcular>",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 48,
+  "libraryVersion": 49,
   "loaderFingerprint": "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
   "loaderFingerprintsAnteriores": ["370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc"],
   "notes": "Correção importante: em alguns projetos, a atualização automática não terminava e a versão ficava parada, mesmo com a chavinha ligada. Agora ela conclui sozinha também nesses projetos, no celular e no computador, sem precisar tocar em Atualizar agora.",
