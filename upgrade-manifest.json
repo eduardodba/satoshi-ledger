@@ -1,9 +1,9 @@
 {
-  "libraryHash": "f8b8b58295abc3b2af38fb77731451078add4d57cd6e34dc17aca5d815b6cc03",
+  "libraryHash": "6ca117ccca11a089e0bb6b7523fd6c2c2d07e61144351a135551153866d2f872",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 45,
+  "libraryVersion": 46,
   "loaderFingerprint": "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc",
-  "notes": "No celular, o logo e os botões do topo agora ficam na mesma linha, e a caixa do topo ficou mais baixa, sem espaço vazio.",
+  "notes": "Se uma automação falhar — como o histórico diário ou o backup — ela tenta de novo automaticamente, até 3 vezes, com alguns minutos entre as tentativas. Se der certo em alguma, nada é avisado.",
   "publishedAt": "2026-12-17",
-  "version": "4.6.38"
+  "version": "4.6.39"
 }
