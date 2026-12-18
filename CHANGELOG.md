@@ -1,3 +1,8 @@
+## 4.6.38 — Topo do celular mais compacto: logo e botões na mesma linha
+
+- No celular, o logo e os botões do topo agora ficam na mesma linha, e a caixa do topo ficou mais baixa, sem espaço vazio.
+- A mensagem de atualização de mercado aparece abaixo da caixa do topo, antes do filtro — continua sem cobrir os botões nem atrapalhar os toques.
+
 ## 4.6.37 — Topo mais fácil de usar no celular
 
 - No celular, a mensagem de atualização de mercado agora fica numa linha própria, abaixo dos botões do topo — ela não cobre mais os botões nem atrapalha os toques.

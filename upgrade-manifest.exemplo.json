@@ -1,9 +1,9 @@
 {
   "libraryHash": "<recalcular>",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 44,
+  "libraryVersion": 45,
   "loaderFingerprint": "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc",
-  "notes": "No celular, a mensagem de atualização de mercado fica em linha própria abaixo dos botões do topo, e os botões do topo ficaram maiores e mais fáceis de tocar.",
+  "notes": "No celular, o logo e os botões do topo ficam na mesma linha, a caixa do topo ficou mais compacta e a mensagem de atualização de mercado aparece abaixo dela, antes do filtro.",
   "publishedAt": "",
-  "version": "4.6.37"
+  "version": "4.6.38"
 }

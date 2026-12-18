@@ -1787,12 +1787,19 @@
     .nt-last.err{color:var(--red)}
     .resumo-badge{display:inline-flex;align-items:center;gap:6px;font-size:9px;font-weight:750;letter-spacing:.4px;color:var(--btc);border:1px solid color-mix(in srgb,var(--btc) 45%,transparent);border-radius:99px;padding:4px 9px;white-space:nowrap}
     .resumo-badge.hidden{display:none}
-    /* 646: no mobile o selo de atualização vai para uma linha própria abaixo dos botões do topo — não empurra nem cobre Configurações/Análise/Privacidade/Tema/relatório/Sobre */
+    /* 647 (evolução do 646): no mobile logo e botões do topo ficam na mesma linha, a caixa do topo encolhe e o selo de atualização sai da caixa — entra em fluxo entre a caixa do topo e o filtro, sem empurrar nem cobrir os botões. Desktop mantém o selo inline na topbar (o script posicionarSelo647_ recoloca o selo na topbar acima de 820px). */
+    .resumo-badge-slot{display:flex;justify-content:center}
+    .resumo-badge-slot:has(>.resumo-badge:not(.hidden)){margin:0 0 12px}
     @media(max-width:820px){
-      .topbar{flex-wrap:wrap;row-gap:8px;column-gap:6px}
-      .topbar .actions{order:2;gap:3px}
-      .topbar .resumo-badge{order:3;flex:1 1 100%;justify-content:center;white-space:normal;text-align:center;line-height:1.35;padding:6px 10px}
+      .topbar{flex-wrap:nowrap;gap:6px;padding:8px 10px;margin-bottom:14px}
+      .topbar .brand{flex:none}
+      .topbar .brand-logo{height:30px}
+      .topbar .actions{margin-left:auto;gap:2px;flex:none}
       .topbar .actions .icon-btn,.topbar .actions .bandit-btn{width:40px;height:40px;min-width:40px;min-height:40px}
+      .resumo-badge-slot .resumo-badge{flex:1 1 100%;justify-content:center;white-space:normal;text-align:center;line-height:1.35;padding:6px 10px}
+    }
+    @media(max-width:380px){
+      .topbar .brand-logo{height:26px}
     }
     .resumo-cache .hero-value,.resumo-cache .kpi-value,.resumo-cache #livePrice,.resumo-cache .hero-metrics,.resumo-cache .goal-comp{opacity:.5}
     .resumo-cache .hero-spark{opacity:.25}
@@ -1801,7 +1808,7 @@
   <div class="app" id="app">
     <header class="topbar">
       <div class="brand"><img class="brand-logo brand-logo-dark" data-logo="dark" alt="Satoshi Ledger"><img class="brand-logo brand-logo-light" data-logo="light" alt="Satoshi Ledger"></div><script>(function(){var d=document.querySelector(".loader-logo-dark"),l=document.querySelector(".loader-logo-light");document.querySelectorAll("img[data-logo]").forEach(function(im){var f=im.getAttribute("data-logo")==="dark"?d:l;if(f)im.src=f.src;});})();</script>
-      <div class="live-pill"><span class="live-dot"></span><span id="livePrice">BTC —</span></div><span class="resumo-badge hidden" id="resumoBadge"></span>
+      <div class="live-pill"><span class="live-dot"></span><span id="livePrice">BTC —</span></div>
       <nav class="nav"><a href="javascript:void(0)" onclick="goToSection('overview')">Visão geral</a><a href="javascript:void(0)" onclick="goToSection('performance')">Performance</a><a href="javascript:void(0)" id="navDca" class="hidden" onclick="goToSection('dca')">DCA</a><a href="javascript:void(0)" onclick="goToSection('monthly')">Mensal</a><a href="javascript:void(0)" onclick="goToSection('activity')">Movimentações</a></nav>
       <div class="actions">
         <button class="primary-btn" onclick="openTradeModal()"><svg class="btn-svg" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Movimentação</button>
@@ -1814,6 +1821,7 @@
 
     <main>
       <div class="top-strips" id="topStrips"><div id="sharingAlert" class="top-strip top-strip--warn sharing-alert hidden" role="alert"></div><div id="upgradeAlert" class="top-strip top-strip--upgrade upgrade-alert hidden" role="status"></div></div>
+      <div class="resumo-badge-slot" id="resumoBadgeSlot"><span class="resumo-badge hidden" id="resumoBadge"></span></div><script>(function(){function posicionarSelo647_(){var b=document.getElementById("resumoBadge");if(!b)return;if(window.matchMedia("(max-width:820px)").matches){var s=document.getElementById("resumoBadgeSlot");if(s&&b.parentNode!==s)s.appendChild(b);}else{var tb=document.querySelector("header.topbar");var lp=tb?tb.querySelector(".live-pill"):null;if(tb&&lp&&b.parentNode!==tb)tb.insertBefore(b,lp.nextSibling);}}posicionarSelo647_();var t647=null;window.addEventListener("resize",function(){clearTimeout(t647);t647=setTimeout(posicionarSelo647_,120);});})();</script>
       <div class="toolbar" id="toolbar">
         <button type="button" class="tb-toggle" id="tbToggle" onclick="toggleToolbarPanel()" aria-expanded="false" aria-controls="periodFilter">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></svg>
@@ -10548,6 +10556,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.38',t:'Topo do celular mais compacto: logo e botões na mesma linha',b:['No celular, o logo e os botões do topo agora ficam na mesma linha, e a caixa do topo ficou mais baixa, sem espaço vazio.','A mensagem de atualização de mercado aparece abaixo da caixa do topo, antes do filtro — continua sem cobrir os botões.']},
     {v:'4.6.37',t:'Topo mais fácil de usar no celular',b:['No celular, a mensagem de atualização de mercado agora fica numa linha própria, abaixo dos botões do topo — ela não cobre mais os botões nem atrapalha os toques.','Os botões do topo ficaram maiores no celular, mais fáceis de tocar.']},
     {v:'4.6.36',t:'Detecção de versão nova mais confiável',b:['A conferência de versão nova ficou mais confiável: o dashboard lê a lista pública de versões do jeito certo e mantém o atualizador como caminho de reserva.','Em Automações, o cartão da atualização automática agora deixa claro que a verificação acontece a cada 15 minutos e que a madrugada é a rede de segurança.','Os botões das telas de Automações e Atualizações ficaram mais fáceis de tocar no celular.','Restaurar um backup agora preserva as datas das movimentações exatamente como estavam, em qualquer fuso horário da planilha.']},
     {v:'4.6.35',t:'Versão de validação da atualização automática',b:['Esta é uma versão de validação: ela não muda nenhum comportamento do dashboard.','O objetivo é confirmar, na prática, que a atualização automática aplica a versão nova sozinha em até 15 minutos, com backup e volta automática se algo falhar.']},
