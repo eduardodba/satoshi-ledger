@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 16/12/2026
-**Versão alvo:** 4.6.41
+**Versão alvo:** 4.6.42
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -604,6 +604,9 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 - [ ] Privacidade, acesso restrito e GitHub sem dado pessoal novo.
 - [ ] Backup conferido só quanto a existência/data/retenção — conteúdo não validado, conforme a regra.
 - [ ] Dados de teste restaurados, acesso temporário fechado e notificações de teste desligadas.
+| R-4.6.42-01 | P0 | Salto automático de versões antigas | Com a chavinha ligada, deixar um projeto em versão antiga (vários pins atrás) aguardar a verificação de 15 minutos | O dashboard sobe sozinho para a versão atual, sem tocar em Atualizar agora, com os dados intactos |
+| R-4.6.42-02 | P0 | Loader atualizado junto | Depois do salto automático, conferir em Sobre → Código que está rodando | O selo confere (código e versão batem com o manifesto público) |
+| R-4.6.42-03 | P1 | Motivo de falha acionável | Forçar uma falha da atualização automática e abrir o dashboard | A faixa diz o que fazer (ex.: tocar em Atualizar agora), nunca uma mensagem genérica repetida |
 | R-4.6.40-01 | P1 | Configurações reformuladas no celular | Abrir Configurações → Automações e Notificações no celular (360/390/412px) | Abas alinhadas, títulos inteiros sem corte, cards compactos e sem rolagem horizontal |
 | R-4.6.40-02 | P1 | Lápis e play nas automações | No celular, tocar no lápis e no play de uma automação | O lápis abre o editor de agenda e o play executa agora; alvos de pelo menos 44px |
 | R-4.6.40-03 | P1 | Selo simples de falha | No celular, abrir Automações com uma automação em nova tentativa e outra com falha esgotada | O card mostra só o selo "Tentando de novo" ou "Com problema", sem caixa de texto nem contagem; os detalhes estão em Ver histórico |

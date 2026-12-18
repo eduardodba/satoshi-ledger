@@ -1,3 +1,8 @@
+## 4.6.42 — A atualização automática agora alcança quem ficou em versões antigas
+
+- Correção importante: em alguns projetos, a atualização automática não terminava e a versão ficava parada, mesmo com a chavinha ligada. Agora ela conclui sozinha também nesses projetos, sem precisar tocar em Atualizar agora.
+- Se a atualização automática um dia não concluir, o aviso passa a dizer o que fazer, em vez de uma mensagem genérica.
+
 ## 4.6.41 — A nova tentativa das automações agora roda de verdade
 
 - Correção importante: quando uma automação falhava, a nova tentativa automática podia não executar em projetos atualizados pelo modelo novo — e o aviso de falha ficava esperando. Agora a tentativa roda de verdade, e se ela não conseguir rodar, o aviso de falha chega mesmo assim, sem ficar preso.

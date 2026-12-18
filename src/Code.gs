@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.41',
+  VERSION: '4.6.42',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -14207,7 +14207,10 @@ function motivoSimples600_636_(motivo) {
   if (m.indexOf('backup-falhou') >= 0) return 'o backup de segurança antes da troca falhou';
   if (m.indexOf('sem-manifesto') >= 0) return 'não consegui confirmar a versão nova';
   if (/conferência|saúde|não confirmou/i.test(m)) return 'a versão nova não confirmou a abertura';
-  if (m.indexOf('sem-autorizacao') >= 0) return 'falta autorizar o atualizador uma vez';
+  if (m.indexOf('sem-autorizacao') >= 0 || /respondeu 403|api-403/.test(m)) return 'falta autorizar o atualizador uma vez';
+  // 653: loader de geração anterior recusado pelo atualizador — o
+  // toque manual resolve (ele regrava o loader); nunca o genérico.
+  if (m.indexOf('loader-divergente') >= 0) return 'toque em Atualizar agora para concluir esta atualização';
   return 'a atualização automática não concluiu';
 }
 
@@ -14312,6 +14315,54 @@ function resolverDeployment600_636_(scriptId) {
   var idEsc636 = String(escolhido636.deploymentId || '');
   try { props_().setProperty(SL_DEPLOYMENT_PROP_636, idEsc636); } catch (eS636b) {}
   return { deploymentId: idEsc636, versionNumber: Number((escolhido636.deploymentConfig || {}).versionNumber || 0) };
+}
+
+/**
+ * 653: fingerprint canônico do loader (mesmo canon 215/553 do
+ * atualizador). A troca direta de pin só muda o número do pin —
+ * quando o loader muda de geração (ex.: 652, stub novo), quem
+ * sobe pelo caminho direto fica com o loader velho e os handlers
+ * novos nunca existem no projeto. Detectar a divergência aqui
+ * permite rotear a troca pelo atualizador hospedado, que regrava
+ * o loader aprovado.
+ */
+function canon653_(v) {
+  if (Array.isArray(v)) return v.map(canon653_);
+  if (v && typeof v === 'object') { var o = {}; Object.keys(v).sort().forEach(function (k) { o[k] = canon653_(v[k]); }); return o; }
+  return v;
+}
+function sha256653_(s) {
+  var d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8);
+  return d.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+function fingerprintLoader653_(files) {
+  var code = '', man = '';
+  (files || []).forEach(function (f) { if (f.name === 'Code') code = f.source || ''; if (f.name === 'appsscript') man = f.source || ''; });
+  if (!code || !man) return '';
+  code = code.replace(/\r\n/g, '\n').replace(/var LOADER_PIN = \d+;/, 'var LOADER_PIN = __MASK553_PIN__;').replace(/\s+$/, '') + '\n';
+  try {
+    var m = JSON.parse(man);
+    ((m.dependencies && m.dependencies.libraries) || []).forEach(function (l) { if (l.userSymbol === 'SLCore') { l.version = '__MASK553_PIN__'; l.libraryId = '__MASK553_LIB__'; } });
+    m.oauthScopes = (m.oauthScopes || []).slice().sort();
+    if (m.webapp) { m.webapp.access = '__MASK553_ACCESS__'; m.webapp.executeAs = '__MASK553_EXEC__'; }
+    man = JSON.stringify(canon653_(m));
+  } catch (e653) { return ''; }
+  return sha256653_(code + '\n' + man);
+}
+/** 653: o loader gravado diverge do fingerprint do manifesto? */
+function loaderDivergente653_(scriptId, man) {
+  var alvo653 = String((man && man.loaderFingerprint) || '');
+  if (!/^[0-9a-f]{64}$/.test(alvo653)) return false;
+  try {
+    var conteudo653 = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/content');
+    var fp653 = fingerprintLoader653_((conteudo653 && conteudo653.files) || []);
+    return !!fp653 && fp653 !== alvo653;
+  } catch (e653) {
+    // Sem API não dá para ler o loader: o atualizador decide (ele
+    // regrava o loader quando a geração é antiga e genuína).
+    if (erroApiDesativada636_(e653)) return true;
+    return false;
+  }
 }
 
 function registrarAuto600_(registro) {
@@ -14456,9 +14507,9 @@ function verificarAtualizacao640() {
     if (!m640.migrado) return { ok: false, motivo: 'classico' };
     var man640 = manifestoUpgrade495_();
     if (!man640 || !man640.version) return { ok: false, motivo: 'sem-manifesto' };
-    if (compararVersoes_(String(man640.version), APP.VERSION) <= 0) return { ok: true, motivo: 'sem-novidade' };
+    if (compararVersoes_(String(man640.version), APP.VERSION) <= 0) return atualizarLoader653_(m640, man640);
     var pinAlvo640 = Number(man640.libraryVersion || 0);
-    if (!pinAlvo640 || pinAlvo640 <= m640.pin) return { ok: true, motivo: 'sem-novidade' };
+    if (!pinAlvo640 || pinAlvo640 <= m640.pin) return atualizarLoader653_(m640, man640);
     try {
       var ult640 = lerAuto600_().ultimo;
       if (ult640 && ult640.ok === false && String(ult640.para || '') === String(man640.version)) {
@@ -14469,6 +14520,40 @@ function verificarAtualizacao640() {
     return executarAtualizacaoAutomatica640_('intervalo');
   } catch (eV640) {
     return { ok: false, motivo: String(eV640 && eV640.message || eV640) };
+  }
+}
+
+/**
+ * 653: pin já atual, loader de geração antiga — regrava o loader
+ * pelo atualizador (a troca direta de pin nunca o atualizou).
+ * Falha recente aguarda 60 min; sem versão nova a faixa de falha
+ * não aparece (a versão instalada continua íntegra).
+ */
+function atualizarLoader653_(m653, man653) {
+  try {
+    var scriptId653 = (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.scriptId) ? String(SL_CTX.scriptId) : ScriptApp.getScriptId();
+    if (!scriptId653) return { ok: true, motivo: 'sem-novidade' };
+    if (!loaderDivergente653_(scriptId653, man653)) return { ok: true, motivo: 'sem-novidade' };
+    try {
+      var ult653 = lerAuto600_().ultimo;
+      if (ult653 && ult653.ok === false && String(ult653.para || '') === String(man653.version)) {
+        var idade653 = Date.now() - Date.parse(String(ult653.quando || ''));
+        if (idade653 >= 0 && idade653 < 60 * 60 * 1000) return { ok: false, motivo: 'aguardando-retry' };
+      }
+    } catch (e653a) {}
+    var lock653 = LockService.getScriptLock();
+    if (!lock653.tryLock(10000)) return { ok: false, motivo: 'ocupado' };
+    try {
+      var r653b = trocarViaAtualizador637_(scriptId653, m653.pin, false);
+      if (r653b.deploymentId) { try { props_().setProperty(SL_DEPLOYMENT_PROP_636, String(r653b.deploymentId)); } catch (e653b) {} }
+      registrarAuto600_({ ok: true, de: APP.VERSION, para: String(man653.version), quando: new Date().toISOString(), motivo: 'loader-atualizado', origem: 'intervalo' });
+      return { ok: true, motivo: 'loader-atualizado' };
+    } catch (e653c) {
+      registrarAuto600_({ ok: false, de: APP.VERSION, para: String(man653.version), quando: new Date().toISOString(), motivo: 'loader-refresh-falhou: ' + String(e653c && e653c.message || e653c), origem: 'intervalo' });
+      return { ok: false, motivo: 'loader-refresh-falhou' };
+    } finally { try { lock653.releaseLock(); } catch (e653d) {} }
+  } catch (e653e) {
+    return { ok: true, motivo: 'sem-novidade' };
   }
 }
 
@@ -14501,16 +14586,37 @@ function executarAtualizacaoAutomatica640_(origem640) {
     var troca = null;
     var viaAtualizador637 = false;
     try {
-      try {
-        troca = trocarPin600_(scriptId, '', pinAlvo);
-      } catch (eDir637) {
-        // 637: API desativada no projeto do usuario nao e o fim da
-        // madrugada — o atualizador hospedado faz a troca.
-        if (!(eDir637 && eDir637.apiDesativada636) && !erroApiDesativada636_(eDir637)) throw eDir637;
-        var r637 = trocarViaAtualizador637_(scriptId, m562.pin, false);
-        viaAtualizador637 = true;
-        troca = { versaoAnterior: Number(r637.versaoAnterior || 0), deploymentId: String(r637.deploymentId || '') };
-        if (troca.deploymentId) { try { props_().setProperty(SL_DEPLOYMENT_PROP_636, troca.deploymentId); } catch (eP637) {} }
+      // 653: loader de geração antiga vai pelo atualizador (ele
+      // regrava o loader aprovado); a troca direta só muda o pin
+      // e deixaria os handlers novos sem stub no projeto.
+      var divergente653 = loaderDivergente653_(scriptId, man);
+      var fezViaAtualizador653 = false;
+      if (divergente653) {
+        try {
+          var r653 = trocarViaAtualizador637_(scriptId, m562.pin, false);
+          viaAtualizador637 = true;
+          fezViaAtualizador653 = true;
+          troca = { versaoAnterior: Number(r653.versaoAnterior || 0), deploymentId: String(r653.deploymentId || '') };
+          if (troca.deploymentId) { try { props_().setProperty(SL_DEPLOYMENT_PROP_636, troca.deploymentId); } catch (eP653) {} }
+        } catch (e653) {
+          // Atualizador indisponível: a versão sobe pela troca
+          // direta e o loader é atualizado nas próximas
+          // verificações (refresh 653) — versão nova primeiro.
+          fezViaAtualizador653 = false;
+        }
+      }
+      if (!fezViaAtualizador653) {
+        try {
+          troca = trocarPin600_(scriptId, '', pinAlvo);
+        } catch (eDir637) {
+          // 637: API desativada no projeto do usuario nao e o fim da
+          // madrugada — o atualizador hospedado faz a troca.
+          if (!(eDir637 && eDir637.apiDesativada636) && !erroApiDesativada636_(eDir637)) throw eDir637;
+          var r637 = trocarViaAtualizador637_(scriptId, m562.pin, false);
+          viaAtualizador637 = true;
+          troca = { versaoAnterior: Number(r637.versaoAnterior || 0), deploymentId: String(r637.deploymentId || '') };
+          if (troca.deploymentId) { try { props_().setProperty(SL_DEPLOYMENT_PROP_636, troca.deploymentId); } catch (eP637) {} }
+        }
       }
       if (!conferirSaude600_(scriptId, pinAlvo, String(man.version))) throw new Error('A conferência pós-atualização não confirmou a versão nova.');
     } catch (eT600) {
