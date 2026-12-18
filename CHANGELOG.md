@@ -1,3 +1,8 @@
+## 4.6.37 — Topo mais fácil de usar no celular
+
+- No celular, a mensagem de atualização de mercado agora fica numa linha própria, abaixo dos botões do topo — ela não cobre mais os botões nem atrapalha os toques.
+- Os botões do topo ficaram maiores no celular, mais fáceis de tocar.
+
 ## 4.6.36 — Detecção de versão nova mais confiável
 
 - A conferência de versão nova ficou mais confiável: o dashboard lê a lista pública de versões do jeito certo e mantém o atualizador hospedado como caminho de reserva.

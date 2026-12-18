@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 16/12/2026
-**Versão alvo:** 4.6.36
+**Versão alvo:** 4.6.37
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -604,6 +604,9 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 - [ ] Privacidade, acesso restrito e GitHub sem dado pessoal novo.
 - [ ] Backup conferido só quanto a existência/data/retenção — conteúdo não validado, conforme a regra.
 - [ ] Dados de teste restaurados, acesso temporário fechado e notificações de teste desligadas.
+| R-4.6.37-01 | P1 | Selo em linha própria no celular | Abrir o dashboard no celular (largura até 820px) e aguardar a mensagem de atualização de mercado | O selo aparece abaixo dos botões do topo, em linha própria, sem cobrir nenhum botão |
+| R-4.6.37-02 | P1 | Botões do topo tocáveis com o selo visível | No celular, tocar nos botões do topo (configurações, análise, privacidade, tema, modo bandido e sobre) com o selo visível | Todos os botões respondem ao toque e medem pelo menos 40×40px |
+| R-4.6.37-03 | P2 | Desktop inalterado | Abrir no computador e conferir o topo com o selo visível | O selo continua na mesma linha dos botões, como antes |
 | R-4.6.36-01 | P0 | Detecção pela fonte pública | Com uma versão nova publicada, abrir o dashboard e verificar atualizações | A versão nova é detectada pela fonte pública (manifesto), sem depender do atualizador |
 | R-4.6.36-02 | P0 | Detecção pela reserva | Repetir a verificação com a fonte pública indisponível | A versão nova é detectada pela reserva do atualizador |
 | R-4.6.36-03 | P1 | Textos de Automações | Abrir Configurações → Automações e o editor de horário da atualização automática | O cartão e a dica mencionam a verificação a cada 15 minutos e a madrugada como rede de segurança |

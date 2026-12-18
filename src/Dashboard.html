@@ -1787,6 +1787,13 @@
     .nt-last.err{color:var(--red)}
     .resumo-badge{display:inline-flex;align-items:center;gap:6px;font-size:9px;font-weight:750;letter-spacing:.4px;color:var(--btc);border:1px solid color-mix(in srgb,var(--btc) 45%,transparent);border-radius:99px;padding:4px 9px;white-space:nowrap}
     .resumo-badge.hidden{display:none}
+    /* 646: no mobile o selo de atualização vai para uma linha própria abaixo dos botões do topo — não empurra nem cobre Configurações/Análise/Privacidade/Tema/relatório/Sobre */
+    @media(max-width:820px){
+      .topbar{flex-wrap:wrap;row-gap:8px;column-gap:6px}
+      .topbar .actions{order:2;gap:3px}
+      .topbar .resumo-badge{order:3;flex:1 1 100%;justify-content:center;white-space:normal;text-align:center;line-height:1.35;padding:6px 10px}
+      .topbar .actions .icon-btn,.topbar .actions .bandit-btn{width:40px;height:40px;min-width:40px;min-height:40px}
+    }
     .resumo-cache .hero-value,.resumo-cache .kpi-value,.resumo-cache #livePrice,.resumo-cache .hero-metrics,.resumo-cache .goal-comp{opacity:.5}
     .resumo-cache .hero-spark{opacity:.25}
     .secao-pendente{min-height:120px}
@@ -10541,6 +10548,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.37',t:'Topo mais fácil de usar no celular',b:['No celular, a mensagem de atualização de mercado agora fica numa linha própria, abaixo dos botões do topo — ela não cobre mais os botões nem atrapalha os toques.','Os botões do topo ficaram maiores no celular, mais fáceis de tocar.']},
     {v:'4.6.36',t:'Detecção de versão nova mais confiável',b:['A conferência de versão nova ficou mais confiável: o dashboard lê a lista pública de versões do jeito certo e mantém o atualizador como caminho de reserva.','Em Automações, o cartão da atualização automática agora deixa claro que a verificação acontece a cada 15 minutos e que a madrugada é a rede de segurança.','Os botões das telas de Automações e Atualizações ficaram mais fáceis de tocar no celular.','Restaurar um backup agora preserva as datas das movimentações exatamente como estavam, em qualquer fuso horário da planilha.']},
     {v:'4.6.35',t:'Versão de validação da atualização automática',b:['Esta é uma versão de validação: ela não muda nenhum comportamento do dashboard.','O objetivo é confirmar, na prática, que a atualização automática aplica a versão nova sozinha em até 15 minutos, com backup e volta automática se algo falhar.']},
     {v:'4.6.34',t:'Madrugada que conclui (e avisa quando não conclui)',b:['A atualização automática de madrugada foi corrigida: ela localiza a publicação do dashboard do jeito certo antes de trocar a versão, espera a propagação com paciência e, quando o projeto do Google não permite a troca direta, usa o atualizador hospedado — tudo sem clique.','Se a madrugada não concluir, o dashboard agora mostra o motivo em linguagem simples na próxima abertura, com o botão Atualizar agora — nada falha em silêncio.','Com a chavinha ligada, a atualização não espera mais a madrugada: o dashboard verifica a cada 15 minutos e aplica a versão nova assim que ela sair. A madrugada continua como rede de segurança, no horário que você escolher.']},

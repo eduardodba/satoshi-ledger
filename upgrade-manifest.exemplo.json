@@ -1,9 +1,9 @@
 {
   "libraryHash": "<recalcular>",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 43,
+  "libraryVersion": 44,
   "loaderFingerprint": "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc",
-  "notes": "A conferência de versão nova ficou mais confiável e o cartão da atualização automática explica a verificação a cada 15 minutos; a madrugada segue como rede de segurança.",
+  "notes": "No celular, a mensagem de atualização de mercado fica em linha própria abaixo dos botões do topo, e os botões do topo ficaram maiores e mais fáceis de tocar.",
   "publishedAt": "",
-  "version": "4.6.36"
+  "version": "4.6.37"
 }
