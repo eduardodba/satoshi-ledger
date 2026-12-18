@@ -1,9 +1,9 @@
 {
-  "libraryHash": "6ca117ccca11a089e0bb6b7523fd6c2c2d07e61144351a135551153866d2f872",
+  "libraryHash": "e5322298460c0ea66087aa2148b8779ebd51d74543969211afb4b1df97782699",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 46,
+  "libraryVersion": 47,
   "loaderFingerprint": "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc",
-  "notes": "Se uma automação falhar — como o histórico diário ou o backup — ela tenta de novo automaticamente, até 3 vezes, com alguns minutos entre as tentativas. Se der certo em alguma, nada é avisado.",
+  "notes": "No celular, as telas de Notificações e Automações foram reformuladas: abas alinhadas, títulos inteiros, textos maiores e cards mais compactos.",
   "publishedAt": "2026-12-17",
-  "version": "4.6.39"
+  "version": "4.6.40"
 }
