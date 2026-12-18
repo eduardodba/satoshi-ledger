@@ -1,9 +1,9 @@
 {
-  "libraryHash": "3acd8950f232b7c19e7841305ee42068fb2126ff25150dd22fc12ee8238c422e",
+  "libraryHash": "f8b8b58295abc3b2af38fb77731451078add4d57cd6e34dc17aca5d815b6cc03",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 44,
+  "libraryVersion": 45,
   "loaderFingerprint": "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc",
-  "notes": "No celular, a mensagem de atualização de mercado agora fica numa linha própria, abaixo dos botões do topo — ela não cobre mais os botões nem atrapalha os toques.",
+  "notes": "No celular, o logo e os botões do topo agora ficam na mesma linha, e a caixa do topo ficou mais baixa, sem espaço vazio.",
   "publishedAt": "2026-12-17",
-  "version": "4.6.37"
+  "version": "4.6.38"
 }
