@@ -1,9 +1,9 @@
 {
   "libraryHash": "<recalcular>",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 47,
-  "loaderFingerprint": "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc",
-  "notes": "No celular, as Configurações ficaram mais claras: abas alinhadas, títulos inteiros, textos maiores, Editar como lápis e Executar como botão de play. Automação com problema mostra só um selo simples (Tentando de novo ou Com problema), sem caixa de texto; os detalhes continuam em Ver histórico. No computador, nada muda.",
+  "libraryVersion": 48,
+  "loaderFingerprint": "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
+  "notes": "Correção importante: a nova tentativa automática das automações agora executa de verdade em todos os projetos, no celular e no computador; se ela não conseguir rodar, o aviso de falha chega mesmo assim, sem ficar preso.",
   "publishedAt": "",
-  "version": "4.6.40"
+  "version": "4.6.41"
 }

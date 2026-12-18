@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.40',
+  VERSION: '4.6.41',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -4039,7 +4039,9 @@ function readExecucoes_(ss, limite) {
  * automáticas quando uma execução falha: até `tentativas` execuções
  * no total por ciclo (a execução normal conta como a 1ª), espaçadas
  * de `esperaMin` minutos, via gatilho único (one-shot) que chama
- * retryJob648_. O alerta de falha do monitor só sai depois da
+ * retryJob648 (652: handler público — função privada de biblioteca
+ * não pode ser handler de gatilho no projeto do usuário SLCore).
+ * O alerta de falha do monitor só sai depois da
  * última tentativa; sucesso em qualquer tentativa limpa o estado e
  * o status volta a refletir a última execução (regra vigente).
  * Cada tentativa é registrada na aba Execuções com o prefixo
@@ -4056,7 +4058,15 @@ function readExecucoes_(ss, limite) {
  * não têm retry dedicado: o próximo ciclo é a nova tentativa.
  */
 var RETRY648_PROP_ = 'RETRY648_STATE';
-var RETRY648_HANDLER_ = 'retryJob648_';
+var RETRY648_HANDLER_ = 'retryJob648';
+// 652: a 4.6.39/4.6.40 agendava o gatilho para 'retryJob648_'
+// (privada, sem stub no loader SLCore) — o gatilho nunca executava.
+// O nome legado é apagado na garantia do gatilho.
+var RETRY652_HANDLER_LEGADO_ = 'retryJob648_';
+// 652: teto de reagendamentos da mesma tentativa quando o gatilho
+// one-shot não executa. Ao atingir o teto, o estado esgota e o
+// alerta é liberado — nunca segurar o aviso sem prazo.
+var RETRY652_MAX_REAGENDAMENTOS_ = 3;
 var retry648Contexto_ = null; // {jobId, tentativa, total, ciclo, recuperacao} durante a execução via retry
 
 function retryConfig648_(jobId) {
@@ -4106,6 +4116,7 @@ function retryGarantirTrigger648_() {
       }
     });
     apagarTriggersFn627_(RETRY648_HANDLER_);
+    apagarTriggersFn627_(RETRY652_HANDLER_LEGADO_); // 652: limpa o gatilho morto das 4.6.39/4.6.40
     if (proxima) {
       ScriptApp.newTrigger(RETRY648_HANDLER_).timeBased().after(Math.max(60000, proxima - agora)).create();
     }
@@ -4117,19 +4128,19 @@ function retryGarantirTrigger648_() {
  * Devolve true se agendou; false se as tentativas esgotaram (o
  * monitor passa a poder alertar, com o dedup 582/595 vigente).
  */
-function retryAgendar648_(jobId, tentativaFeita, ciclo, recuperacao, esperaMinOverride) {
+function retryAgendar648_(jobId, tentativaFeita, ciclo, recuperacao, esperaMinOverride, reagendamentos652) {
   var cfg = retryConfig648_(jobId);
   if (!cfg) return false;
   var estado = retryEstado648_();
   var agora = Date.now();
   if (tentativaFeita >= cfg.tentativas) {
-    estado[jobId] = { tentativa: tentativaFeita, total: cfg.tentativas, proximaEm: '', ciclo: ciclo || '', recuperacao: !!recuperacao, esgotadoEm: new Date(agora).toISOString() };
+    estado[jobId] = { tentativa: tentativaFeita, total: cfg.tentativas, proximaEm: '', ciclo: ciclo || '', recuperacao: !!recuperacao, esgotadoEm: new Date(agora).toISOString(), reagendamentos: Math.max(0, Number(reagendamentos652) || 0) };
     retrySalvar648_(estado);
     retryGarantirTrigger648_();
     return false;
   }
   var espera = Math.max(1, Number(esperaMinOverride) || cfg.esperaMin);
-  estado[jobId] = { tentativa: tentativaFeita, total: cfg.tentativas, proximaEm: new Date(agora + espera * 60000).toISOString(), ciclo: ciclo || '', recuperacao: !!recuperacao, esgotadoEm: '' };
+  estado[jobId] = { tentativa: tentativaFeita, total: cfg.tentativas, proximaEm: new Date(agora + espera * 60000).toISOString(), ciclo: ciclo || '', recuperacao: !!recuperacao, esgotadoEm: '', reagendamentos: Math.max(0, Number(reagendamentos652) || 0) };
   retrySalvar648_(estado);
   retryGarantirTrigger648_();
   return true;
@@ -4184,6 +4195,11 @@ function retryAposExecucao648_(jobId, status) {
 }
 
 /** Handler do gatilho one-shot: executa a tentativa devida mais antiga. */
+// 652: entrada pública do gatilho. No modelo SLCore o loader do
+// projeto do usuário expõe retryJob648() e delega para cá via
+// __call; função com sufixo '_' é privada da biblioteca e não pode
+// ser handler nem ser chamada pelo loader.
+function retryJob648() { return retryJob648_(); }
 function retryJob648_() {
   var estado = retryEstado648_();
   var agora = Date.now();
@@ -4246,8 +4262,18 @@ function retryManutencao648_(status, now) {
       var st = estado[j.id];
       if (st && !st.esgotadoEm && st.proximaEm) {
         if (retryPendente648_(j.id, now)) { excluidos[j.id] = true; return; }
-        // Gatilho one-shot perdido: reagenda a mesma tentativa.
-        retryAgendar648_(j.id, Number(st.tentativa) || 0, st.ciclo || ciclo, !!st.recuperacao);
+        // Gatilho one-shot perdido: reagenda a mesma tentativa, com
+        // teto (652). Se a tentativa não executar nem após os
+        // reagendamentos, o estado esgota e o alerta sai nesta
+        // rodada — o aviso nunca fica segurado sem prazo.
+        var reag652 = Math.max(0, Number(st.reagendamentos) || 0);
+        if (reag652 >= RETRY652_MAX_REAGENDAMENTOS_) {
+          estado[j.id] = { tentativa: Number(st.tentativa) || 0, total: Number(st.total) || cfg.tentativas, proximaEm: '', ciclo: st.ciclo || ciclo, recuperacao: !!st.recuperacao, esgotadoEm: now.toISOString(), reagendamentos: reag652, motivo652: 'tentativa-nao-executou' };
+          retrySalvar648_(estado);
+          retryGarantirTrigger648_();
+          return; // sem exclusão: alerta normal
+        }
+        retryAgendar648_(j.id, Number(st.tentativa) || 0, st.ciclo || ciclo, !!st.recuperacao, undefined, reag652 + 1);
         excluidos[j.id] = true;
         return;
       }
@@ -13447,7 +13473,7 @@ function limparLinhaChangelog_(s) {
  * Retorna no máximo `limite` entradas, da mais recente para a mais antiga.
  */
 function parseChangelogNovidades_(md, limite) {
-  var max = Math.max(1, Math.min(20, parseInt(limite, 10) || 10));
+  var max = Math.max(1, Math.min(30, parseInt(limite, 10) || 10)); // 652: teto 30 (a 4.6.21 precisa continuar visivel no historico)
   var entradas = [];
   var atual = null;
   var linhas = String(md || '').split(/\r?\n/);

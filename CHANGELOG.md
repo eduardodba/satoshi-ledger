@@ -1,3 +1,8 @@
+## 4.6.41 — A nova tentativa das automações agora roda de verdade
+
+- Correção importante: quando uma automação falhava, a nova tentativa automática podia não executar em projetos atualizados pelo modelo novo — e o aviso de falha ficava esperando. Agora a tentativa roda de verdade, e se ela não conseguir rodar, o aviso de falha chega mesmo assim, sem ficar preso.
+- Nada muda no seu uso: as automações continuam tentando de novo sozinhas antes de avisar, como na 4.6.39.
+
 ## 4.6.40 — Configurações do celular mais claras
 
 - No celular, as telas de Notificações e Automações foram reformuladas: abas alinhadas, títulos inteiros, textos maiores e cards mais compactos.
