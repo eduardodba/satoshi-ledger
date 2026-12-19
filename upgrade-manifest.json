@@ -1,9 +1,9 @@
 {
-  "libraryHash": "ea5602fe02905578437f17d624c02b2d5e4d665407a788f78d57252ecd7b3d4a",
+  "libraryHash": "598719d11d6c592829745f7e9e903dc7ffdbdee40a2ddb0b344777712aa3d352",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 49,
+  "libraryVersion": 50,
   "loaderFingerprint": "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
-  "notes": "Em alguns projetos, a atualização automática não terminava e a versão ficava parada, mesmo com a chavinha ligada. Agora ela conclui sozinha também nesses projetos, sem precisar tocar em Atualizar agora.",
-  "publishedAt": "2026-12-18",
-  "version": "4.6.42"
+  "notes": "Se a troca direta de versão falhar por qualquer motivo, a atualização automática agora tenta o outro caminho sozinha, em vez de parar na primeira falha — em alguns projetos a versão ficava parada mesmo com a chavinha ligada.",
+  "publishedAt": "2026-12-19",
+  "version": "4.6.43"
 }
