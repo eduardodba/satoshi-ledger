@@ -6249,6 +6249,10 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   function benchChaveSessao_(){return (state.investor||'all')+'|'+((state.data&&state.data.dataVersion)||'')}
   function benchDaSessao_(){var c=state.benchCache||{};return c[benchChaveSessao_()]||null}
   function benchSkeleton_(on){var sk=$('benchSkeleton');if(sk)sk.classList.toggle('on',!!on);var box=$('benchChartBox');if(box&&on)box.hidden=true}
+  function benchTextoProgresso_(p){
+    if(p&&p.totalLotes>0)return 'Preparando as séries de comparação em segundo plano… (período '+Math.min(p.lotesFeitos+1,p.totalLotes)+' de '+p.totalLotes+')';
+    return 'Preparando as séries de comparação em segundo plano…';
+  }
   function carregarBenchmarks_(){
     var daSessao=benchDaSessao_();
     if(daSessao){state.bench=daSessao;return}
@@ -6257,10 +6261,14 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     var chave=benchChaveSessao_();
     google.script.run.withSuccessHandler(function(b){
         state.benchLoading=false;
+        var atualizando=!!(b&&b.atualizando);
         if(b&&b.benchJson){try{b=JSON.parse(b.benchJson)}catch(eJson){b=null}}
-        if(b&&b.preparando){prepararBenchmarks_(0);return}
+        if(b&&b.preparando){benchPollPreparando_(b.progresso);return}
         state.benchCache=state.benchCache||{};state.benchCache[chave]=b;
         if(chave===benchChaveSessao_()){state.bench=b;renderBenchChart()}
+        // 658: servido o último pronto enquanto o novo gera em segundo
+        // plano — busca de novo em silêncio e troca quando estiver pronto.
+        if(atualizando){setTimeout(function(){if(chave===benchChaveSessao_()){delete (state.benchCache||{})[chave];state.bench=null;carregarBenchmarks_()}},90000)}
       })
       .withFailureHandler(function(){state.benchLoading=false;benchSkeleton_(false);var el=$('benchNote');if(el){el.hidden=false;el.textContent='Comparativo indisponível no momento (falha ao carregar as séries).'}})
       .getBenchmarkData(state.investor||'all');
@@ -6275,19 +6283,20 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     if(window.requestIdleCallback)requestIdleCallback(buscar,{timeout:1500});
     else setTimeout(buscar,600);
   }
-  // Primeiro uso: o servidor cria a aba oculta e faz o backfill em lotes;
-  // a tela só aguarda e recarrega (nenhum passo manual do usuário).
-  function prepararBenchmarks_(tentativa){
+  // 658 — primeiro uso sem espera na tela: a preparação roda em
+  // segundo plano no servidor; aqui só mostramos o progresso e
+  // consultamos de tempos em tempos até o gráfico ficar pronto.
+  function benchPollPreparando_(progresso){
     var note=$('benchNote');
-    if(note){note.hidden=false;note.textContent='Preparando as séries de comparação…'}
-    if(typeof google==='undefined'||!google.script||!google.script.run)return;
-    google.script.run.withSuccessHandler(function(r){
-        if(r&&r.completo){state.benchLoading=false;carregarBenchmarks_();return}
-        if(tentativa<8){prepararBenchmarks_(tentativa+1);return}
-        if(note){note.hidden=false;note.textContent='A preparação das séries demorou mais que o esperado; recarregue a página para continuar.'}
-      })
-      .withFailureHandler(function(){benchSkeleton_(false);if(note){note.hidden=false;note.textContent='Comparativo indisponível no momento (falha ao preparar as séries).'}})
-      .benchPreparar();
+    if(note){note.hidden=false;note.textContent=benchTextoProgresso_(progresso)}
+    benchSkeleton_(true);
+    state._benchPollN=(state._benchPollN||0)+1;
+    if(state._benchPollN>60){if(note){note.hidden=false;note.textContent='A preparação das séries continua em segundo plano; recarregue a página em alguns minutos para ver o gráfico.'}return}
+    setTimeout(function(){
+      state._benchPollChave=state._benchPollChave||benchChaveSessao_();
+      if(state._benchPollChave!==benchChaveSessao_()){state._benchPollN=0;state._benchPollChave=benchChaveSessao_()}
+      carregarBenchmarks_();
+    },25000);
   }
   // Índices locais sobre as datas das séries (a simulação vem pronta do servidor).
   function benchIdxAt_(datas,iso){var lo=0,hi=datas.length-1,ans=-1;while(lo<=hi){var mid=(lo+hi)>>1;if(datas[mid]<=iso){ans=mid;lo=mid+1}else hi=mid-1}return ans}
@@ -6299,7 +6308,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     if(!state.bench)state.bench=benchDaSessao_();
     if(!state.bench)carregarBenchmarks_();
     if(!state.bench){benchSkeleton_(true);return}
-    if(state.bench.vazio||!state.bench.sim){benchSkeleton_(false);if(note){note.hidden=false;note.textContent='Preparando as séries de comparação…'}return}
+    if(state.bench.vazio||!state.bench.sim){benchSkeleton_(false);if(note){note.hidden=false;note.textContent=benchTextoProgresso_(state.bench.progresso)}return}
     benchSkeleton_(false);var boxBench=$('benchChartBox');if(boxBench)boxBench.hidden=false;
     var h=(state.view&&state.view.history)||[];
     if(!h.length)return;
@@ -6343,7 +6352,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       if(!vis[s.k])return;
       datasets.push({label:s.label,benchKey:s.k,benchColor:s.color,data:series[s.k].map(function(y,i){return {x:i,y:y}}),borderColor:s.color,backgroundColor:s.color,borderWidth:s.width,borderDash:s.dash||[],pointRadius:0,pointHoverRadius:4,pointHoverBorderWidth:1.5,pointHoverBackgroundColor:s.color,pointHoverBorderColor:'#ffffff',tension:0,stepped:s.stepped||false,spanGaps:true,fill:false});
     });
-    var idxHist=function(iso){var ans=-1;h.forEach(function(d,i){if(isoDia_(d.date)<=iso)ans=i});return ans};
+    var isosHist=h.map(function(d){return isoDia_(d.date)});
+    var idxHist=function(iso){var lo=0,hi=isosHist.length-1,ans=-1;while(lo<=hi){var mid=(lo+hi)>>1;if(isosHist[mid]<=iso){ans=mid;lo=mid+1}else hi=mid-1}return ans};
     // Aportado líquido acumulado até cada data (mesma conta do cartão
     // final): alimenta a variação de cada curva no tooltip.
     var aportadoAte=h.map(function(){return 0});
@@ -11116,6 +11126,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.44',t:'Gráfico de comparação pronto ao abrir',b:['O gráfico "E se os aportes tivessem ido para…" agora é preparado em segundo plano durante a madrugada, junto do histórico diário: ao abrir a Performance, ele já está pronto, sem espera.','Registrar, editar ou excluir um movimento continua atualizando o gráfico na hora — nenhum valor fica velho.','Na primeira vez, a preparação acontece em segundo plano e a tela mostra o progresso, sem travar o restante do dashboard.']},
     {v:'4.6.43',t:'Atualização automática mais confiável e transparente',b:['Correção importante: se a troca direta de versão falhar por qualquer motivo, a atualização automática agora tenta o outro caminho sozinha, em vez de parar na primeira falha.','A aba Atualizações ganhou o link mostrar log detalhado: ele abre o registro das tentativas automáticas, com a explicação em linguagem simples e a análise técnica de cada etapa.']},
     {v:'4.6.42',t:'Atualização automática em versões antigas',b:['Correção importante: em alguns projetos, a atualização automática não terminava e a versão ficava parada, mesmo com a chavinha ligada. Agora ela conclui sozinha nesses projetos.','Se um dia não concluir, o aviso diz o que fazer.']},
     {v:'4.6.41',t:'A nova tentativa das automações agora roda de verdade',b:['Correção importante: quando uma automação falhava, a nova tentativa automática podia não executar em projetos atualizados pelo modelo novo — e o aviso de falha ficava esperando. Agora a tentativa roda de verdade, e se ela não conseguir rodar, o aviso de falha chega mesmo assim, sem ficar preso.','Nada muda no seu uso: as automações continuam tentando de novo sozinhas antes de avisar, como na 4.6.39.']},

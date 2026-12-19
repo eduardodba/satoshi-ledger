@@ -1,12 +1,13 @@
 {
   "libraryHash": "<recalcular>",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 50,
-  "loaderFingerprint": "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
+  "libraryVersion": 51,
+  "loaderFingerprint": "ee24f842848748721f92f72f0d12337fb991eb52946c9e8ca2f3a60382a51ed8",
   "loaderFingerprintsAnteriores": [
+    "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
     "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc"
   ],
-  "notes": "Correção importante: se a troca direta de versão falhar, a atualização automática tenta o outro caminho sozinha. Na aba Atualizações, o link mostrar log detalhado abre o registro das tentativas, com o motivo em linguagem simples e a análise técnica de cada etapa.",
+  "notes": "O gráfico de comparação com CDI, Ibovespa, IPCA, IFIX e S&P 500 agora é preparado em segundo plano durante a madrugada: ao abrir a Performance, ele já está pronto, sem espera. Registrar ou editar um movimento continua atualizando o gráfico na hora.",
   "publishedAt": "",
-  "version": "4.6.43"
+  "version": "4.6.44"
 }
