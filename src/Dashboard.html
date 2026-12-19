@@ -456,6 +456,42 @@
     #settingsModal .settings-tabs::-webkit-scrollbar{display:none}
     #settingsModal .settings-pane{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 16px 20px 16px;scrollbar-gutter:stable}
     #settingsModal .modal-actions{flex:none;position:static;margin-top:0;padding-top:13px;border-top:1px solid var(--border);background:var(--surface);z-index:auto}
+    /* 657: Notificacoes no PC com o mesmo espacamento da aba
+       Automacoes (pedido do Eduardo, 2026-12-19): secao vira lista
+       com borda/raio igual a .auto-list, rotulo rente igual ao h4
+       de grupo, respiro entre secoes igual ao gap de .auto-groups,
+       linhas com o padding/gap do .nt-row dentro de Automacoes
+       (.auto-card608), controles alinhados no topo como o status
+       do .auto-job e botao no padrao .auto-btn. So desktop: o
+       mobile (651) fica intocado. */
+    .nt-list{display:block}
+    @media(min-width:821px){
+      #settingsModal .modal-head{margin-bottom:14px}
+      #settingsModal .settings-tabs{padding-bottom:12px;margin-bottom:14px}
+      #settingsModal .settings-pane{padding:6px 16px 22px}
+      #settingsModal .modal-actions{gap:10px;padding-top:14px}
+      #settingsNotif>.form-help{margin-bottom:10px}
+      #settingsModal .nt-sec{margin-bottom:12px}
+      #settingsModal .nt-sec:last-child{margin-bottom:0}
+      #settingsModal .nt-h{margin:0 0 6px}
+      #settingsModal .nt-list{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface)}
+      #settingsModal .nt-row{align-items:flex-start;padding:14px 16px;gap:14px}
+      #settingsModal .nt-row2{padding:14px 16px;gap:14px}
+      #settingsModal .nt-list .nt-row:last-child{border-bottom:0}
+      #settingsModal .nt-row .nt-track{margin-top:1px}
+      #settingsModal .nt-row .nt-tag{margin-top:2px}
+      #settingsModal .nt-row2 .nt-info{padding-right:0}
+      #settingsModal .nt-info em{margin-top:3px}
+      #settingsModal .nt-last{margin-top:3px;font-size:var(--cfg-meta);line-height:1.5}
+      #settingsModal .nt-test-last{margin-top:6px}
+      #settingsModal .nt-ch2{gap:8px;margin-top:2px}
+      #settingsModal .nt-test{padding:6px 10px;border-radius:8px;margin-left:0;margin-right:0}
+      #settingsModal .nt-fields{padding:12px 16px 14px;gap:8px}
+      #settingsModal .nt-fields.nt-fields-2{gap:12px}
+      #settingsModal .nt-field label{margin-bottom:5px}
+      #settingsModal .nt-fields input{height:36px;padding:0 11px;border-radius:9px}
+      #settingsModal .nt-status{margin-top:0}
+    }
     .nt-test{border:1px solid var(--border);background:var(--surface);color:var(--muted);border-radius:7px;padding:4px 8px;font:inherit;font-size:8.5px;font-weight:750;cursor:pointer;white-space:nowrap;margin-left:2px}
     .nt-test:hover{color:var(--text);border-color:var(--border-strong)}
     .nt-test:disabled{opacity:.55;cursor:not-allowed}
@@ -12729,7 +12765,7 @@ function renderUpgradeAlert633_(r,manual633){
   // motivo simples e detalhe tecnico), no padrao visual dos
   // cartoes de Seguranca.
   function rotuloEtapa655_(e){
-    var mapa={manifesto:'Confirmação da versão nova',backup:'Backup de segurança',loader:'Conferência do carregador','loader-refresh':'Regravação do carregador','troca-direta':'Troca direta','troca-atualizador':'Troca pelo atualizador',troca:'Troca de versão',conferencia:'Conferência da versão nova',volta:'Volta para a versão anterior','volta-atualizador':'Volta pelo atualizador',implantacao:'Localização da publicação'};
+    var mapa={manifesto:'Confirmação da versão nova',backup:'Backup de segurança',loader:'Conferência do carregador','loader-refresh':'Regravação do carregador','api-sem-cota':'API no projeto do usuário','api-com-cota':'API com cota do mantenedor','troca-direta':'Troca direta','troca-atualizador':'Troca pelo atualizador',troca:'Troca de versão',conferencia:'Conferência da versão nova',volta:'Volta para a versão anterior','volta-atualizador':'Volta pelo atualizador',implantacao:'Localização da publicação'};
     return mapa[e]||String(e||'Etapa');
   }
   function quando655_(iso){
@@ -12786,7 +12822,8 @@ function renderUpgradeAlert633_(r,manual633){
       var refreshPendente=etsOk.some(function(e){return e.etapa==='loader-refresh'&&!e.ok;});
       return 'A atualização automática concluiu a troca para a v'+esc(t.para||'')+' em '+esc(quando655_(t.quando))+'.'+(refreshPendente?' O carregador ainda será regravado na próxima verificação automática.':' Nada a fazer.');
     }
-    return 'A tentativa de '+esc(quando655_(t.quando))+' não concluiu: <b>'+esc(t.motivoSimples||'a atualização automática não concluiu')+'</b>. Sua versão atual continua funcionando. <b>O que fazer:</b> toque em Atualizar agora para aplicar a versão nova, ou deixe a chavinha ligada — ele tenta de novo em até 15 minutos e também de madrugada. Se continuar falhando, envie um print desta análise técnica ao mantenedor.';
+    var simplesTxt655=esc(t.motivoSimples||'a atualização automática não concluiu').replace('script.google.com/home/usersettings','<a href="https://script.google.com/home/usersettings" target="_blank" rel="noopener">script.google.com/home/usersettings</a>');
+    return 'A tentativa de '+esc(quando655_(t.quando))+' não concluiu: <b>'+simplesTxt655+'</b>. Sua versão atual continua funcionando. <b>O que fazer:</b> toque em Atualizar agora para aplicar a versão nova, ou deixe a chavinha ligada — ele tenta de novo em até 15 minutos e também de madrugada. Se continuar falhando, envie um print desta análise técnica ao mantenedor.';
   }
   function tentativa655Html_(t){
     var dur=duracao655_(t);
@@ -13336,7 +13373,7 @@ function renderUpgradeAlert633_(r,manual633){
     };
 
     $('notifBody').innerHTML =
-      '<div class="nt-sec"><div class="nt-h">Canais</div>' +
+      '<div class="nt-sec"><div class="nt-h">Canais</div><div class="nt-list">' +
         linha('ntTg', 'Telegram', 'Alertas rápidos no celular', 'Telegram', tg.enabled !== false) +
         '<div class="nt-fields nt-fields-2">' +
           '<div class="nt-field"><label for="ntTgToken">Token do bot</label>' +
@@ -13346,19 +13383,19 @@ function renderUpgradeAlert633_(r,manual633){
         '</div>' +
         linha('ntEmail', 'E-mail', 'Relatório mensal completo', 'E-mail', em.enabled !== false) +
         '<div class="nt-fields"><div class="nt-status ok">Enviado somente para o e-mail do dono da conta.</div></div>' +
-      '</div>' +
-      '<div class="nt-sec"><div class="nt-h">Tipos de aviso</div>' +
+      '</div></div>' +
+      '<div class="nt-sec"><div class="nt-h">Tipos de aviso</div><div class="nt-list">' +
         linhaCanais('ntDca', 'Alerta de DCA', 'Toda quarta · só se ainda faltar aportar na semana', ch.dca, st.last && st.last.dca, st.testLast && st.testLast.dca) +
         linhaCanais('ntWeekly', 'Resumo semanal', 'Domingo à noite · patrimônio e aportes da semana', ch.weekly, st.last && st.last.weekly, st.testLast && st.testLast.weekly) +
         linhaCanais('ntMonthly', 'Relatório mensal', 'Dia 1º · fechamento do mês', ch.monthly, st.last && st.last.monthly, st.testLast && st.testLast.monthly) +
         linhaCanais('ntAportes', 'Confirmação de aporte', 'A cada movimentação registrada', ch.aportes, st.last && st.last.aportes, st.testLast && st.testLast.aportes) +
         linhaCanais('ntAave', 'Risco de liquidação (Aave)', 'De hora em hora · quando faltar menos de 40% para liquidar', ch.aave, st.last && st.last.aave, st.testLast && st.testLast.aave) +
         linhaCanais('ntAutomacao', 'Falha em automação', 'Quando um gatilho com scheduler falha ou não roda', ch.automacao, st.last && st.last.automacao, st.testLast && st.testLast.automacao) +
-      '</div>' +
-      '<div class="nt-sec"><div class="nt-h">Alertas no dashboard</div>' +
+      '</div></div>' +
+      '<div class="nt-sec"><div class="nt-h">Alertas no dashboard</div><div class="nt-list">' +
         linha('ntShareAlerts', 'Alertas de compartilhamento e segurança', 'Faixa no topo se a planilha ou o dashboard forem compartilhados', null, !(_sharingStatus && _sharingStatus.monitorAtivo === false)) +
         linha('ntUpgradeAlerts', 'Alertas de nova versão', 'Faixa no topo quando houver uma atualização disponível.', null, window.__slUpgradeAlerts !== false) +
-      '</div>';
+      '</div></div>';
     bindNotifAlertToggles_();
     syncNotifTestButtons_(false);
     const body = $('notifBody');

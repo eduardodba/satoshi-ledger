@@ -5,6 +5,7 @@
 - Novo gráfico no topo da seção Performance: "E se os aportes tivessem ido para…". Ele compara a sua carteira real com o que os mesmos aportes, nos mesmos dias, teriam virado em CDI bruto, Ibovespa, IPCA, IFIX e S&P 500 em reais. Todas as curvas começam ligadas; toque no nome da legenda ou no cartão para ocultar/mostrar cada uma, e passe o cursor (ou arraste no celular) para ver os valores de todas na mesma data.
 - Dois modos de comparação: "Espelhar meu timing" (padrão) acompanha a sua exposição — quando você vende para o caixa, a sombra estaciona rendendo CDI até a recompra, então o ganho ou a perda de ficar fora do mercado aparece; "Sempre investido" ignora venda/recompra interna e só reage a aportes novos e retiradas. Os cartões abaixo do gráfico mostram o valor final de cada destino e a diferença para a sua carteira, e o botão "?" explica cada índice e cada modo.
 - As séries de comparação são guardadas na sua própria planilha e atualizadas sozinhas uma vez por dia, junto do histórico diário — na primeira abertura, o dashboard prepara tudo automaticamente, sem nenhum passo seu. O gráfico carrega junto com o restante da seção, sem espera extra.
+- No computador, a aba Notificações das Configurações ganhou o mesmo espaçamento da aba Automações: seções mais organizadas, mais respiro entre os itens e controles alinhados — mais fácil de ler. No celular, nada muda.
 
 ## 4.6.42 — A atualização automática agora alcança quem ficou em versões antigas
 

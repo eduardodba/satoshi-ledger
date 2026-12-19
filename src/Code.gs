@@ -13872,14 +13872,17 @@ var UPGRADE_HOSTED_URL_ = 'https://script.google.com/macros/s/AKfycbwblD1zvO68Wx
 // do proprio projeto no corpo, valida e usa so para trocar o
 // pin aprovado deste projeto.
 var UPGRADE_TOKEN_URL_655 = '__UPGRADE_TOKEN_URL_655__';
-// 655: projeto de cota da Apps Script API para a troca direta.
-// Projetos de usuarios comuns usam o projeto padrao do Google,
-// onde a Apps Script API pode estar desativada (403
-// SERVICE_DISABLED) — era o que derrubava a troca direta. Com o
-// cabecalho X-Goog-User-Project apontando para o projeto do
-// mantenedor (API ligada, cota liberada para usuarios), a troca
-// direta conclui com o token do proprio usuario, que so acessa
-// o projeto dele. O build substitui o placeholder.
+// 655 (rota sem cota): projeto de cota da Apps Script API usado
+// SO como reserva. A ordem e sempre: primeiro SEM o cabecalho
+// X-Goog-User-Project (a cota e o projeto do proprio usuario —
+// quem ativou a Apps Script API na migracao conclui a troca
+// direta sem depender de concessao do mantenedor); somente apos
+// um erro SERVICE_DISABLED a chamada e repetida COM o cabecalho
+// apontando para o projeto do mantenedor. Se essa reserva for
+// negada (USER_PROJECT_DENIED, sem concessao de cota), o erro
+// primario continua sendo a API desativada — o cabecalho nunca
+// derruba um caminho que funcionaria sem ele. O build substitui
+// o placeholder.
 var UPGRADE_QUOTA_PROJECT_655 = '__UPGRADE_QUOTA_PROJECT_655__';
 function parseManifesto612_(texto) {
   try {
@@ -14188,7 +14191,7 @@ function concluirTentativa655_(tent, ok, motivo) {
   if (!tent) return;
   tent.ok = ok === true;
   tent.motivo = detalhe655_(motivo);
-  tent.motivoSimples = tent.ok ? '' : motivoSimples600_636_(tent.motivo);
+  tent.motivoSimples = tent.ok ? '' : motivoSimples600_636_(tent.motivo, tent.etapas);
   tent.quandoFim = new Date().toISOString();
   try {
     var raw = props_().getProperty(AUTO655_LOG_PROP_);
@@ -14256,7 +14259,18 @@ function lerAuto600_() {
     // 636: falha da madrugada vira estado visivel (antes o registro
     // existia mas nenhuma tela o mostrava — silencio total).
     if (out.ultimo && out.ultimo.ok === false) {
-      var simples636 = motivoSimples600_636_(String(out.ultimo.motivo || ''));
+      // 655 rota sem cota: a faixa usa as etapas da tentativa que
+      // fechou com este ultimo (a causa raiz mora nas etapas, nao
+      // sempre no texto do motivo).
+      var etapas636 = [];
+      try {
+        var hist636 = out.historico655 || [];
+        for (var h636 = hist636.length - 1; h636 >= 0; h636--) {
+          if (String(hist636[h636].quandoFim || '') === String(out.ultimo.quando || '')) { etapas636 = hist636[h636].etapas || []; break; }
+        }
+        if (!etapas636.length && hist636.length) etapas636 = hist636[hist636.length - 1].etapas || [];
+      } catch (eEtapas636) {}
+      var simples636 = motivoSimples600_636_(String(out.ultimo.motivo || ''), etapas636);
       out.falha = {
         quando: String(out.ultimo.quando || ''),
         de: String(out.ultimo.de || ''),
@@ -14270,9 +14284,40 @@ function lerAuto600_() {
 }
 
 /** 636: motivo da falha da madrugada em linguagem simples. */
-function motivoSimples600_636_(motivo) {
+function motivoSimples600_636_(motivo, etapas655) {
   var m = String(motivo || '');
-  if (m.indexOf('APPS_SCRIPT_API_DISABLED') >= 0 || m.indexOf('api-desativada') >= 0) return 'a atualização automática precisa de um ajuste de permissão do Google neste projeto';
+  // 655 rota sem cota: cota negada nao e culpa do usuario; a API
+  // desativada pede a ativacao nas configuracoes da conta (a
+  // mesma ativacao que a migracao ja exige), com o link. A causa
+  // raiz pode morar nas etapas (api-sem-cota/api-com-cota) mesmo
+  // quando o texto do motivo so cita o atualizador: quem tem a
+  // API desativada precisa da orientacao de ativacao, nao do
+  // "falta autorizar o atualizador".
+  var apiDesativada655 = m.indexOf('APPS_SCRIPT_API_DISABLED') >= 0 || m.indexOf('api-desativada-conta') >= 0;
+  var apiDesativadaUpd655 = false;
+  var cotaNegada655 = m.indexOf('cota-negada') >= 0 || m.indexOf('USER_PROJECT_DENIED') >= 0;
+  try {
+    var listasLocais655 = [etapas655, (typeof TENTATIVAS_API655_ !== 'undefined' ? TENTATIVAS_API655_ : [])];
+    listasLocais655.forEach(function (lista655) {
+      (Array.isArray(lista655) ? lista655 : []).forEach(function (item655) {
+        var texto655 = String((item655 && (item655.detalhe || item655.classe || item655.reason)) || '');
+        var classe655 = String((item655 && item655.classe) || '');
+        if (classe655 === 'api-desativada' || texto655.indexOf('SERVICE_DISABLED') >= 0) apiDesativada655 = true;
+        if (classe655 === 'cota-negada' || texto655.indexOf('USER_PROJECT_DENIED') >= 0) cotaNegada655 = true;
+      });
+    });
+    ((typeof ULTIMAS_TENTATIVAS_UPD655_ !== 'undefined' && Array.isArray(ULTIMAS_TENTATIVAS_UPD655_)) ? ULTIMAS_TENTATIVAS_UPD655_ : []).forEach(function (item655) {
+      var texto655 = String((item655 && (item655.detalhe || item655.classe || item655.reason)) || '');
+      var classe655 = String((item655 && item655.classe) || '');
+      if (classe655 === 'api-desativada' || texto655.indexOf('SERVICE_DISABLED') >= 0) apiDesativadaUpd655 = true;
+      if (classe655 === 'cota-negada' || texto655.indexOf('USER_PROJECT_DENIED') >= 0) cotaNegada655 = true;
+    });
+  } catch (eMotivo655) {}
+  if (apiDesativada655) return 'a Apps Script API está desativada neste projeto; ative em script.google.com/home/usersettings e toque em Atualizar agora';
+  if (m.indexOf('api-desativada-gcp-atualizador') >= 0) return 'o atualizador está com um ajuste pendente do mantenedor; toque em Atualizar agora para aplicar a versão nova';
+  if (apiDesativadaUpd655) return 'a Apps Script API está desativada neste projeto; ative em script.google.com/home/usersettings e toque em Atualizar agora';
+  if (m.indexOf('api-desativada') >= 0) return 'a Apps Script API está desativada neste projeto; ative em script.google.com/home/usersettings e toque em Atualizar agora';
+  if (cotaNegada655) return 'o Google não liberou a cota de atualização automática neste projeto; toque em Atualizar agora para aplicar a versão nova';
   if (/404|NOT_FOUND|sem-implantacao|não localizei/i.test(m)) return 'não consegui localizar a publicação do dashboard';
   if (m.indexOf('backup-falhou') >= 0) return 'o backup de segurança antes da troca falhou';
   if (m.indexOf('sem-manifesto') >= 0) return 'não consegui confirmar a versão nova';
@@ -14548,7 +14593,9 @@ function conferirSaudeViaVersao636_(versaoEsperada) {
  * trocar para o pin aprovado do manifesto, com backup, conferencia
  * e volta automatica do lado dele.
  */
+var ULTIMAS_TENTATIVAS_UPD655_ = [];
 function trocarViaAtualizador637_(scriptId, dePin, rollback637) {
+  ULTIMAS_TENTATIVAS_UPD655_ = [];
   // 655: primeiro o transporte por token (implantacao
   // USER_DEPLOYING do atualizador); o POST USER_ACCESSING antigo
   // fica como segunda tentativa para projetos ja autorizados.
@@ -14567,6 +14614,7 @@ function trocarViaAtualizador637_(scriptId, dePin, rollback637) {
       var j655 = null;
       try { j655 = JSON.parse(resp655.getContentText()); } catch (eJ655) {}
       if (code655 >= 200 && code655 < 300 && j655) {
+        if (Array.isArray(j655.tentativasCota655)) ULTIMAS_TENTATIVAS_UPD655_ = j655.tentativasCota655;
         if (!j655.ok) throw new Error(String(j655.motivo || 'atualizador recusou a troca'));
         return j655;
       }
@@ -14587,6 +14635,7 @@ function trocarViaAtualizador637_(scriptId, dePin, rollback637) {
   var j637 = null;
   try { j637 = JSON.parse(resp637.getContentText()); } catch (eJ637) {}
   if (code637 < 200 || code637 >= 300 || !j637) throw new Error('atualizador respondeu ' + code637 + (erros655.length ? ' (' + erros655.join('; ') + ')' : ''));
+  if (Array.isArray(j637.tentativasCota655)) ULTIMAS_TENTATIVAS_UPD655_ = j637.tentativasCota655;
   if (!j637.ok) throw new Error(String(j637.motivo || 'atualizador recusou a troca'));
   return j637;
 }
@@ -14650,13 +14699,16 @@ function atualizarLoader653_(m653, man653) {
     // detalhado (antes so o AUTO600_ULTIMO sabia dela).
     var tent653 = iniciarTentativa655_('intervalo', APP.VERSION, String(man653.version));
     etapa655_(tent653, 'loader', true, 'carregador de geracao anterior');
+    emitirEtapasCota655_(tent653);
     try {
       var r653b = trocarViaAtualizador637_(scriptId653, m653.pin, false);
+      emitirEtapasCotaUpd655_(tent653, ULTIMAS_TENTATIVAS_UPD655_);
       if (r653b.deploymentId) { try { props_().setProperty(SL_DEPLOYMENT_PROP_636, String(r653b.deploymentId)); } catch (e653b) {} }
       etapa655_(tent653, 'loader-refresh', true, 'carregador regravado na geracao atual');
       concluirTentativa655_(tent653, true, 'loader-atualizado');
       return { ok: true, motivo: 'loader-atualizado' };
     } catch (e653c) {
+      emitirEtapasCotaUpd655_(tent653, ULTIMAS_TENTATIVAS_UPD655_);
       etapa655_(tent653, 'loader-refresh', false, e653c);
       concluirTentativa655_(tent653, false, 'loader-refresh-falhou: ' + detalhe655_(e653c));
       return { ok: false, motivo: 'loader-refresh-falhou' };
@@ -14685,6 +14737,7 @@ function executarAtualizacaoAutomatica640_(origem640) {
     var pinAlvo = Number(man.libraryVersion || 0);
     if (!pinAlvo || pinAlvo <= m562.pin) return { ok: true, motivo: 'atualizado' };
     tent655 = iniciarTentativa655_(origem640, APP.VERSION, String(man.version));
+    TENTATIVAS_API655_ = [];
     etapa655_(tent655, 'manifesto', true, 'versao nova ' + String(man.version) + ' (pin ' + pinAlvo + ')');
     var scriptId = (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.scriptId) ? String(SL_CTX.scriptId) : ScriptApp.getScriptId();
     if (!scriptId) {
@@ -14713,8 +14766,10 @@ function executarAtualizacaoAutomatica640_(origem640) {
           fezViaAtualizador653 = true;
           troca = { versaoAnterior: Number(r653.versaoAnterior || 0), deploymentId: String(r653.deploymentId || '') };
           if (troca.deploymentId) { try { props_().setProperty(SL_DEPLOYMENT_PROP_636, troca.deploymentId); } catch (eP653) {} }
+          emitirEtapasCotaUpd655_(tent655, ULTIMAS_TENTATIVAS_UPD655_);
           etapa655_(tent655, 'troca-atualizador', true, 'pin ' + m562.pin + ' -> ' + pinAlvo);
         } catch (e653) {
+          emitirEtapasCotaUpd655_(tent655, ULTIMAS_TENTATIVAS_UPD655_);
           etapa655_(tent655, 'troca-atualizador', false, e653);
           fezViaAtualizador653 = false;
         }
@@ -14722,8 +14777,10 @@ function executarAtualizacaoAutomatica640_(origem640) {
       if (!fezViaAtualizador653) {
         try {
           troca = trocarPin600_(scriptId, '', pinAlvo);
+          emitirEtapasCota655_(tent655);
           etapa655_(tent655, 'troca-direta', true, 'pin ' + m562.pin + ' -> ' + pinAlvo);
         } catch (eDir637) {
+          emitirEtapasCota655_(tent655);
           // 655: QUALQUER falha da troca direta cai para o
           // atualizador hospedado (antes so a API desativada
           // caia; um 403/400/429 direto virava falha definitiva
@@ -14733,6 +14790,7 @@ function executarAtualizacaoAutomatica640_(origem640) {
           viaAtualizador637 = true;
           troca = { versaoAnterior: Number(r637.versaoAnterior || 0), deploymentId: String(r637.deploymentId || '') };
           if (troca.deploymentId) { try { props_().setProperty(SL_DEPLOYMENT_PROP_636, troca.deploymentId); } catch (eP637) {} }
+          emitirEtapasCotaUpd655_(tent655, ULTIMAS_TENTATIVAS_UPD655_);
           etapa655_(tent655, 'troca-atualizador', true, 'pin ' + m562.pin + ' -> ' + pinAlvo);
         }
       }
@@ -14751,17 +14809,19 @@ function executarAtualizacaoAutomatica640_(origem640) {
         try {
           var rRef655 = trocarViaAtualizador637_(scriptId, pinAlvo, false);
           if (rRef655 && rRef655.deploymentId) { try { props_().setProperty(SL_DEPLOYMENT_PROP_636, String(rRef655.deploymentId)); } catch (ePRef655) {} }
+          emitirEtapasCotaUpd655_(tent655, ULTIMAS_TENTATIVAS_UPD655_);
           etapa655_(tent655, 'loader-refresh', true, 'carregador regravado na geracao atual');
         } catch (eRef655) {
+          emitirEtapasCotaUpd655_(tent655, ULTIMAS_TENTATIVAS_UPD655_);
           etapa655_(tent655, 'loader-refresh', false, eRef655);
         }
       }
     } catch (eT600) {
       etapa655_(tent655, 'troca', false, eT600);
       var rollbackOk636 = false;
-      try { trocarPin600_(scriptId, '', m562.pin); rollbackOk636 = true; etapa655_(tent655, 'volta', true, 'volta direta para o pin ' + m562.pin); } catch (eRb600) { etapa655_(tent655, 'volta', false, eRb600); }
+      try { trocarPin600_(scriptId, '', m562.pin); rollbackOk636 = true; emitirEtapasCota655_(tent655); etapa655_(tent655, 'volta', true, 'volta direta para o pin ' + m562.pin); } catch (eRb600) { emitirEtapasCota655_(tent655); etapa655_(tent655, 'volta', false, eRb600); }
       if (!rollbackOk636) {
-        try { trocarViaAtualizador637_(scriptId, pinAlvo, true); rollbackOk636 = true; etapa655_(tent655, 'volta-atualizador', true, 'volta pelo atualizador'); } catch (eRb637) { etapa655_(tent655, 'volta-atualizador', false, eRb637); }
+        try { trocarViaAtualizador637_(scriptId, pinAlvo, true); rollbackOk636 = true; emitirEtapasCotaUpd655_(tent655, ULTIMAS_TENTATIVAS_UPD655_); etapa655_(tent655, 'volta-atualizador', true, 'volta pelo atualizador'); } catch (eRb637) { emitirEtapasCotaUpd655_(tent655, ULTIMAS_TENTATIVAS_UPD655_); etapa655_(tent655, 'volta-atualizador', false, eRb637); }
       }
       concluirTentativa655_(tent655, false, 'revertido: ' + detalhe655_(eT600));
       return { ok: false, motivo: 'revertido' };
@@ -14817,7 +14877,7 @@ function setUpgradeAlerts(enabled) {
 }
 
 /** 222: requisição da Apps Script API como objeto (fetch ou fetchAll). */
-function scriptApiRequest222_(method, path, payload) {
+function scriptApiRequest222_(method, path, payload, comCota655) {
   var req = {
     url: 'https://script.googleapis.com/v1/' + path,
     method: method,
@@ -14825,11 +14885,71 @@ function scriptApiRequest222_(method, path, payload) {
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
     muteHttpExceptions: true
   };
-  // 655: cota da Apps Script API no projeto do mantenedor (o
-  // projeto padrao do usuario pode estar com a API desativada).
-  if (typeof UPGRADE_QUOTA_PROJECT_655 !== 'undefined' && UPGRADE_QUOTA_PROJECT_655 && UPGRADE_QUOTA_PROJECT_655.indexOf('__UPGRADE') !== 0) req.headers['X-Goog-User-Project'] = UPGRADE_QUOTA_PROJECT_655;
+  // 655 rota sem cota: o cabecalho so entra na reserva (apos
+  // SERVICE_DISABLED), nunca na primeira tentativa.
+  if (comCota655 === true && quotaConfigurada655_()) req.headers['X-Goog-User-Project'] = UPGRADE_QUOTA_PROJECT_655;
   if (payload !== undefined) req.payload = JSON.stringify(payload);
   return req;
+}
+
+/** 655 rota sem cota: projeto de cota do mantenedor configurado no build? */
+function quotaConfigurada655_() {
+  return typeof UPGRADE_QUOTA_PROJECT_655 !== 'undefined' && !!UPGRADE_QUOTA_PROJECT_655 && UPGRADE_QUOTA_PROJECT_655.indexOf('__UPGRADE') !== 0;
+}
+
+/** 655 rota sem cota: tentativas de API da execucao (para as etapas do log). */
+var TENTATIVAS_API655_ = [];
+function registrarTentativaApi655_(rota, classe, code) {
+  try {
+    TENTATIVAS_API655_.push({ rota: String(rota || ''), classe: String(classe || ''), code: Number(code || 0) });
+    if (TENTATIVAS_API655_.length > 40) TENTATIVAS_API655_ = TENTATIVAS_API655_.slice(TENTATIVAS_API655_.length - 40);
+  } catch (eT655) {}
+}
+
+/** 655 rota sem cota: classifica a resposta da Apps Script API pelo corpo. */
+function classificarRespostaApi655_(resp) {
+  var code = 0, text = '';
+  try { code = resp.getResponseCode(); text = resp.getContentText(); } catch (eC655) {}
+  if (code >= 200 && code < 300) return { classe: 'ok', code: code, msg: '', projeto: '' };
+  var status = '', reason = '', msg = text;
+  try {
+    var err655 = (JSON.parse(text) || {}).error || {};
+    status = String(err655.status || ''); msg = String(err655.message || text);
+    var det655 = err655.details || [];
+    for (var i655 = 0; i655 < det655.length; i655++) { if (det655[i655] && det655[i655].reason) { reason = String(det655[i655].reason); break; } }
+  } catch (eP655) {}
+  var corpo655 = (status + ' ' + reason + ' ' + msg).toUpperCase();
+  var pm655 = msg.match(/project\s+(\d+)/i);
+  var projeto655 = pm655 ? pm655[1] : '';
+  if (corpo655.indexOf('USER_PROJECT_DENIED') >= 0 || /quota project|serviceusage|permission to use (the )?project/i.test(msg)) return { classe: 'cota-negada', code: code, msg: msg, projeto: projeto655 };
+  if (code === 403 && (corpo655.indexOf('SERVICE_DISABLED') >= 0 || /has not been used in project|it is disabled|API has not been used/i.test(msg))) return { classe: 'api-desativada', code: code, msg: msg, projeto: projeto655 };
+  return { classe: 'erro', code: code, msg: msg, projeto: projeto655 };
+}
+
+/**
+ * 655 rota sem cota: fetch da Apps Script API na ordem certa.
+ * 1) SEM o cabecalho (projeto do proprio usuario). 2) Somente se
+ * a resposta for SERVICE_DISABLED, repete COM o cabecalho do
+ * mantenedor. Se a reserva for negada (USER_PROJECT_DENIED) ou
+ * falhar, devolve a resposta primaria (API desativada) marcada
+ * com cotaNegada655 — o cabecalho nunca piora o resultado.
+ */
+function fetchApi655_(method, path, payload, respInicial655) {
+  var resp655 = respInicial655 || null;
+  if (!resp655) {
+    var reqSem655 = scriptApiRequest222_(method, path, payload, false);
+    resp655 = UrlFetchApp.fetch(reqSem655.url, reqSem655);
+  }
+  var clsSem655 = classificarRespostaApi655_(resp655);
+  registrarTentativaApi655_('sem-cota', clsSem655.classe, clsSem655.code);
+  if (clsSem655.classe !== 'api-desativada' || !quotaConfigurada655_()) return resp655;
+  var reqCom655 = scriptApiRequest222_(method, path, payload, true);
+  var respCom655 = UrlFetchApp.fetch(reqCom655.url, reqCom655);
+  var clsCom655 = classificarRespostaApi655_(respCom655);
+  registrarTentativaApi655_('com-cota', clsCom655.classe, clsCom655.code);
+  if (clsCom655.classe === 'ok') return respCom655;
+  try { resp655.cotaNegada655 = clsCom655.classe === 'cota-negada'; resp655.cotaClasse655 = clsCom655.classe; } catch (eM655) {}
+  return resp655;
 }
 
 /** 222: interpreta a resposta da Apps Script API (mesmos erros de scriptApi_). */
@@ -14837,20 +14957,68 @@ function scriptApiParse222_(resp) {
   var code = resp.getResponseCode();
   var text = resp.getContentText();
   if (code < 200 || code >= 300) {
-    var msg = text;
-    try { msg = JSON.parse(text).error.message || text; } catch (e) {}
-    if (code === 403 && /has not been used in project|it is disabled|API has not been used/i.test(msg)) {
-      var pm = msg.match(/project\s+(\d+)/i);
-      throw new Error('APPS_SCRIPT_API_DISABLED|' + (pm ? pm[1] : '') + '|' + msg);
+    var cls655 = classificarRespostaApi655_(resp);
+    if (cls655.classe === 'api-desativada') {
+      var errDes655 = new Error('APPS_SCRIPT_API_DISABLED|' + (cls655.projeto || '') + '|' + cls655.msg + (resp.cotaNegada655 ? ' [cota do mantenedor negada: USER_PROJECT_DENIED]' : ''));
+      errDes655.cotaNegada655 = resp.cotaNegada655 === true;
+      throw errDes655;
     }
-    throw new Error('Apps Script API ' + code + ': ' + msg);
+    if (cls655.classe === 'cota-negada') {
+      var errCota655 = new Error('COTA_NEGADA655|' + cls655.msg);
+      errCota655.cotaNegada655 = true;
+      throw errCota655;
+    }
+    throw new Error('Apps Script API ' + code + ': ' + cls655.msg);
   }
   return text ? JSON.parse(text) : {};
 }
 
 function scriptApi_(method, path, payload) {
-  var req = scriptApiRequest222_(method, path, payload);
-  return scriptApiParse222_(UrlFetchApp.fetch(req.url, req));
+  return scriptApiParse222_(fetchApi655_(method, path, payload));
+}
+
+/**
+ * 655 rota sem cota: transforma as tentativas de API registradas
+ * em etapas do log (sem-cota primeiro; com-cota so quando a
+ * reserva foi tentada) e limpa o registro.
+ */
+function emitirEtapasCota655_(tent) {
+  if (!tent) { TENTATIVAS_API655_ = []; return; }
+  var sem655 = TENTATIVAS_API655_.filter(function (t655) { return t655.rota === 'sem-cota'; });
+  var com655 = TENTATIVAS_API655_.filter(function (t655) { return t655.rota === 'com-cota'; });
+  TENTATIVAS_API655_ = [];
+  if (sem655.length) {
+    var semOk655 = sem655.filter(function (t655) { return t655.classe === 'ok'; }).length;
+    var semDes655 = sem655.filter(function (t655) { return t655.classe === 'api-desativada'; }).length;
+    var detSem655 = semDes655
+      ? 'Apps Script API desativada no projeto do usuário (SERVICE_DISABLED), sem projeto de cota'
+      : 'chamadas no projeto do próprio usuário, sem projeto de cota (' + semOk655 + ' ok)';
+    etapa655_(tent, 'api-sem-cota', semDes655 === 0, detSem655);
+  }
+  if (com655.length) {
+    var comOk655 = com655.some(function (t655) { return t655.classe === 'ok'; });
+    var comNeg655 = com655.some(function (t655) { return t655.classe === 'cota-negada'; });
+    var detCom655 = comOk655
+      ? 'reserva com o projeto de cota do mantenedor concluiu a chamada'
+      : (comNeg655 ? 'reserva com o projeto de cota do mantenedor negada (USER_PROJECT_DENIED); vale o motivo primário' : 'reserva com o projeto de cota do mantenedor não concluiu; vale o motivo primário');
+    etapa655_(tent, 'api-com-cota', comOk655, detCom655);
+  }
+}
+
+/** 655 rota sem cota: etapas a partir das tentativas devolvidas pelo atualizador. */
+function emitirEtapasCotaUpd655_(tent, tentativasUpd655) {
+  if (!tent || !Array.isArray(tentativasUpd655) || !tentativasUpd655.length) return;
+  var semU655 = tentativasUpd655.filter(function (t655) { return t655.rota === 'sem-cota'; });
+  var comU655 = tentativasUpd655.filter(function (t655) { return t655.rota === 'com-cota'; });
+  if (semU655.length) {
+    var semDesU655 = semU655.some(function (t655) { return t655.classe === 'api-desativada'; });
+    etapa655_(tent, 'api-sem-cota', !semDesU655, semDesU655 ? 'atualizador: Apps Script API desativada no projeto do usuário (SERVICE_DISABLED), sem projeto de cota' : 'atualizador: chamadas no projeto do próprio usuário, sem projeto de cota');
+  }
+  if (comU655.length) {
+    var comOkU655 = comU655.some(function (t655) { return t655.classe === 'ok'; });
+    var comNegU655 = comU655.some(function (t655) { return t655.classe === 'cota-negada'; });
+    etapa655_(tent, 'api-com-cota', comOkU655, comOkU655 ? 'atualizador: reserva com o projeto de cota do mantenedor concluiu a chamada' : (comNegU655 ? 'atualizador: reserva com o projeto de cota do mantenedor negada (USER_PROJECT_DENIED); vale o motivo primário' : 'atualizador: reserva com o projeto de cota do mantenedor não concluiu; vale o motivo primário'));
+  }
 }
 
 function deploymentIdAtual_() {
@@ -15103,8 +15271,7 @@ function deploymentAccessLista222_(scriptId, depId, serviceUrl, erroDireto, meta
         // Casou mas a lista não trouxe o access: GET direto por ID.
         var idGet = idDep || idUrlDep || idAlvo;
         if (idGet) {
-          var reqDir = scriptApiRequest222_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(idGet));
-          var direto = deploymentDiretoDeResposta222_(UrlFetchApp.fetch(reqDir.url, reqDir));
+          var direto = deploymentDiretoDeResposta222_(fetchApi655_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(idGet)));
           if (direto.meta) meta219 = direto.meta;
           if (direto.cfg) return resultadoApi219_(direto.cfg, idGet);
           erroDireto = direto.erroDireto || erroDireto;
@@ -15131,8 +15298,7 @@ function deploymentAccessApi_() {
   var erroDireto = '';
   var meta219 = { versionNumber: 0, updateTime: '' };
   if (depId) {
-    var reqDireto = scriptApiRequest222_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(depId));
-    var direto = deploymentDiretoDeResposta222_(UrlFetchApp.fetch(reqDireto.url, reqDireto));
+    var direto = deploymentDiretoDeResposta222_(fetchApi655_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(depId)));
     meta219 = direto.meta || meta219;
     if (direto.cfg) return resultadoApi219_(direto.cfg, depId);
     erroDireto = direto.erroDireto || '';
@@ -15196,13 +15362,16 @@ function deploymentEProbeParalelo222_() {
   var probeReq = probeRequest222_();
   if (scriptId && depId && probeReq) {
     try {
-      var apiReq = scriptApiRequest222_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(depId));
+      var apiReq = scriptApiRequest222_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(depId), undefined, false);
       var resps = UrlFetchApp.fetchAll([apiReq, probeReq]);
       if (!resps || resps.length < 2 || !resps[0] || !resps[1]) throw new Error('fetchAll sem as duas respostas');
       var probe;
       try { probe = classificarProbe222_(resps[1]); }
       catch (eProbePar) { probe = { ok: false, anonimo: false, motivo: 'probe-erro', detalhe: String(eProbePar && eProbePar.message || eProbePar || '').slice(0, 160) }; }
-      var direto = deploymentDiretoDeResposta222_(resps[0]);
+      // 655 rota sem cota: o fetchAll tentou sem cabecalho; se a
+      // API estiver desativada, a reserva com cota roda em seguida.
+      var respApi655 = fetchApi655_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(depId), undefined, resps[0]);
+      var direto = deploymentDiretoDeResposta222_(respApi655);
       var api = direto.cfg
         ? resultadoApi219_(direto.cfg, depId)
         : deploymentAccessLista222_(scriptId, depId, hostServiceUrl213_(), direto.erroDireto || '', direto.meta);
