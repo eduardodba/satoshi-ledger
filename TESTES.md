@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 16/12/2026
-**Versão alvo:** 4.6.42
+**Versão alvo:** 4.6.43
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -607,6 +607,9 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.6.42-01 | P0 | Salto automático de versões antigas | Com a chavinha ligada, deixar um projeto em versão antiga (vários pins atrás) aguardar a verificação de 15 minutos | O dashboard sobe sozinho para a versão atual, sem tocar em Atualizar agora, com os dados intactos |
 | R-4.6.42-02 | P0 | Loader atualizado junto | Depois do salto automático, conferir em Sobre → Código que está rodando | O selo confere (código e versão batem com o manifesto público) |
 | R-4.6.42-03 | P1 | Motivo de falha acionável | Forçar uma falha da atualização automática e abrir o dashboard | A faixa diz o que fazer (ex.: tocar em Atualizar agora), nunca uma mensagem genérica repetida |
+| R-4.6.43-01 | P0 | Falha direta cai para o atualizador (655) | Projeto migrado em que a troca direta falha (ex.: permissão/API do Google) e versão nova aprovada; deixar a verificação de 15 minutos rodar sem clique | O dashboard sobe sozinho pelo atualizador, sem tocar em Atualizar agora, mantendo “Somente eu” |
+| R-4.6.43-02 | P0 | Registro da tentativa automática (655) | Forçar uma falha da atualização automática e abrir Atualizações | Junto ao aviso de falha, o link sublinhado "mostrar log detalhado" abre as tentativas em ordem cronológica reversa: explicação simples (o que falhou, quando, o que fazer) e, abaixo, a análise técnica (etapa em que parou, motivo interno, resultado e cada etapa); no celular, leitura mínima sem texto espremido e sem JSON cru |
+| R-4.6.43-03 | P0 | Salto de loader antigo pelo caminho automático (655) | Projeto vários pins atrás, com loader de geração anterior, chavinha ligada | Sobe sozinho para a versão atual e o loader é regravado; Sobre confere com o manifesto |
 | R-4.6.40-01 | P1 | Configurações reformuladas no celular | Abrir Configurações → Automações e Notificações no celular (360/390/412px) | Abas alinhadas, títulos inteiros sem corte, cards compactos e sem rolagem horizontal |
 | R-4.6.40-02 | P1 | Lápis e play nas automações | No celular, tocar no lápis e no play de uma automação | O lápis abre o editor de agenda e o play executa agora; alvos de pelo menos 44px |
 | R-4.6.40-03 | P1 | Selo simples de falha | No celular, abrir Automações com uma automação em nova tentativa e outra com falha esgotada | O card mostra só o selo "Tentando de novo" ou "Com problema", sem caixa de texto nem contagem; os detalhes estão em Ver histórico |

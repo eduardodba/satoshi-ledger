@@ -35,6 +35,61 @@
     .loader p{margin-top:14px;color:var(--muted);font-size:10px;letter-spacing:.8px;text-transform:uppercase}
     .loader-mark{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;margin:auto;background:transparent;overflow:visible}
     @keyframes logoPulse{0%,100%{opacity:.82}50%{opacity:1}}
+    .bench-card{margin-bottom:14px}.bench-legend{flex-wrap:wrap;margin-bottom:10px;justify-content:flex-start;gap:6px 8px}
+    .bench-legend .legend-toggle,.chart-full-legend .legend-toggle[data-bench-series]{font-size:10px;padding:5px 9px;min-height:26px}
+    /* Cartões-resumo do comparativo: mesma linguagem dos cartões da aba
+       Segurança (sec-card/sec-head/sec-badge), grade de alturas iguais,
+       números tabulares alinhados e respiro uniforme. */
+    .bench-chips{margin-top:12px}
+    .bench-chip{border:1px solid var(--border);border-radius:14px;padding:12px 13px;background:linear-gradient(180deg,color-mix(in srgb,var(--surface-2) 55%,transparent),transparent 55%),var(--surface);display:flex;flex-direction:column;gap:5px;min-width:0;height:100%}
+    .bench-chip-head{display:flex;align-items:center;gap:7px;min-height:18px}
+    .bench-chip-name{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:780;letter-spacing:-.1px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .bench-chip-name i{width:9px;height:9px;border-radius:3px;display:inline-block;flex:none}
+    .bench-chip-pct{margin-left:auto;font-size:9px;font-weight:800;letter-spacing:.3px;padding:3px 8px;border-radius:99px;border:1px solid var(--border-strong);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+    .bench-chip-pct.up{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,transparent);background:color-mix(in srgb,var(--green) 8%,transparent)}
+    .bench-chip-pct.down{color:var(--red);border-color:color-mix(in srgb,var(--red) 40%,transparent);background:color-mix(in srgb,var(--red) 8%,transparent)}
+    .bench-chip-val{font-size:15px;font-weight:780;letter-spacing:-.2px;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+    .bench-chip-vs{margin-top:auto;font-size:10.5px;line-height:1.45;color:var(--muted)}
+    .bench-chip-vs b{font-weight:720;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .bench-chip-vs b.up{color:var(--green)}.bench-chip-vs b.down{color:var(--red)}
+    .bench-chip.off{opacity:.55;border-style:dashed;background:var(--surface)}
+    .bench-chip.off .bench-chip-name{text-decoration:line-through;text-decoration-thickness:1.5px}
+    .bench-chip.off .bench-chip-name i{opacity:.45;filter:grayscale(.35)}
+    .bench-chip.off .bench-chip-val,.bench-chip.off .bench-chip-vs{color:var(--muted)}
+    .bench-chip-oculta{margin-left:auto;font-size:8.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;padding:3px 9px;border-radius:99px;border:1px solid var(--border-strong);color:var(--muted);white-space:nowrap}
+    .bench-chip{cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s,opacity .15s}
+    .bench-chip:hover{border-color:var(--border-strong);transform:translateY(-1px);box-shadow:0 6px 16px color-mix(in srgb,var(--text) 8%,transparent)}
+    .bench-chip:focus-visible{outline:2px solid color-mix(in srgb,var(--btc) 65%,transparent);outline-offset:2px}
+    .bench-chip:active{transform:translateY(0)}
+    /* Layout definitivo dos cartões (Eduardo, 2026-12-19): no PC, carteira
+       em destaque na largura toda e os 5 índices numa única linha, com
+       cartões menores; no celular, a carteira entra na grade de 2 colunas
+       junto dos índices (6 cartões, 3 linhas de 2). */
+    .bench-destaque{margin-bottom:11px}
+    .bench-destaque-main{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+    .bench-destaque .bench-chip-val{font-size:22px}
+    .bench-destaque-stats{display:grid;grid-template-columns:repeat(2,minmax(120px,auto));gap:6px 22px}
+    .bench-destaque-stats span{display:block;font-size:9px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+    .bench-destaque-stats b{display:block;margin-top:2px;font-size:13px;font-weight:780;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+    .bench-destaque-stats b.up{color:var(--green)}.bench-destaque-stats b.down{color:var(--red)}
+    .bench-indices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:1fr;gap:9px}
+    .bench-indices .bench-chip{padding:10px 11px;gap:4px}
+    .bench-indices .bench-chip-name{font-size:11.5px}
+    .bench-indices .bench-chip-pct{padding:2px 7px}
+    .bench-indices .bench-chip-val{font-size:13.5px}
+    .bench-indices .bench-chip-vs{font-size:10px;line-height:1.4}
+    @media (max-width:820px){.bench-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;grid-auto-rows:1fr}.bench-indices{display:contents}.bench-indices .bench-chip{padding:11px 12px}.bench-indices .bench-chip-name{font-size:11px}.bench-indices .bench-chip-val{font-size:14px}.bench-indices .bench-chip-vs{font-size:10.5px}.bench-destaque{margin-bottom:0}.bench-destaque .bench-chip-val{font-size:17px}.bench-destaque-main{gap:6px}.bench-destaque-stats{grid-template-columns:1fr;gap:4px;width:100%}.bench-destaque-stats b{font-size:12px}.bench-destaque .bench-chip-vs{display:none}}
+    .bench-note{font-size:10.5px;color:var(--muted);line-height:1.55;margin-top:10px}.bench-note[hidden]{display:none}
+    /* Esqueleto enquanto o comparativo carrega: ocupa o lugar do grafico e
+       dos cartoes (sem salto de layout nem dado velho como atual). */
+    .bench-skeleton{display:none}
+    .bench-skeleton.on{display:block}
+    .bench-skel-chart{height:300px;border-radius:14px;background:linear-gradient(100deg,var(--surface-2) 40%,color-mix(in srgb,var(--text) 7%,var(--surface-2)) 50%,var(--surface-2) 60%);background-size:200% 100%;animation:benchSkel 1.2s ease-in-out infinite}
+    .bench-skel-chips{display:grid;grid-template-columns:repeat(5,1fr);gap:11px;margin-top:12px}
+    .bench-skel-chip{height:77px;border-radius:14px;background:linear-gradient(100deg,var(--surface-2) 40%,color-mix(in srgb,var(--text) 7%,var(--surface-2)) 50%,var(--surface-2) 60%);background-size:200% 100%;animation:benchSkel 1.2s ease-in-out infinite}
+    @keyframes benchSkel{0%{background-position:120% 0}100%{background-position:-80% 0}}
+    @media (max-width:820px){.bench-skel-chart{height:240px}.bench-skel-chips{grid-template-columns:repeat(2,1fr)}}
+    @media (max-width:820px){.bench-card .card-head{flex-wrap:wrap}.bench-chip{padding:11px 12px}.bench-chip-val{font-size:14px}.bench-chip-name{font-size:11px}}
   </style>
 </head>
 <body data-theme="dark">
@@ -300,6 +355,37 @@
     .sec-card ol li{counter-increment:secstep;position:relative;padding-left:27px;margin:6px 0}
     .sec-card ol li::before{content:counter(secstep);position:absolute;left:0;top:1px;width:17px;height:17px;border-radius:50%;background:color-mix(in srgb,var(--btc) 13%,transparent);border:1px solid color-mix(in srgb,var(--btc) 28%,transparent);color:var(--btc-2,#fbbf24);font-size:9px;font-weight:800;display:grid;place-items:center}
     .sec-card ol b{color:var(--text)}
+    .auto655-logwrap{margin-top:10px}
+    .auto655-log>summary{cursor:pointer;list-style:none;display:inline-block}
+    .auto655-log>summary::-webkit-details-marker{display:none}
+    .auto655-link{font-size:10.5px;font-weight:750;color:var(--text);text-decoration:underline;text-underline-offset:3px}
+    .auto655-log .ocultar{display:none}
+    .auto655-log[open] .mostrar{display:none}
+    .auto655-log[open] .ocultar{display:inline}
+    .auto655-log:not([open]) .auto655-card{display:none}
+    .auto655-card{margin-top:10px}
+    .auto655-tent{margin-top:4px}
+    .auto655-tent+.auto655-tent{margin-top:12px;border-top:1px solid var(--border);padding-top:11px}
+    .auto655-simples{margin:7px 0 0}
+    .auto655-tec{margin-top:10px}
+    .auto655-tec-h{font-size:8.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+    .auto655-fato{display:flex;gap:8px;margin-top:5px;font-size:10.5px;line-height:1.5}
+    .auto655-fato b{flex:0 0 128px;color:var(--muted);font-weight:750}
+    .auto655-fato span{overflow-wrap:anywhere}
+    .auto655-etapas{list-style:none;margin:11px 0 2px;padding:0}
+    .auto655-etapas li{position:relative;padding:0 0 11px 21px}
+    .auto655-etapas li::before{content:"";position:absolute;left:4px;top:5px;width:7px;height:7px;border-radius:50%;background:var(--soft)}
+    .auto655-etapas li::after{content:"";position:absolute;left:7px;top:15px;bottom:0;width:1px;background:var(--border)}
+    .auto655-etapas li:last-child{padding-bottom:2px}
+    .auto655-etapas li:last-child::after{display:none}
+    .auto655-etapas li.ok::before{background:var(--green)}
+    .auto655-etapas li.falha::before{background:var(--amber,#f59e0b)}
+    .auto655-etapa-nome{font-weight:750;color:var(--text)}
+    .auto655-etapa-quando{margin-left:7px;font-size:8.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+    .auto655-detalhe{display:block;margin-top:2px;font-size:9.5px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+    .auto655-linha{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .auto655-linha .sec-badge{margin-left:0}
+    @media(max-width:640px){.auto655-etapas li{padding-left:19px}.auto655-etapa-quando{display:block;margin:2px 0 0}.auto655-fato{flex-direction:column;gap:1px}.auto655-fato b{flex:none}}
     .sec-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}
     .sec-actions .primary-btn,.sec-actions .soft-btn{padding:6px 11px;font-size:10.5px;border-radius:9px}
     .sec-meta{font-size:9.5px;color:var(--soft);margin-top:8px}
@@ -2002,6 +2088,22 @@
 
       <section id="performance">
         <div class="section-head"><div><div class="section-kicker">Performance</div><h2 class="section-title">Crescimento com contexto</h2></div><div class="section-note">Aportes são separados da valorização</div></div>
+        <article class="card chart-card bench-card" id="benchCard">
+          <div class="card-head"><div><div class="card-title">E se os aportes tivessem ido para… <button type="button" class="dca-help-btn" onclick="openBenchHelp()" aria-label="Como funciona o comparativo" title="Como funciona o comparativo">?</button></div><div class="card-sub" id="benchSub">Mesmos aportes, outro destino</div></div>
+          <div class="segmented" id="benchModo"><button type="button" class="seg-btn active" data-modo="espelho" onclick="setBenchModo('espelho')" title="As sombras acompanham sua exposição: venda para caixa estaciona rendendo CDI até a recompra">Espelhar meu timing</button><button type="button" class="seg-btn" data-modo="sempre" onclick="setBenchModo('sempre')" title="Só fluxos externos mexem nas sombras; venda/recompra interna não altera">Sempre investido</button></div></div>
+          <div class="legend bench-legend" id="benchLegend" aria-label="Legenda clicável do comparativo">
+            <button type="button" class="legend-toggle" data-bench-series="real" data-bench-label="Sua carteira" aria-pressed="true" onclick="toggleBench('real')"><i class="legend-line" style="background:#f7931a"></i><span class="legend-label">Sua carteira</span></button>
+            <button type="button" class="legend-toggle" data-bench-series="cdiBruto" data-bench-label="CDI bruto" aria-pressed="true" onclick="toggleBench('cdiBruto')"><i class="legend-line" style="background:#20c997"></i><span class="legend-label">CDI bruto</span></button>
+            <button type="button" class="legend-toggle" data-bench-series="ibov" data-bench-label="Ibovespa" aria-pressed="true" onclick="toggleBench('ibov')"><i class="legend-line" style="background:#4f8cff"></i><span class="legend-label">Ibovespa</span></button>
+            <button type="button" class="legend-toggle" data-bench-series="ipca" data-bench-label="IPCA" aria-pressed="true" onclick="toggleBench('ipca')"><i class="legend-line dashed"></i><span class="legend-label">IPCA</span></button>
+            <button type="button" class="legend-toggle" data-bench-series="ifix" data-bench-label="IFIX" aria-pressed="true" onclick="toggleBench('ifix')"><i class="legend-line" style="background:#b388ff"></i><span class="legend-label">IFIX</span></button>
+            <button type="button" class="legend-toggle" data-bench-series="spx" data-bench-label="S&amp;P 500" aria-pressed="true" onclick="toggleBench('spx')"><i class="legend-line" style="background:#facc15"></i><span class="legend-label">S&amp;P 500</span></button>
+          </div>
+          <div class="bench-skeleton on" id="benchSkeleton" aria-hidden="true"><div class="bench-skel-chart"></div><div class="bench-skel-chips"><div class="bench-skel-chip"></div><div class="bench-skel-chip"></div><div class="bench-skel-chip"></div><div class="bench-skel-chip"></div><div class="bench-skel-chip"></div></div></div>
+          <div class="chart-box" id="benchChartBox" hidden><canvas id="benchChart" class="zoomable" data-chart-kind="bench" tabindex="0" role="button" aria-label="Expandir gráfico comparativo" onclick="openChartFull('bench')" title="Clique ou Enter para expandir"></canvas></div>
+          <div class="bench-chips" id="benchChips"></div>
+          <div class="bench-note" id="benchNote" hidden></div>
+        </article>
         <div class="grid-2">
           <article class="card chart-card"><div class="card-head"><div><div class="card-title">Patrimônio × custo da posição</div></div><div class="legend"><span><i style="background:var(--btc)"></i>Patrimônio</span><span><i style="background:var(--violet)"></i>Custo</span></div></div><div class="chart-box"><canvas id="wealthChart" class="zoomable" data-chart-kind="wealth" tabindex="0" role="button" aria-label="Expandir gráfico Patrimônio × custo da posição" onclick="openChartFull('wealth')" title="Clique ou Enter para expandir"></canvas></div></article>
           <article class="card chart-card price-chart-card"><div class="card-head"><div><div class="card-title">BTC × preço médio</div></div><div class="legend price-legend" aria-label="Legenda clicável do gráfico BTC por preço médio"><button type="button" class="legend-toggle" data-price-series="btc" aria-pressed="true" onclick="togglePriceSeries('btc')" title="Ocultar BTC"><i class="legend-line" style="background:var(--btc)"></i><span class="legend-label">BTC</span></button><button type="button" class="legend-toggle" data-price-series="pm" aria-pressed="true" onclick="togglePriceSeries('pm')" title="Ocultar Preço médio"><i class="legend-line dashed"></i><span class="legend-label">Preço médio</span></button><button type="button" class="legend-toggle" data-price-series="buy" aria-pressed="true" onclick="togglePriceSeries('buy')" title="Ocultar Compra"><i class="legend-dot" style="background:var(--green)"></i><span class="legend-label">Compra</span></button><button type="button" class="legend-toggle" data-price-series="sell" aria-pressed="true" onclick="togglePriceSeries('sell')" title="Ocultar Venda"><i class="legend-dot" style="background:var(--red)"></i><span class="legend-label">Venda</span></button><button type="button" class="legend-toggle price-legend-coll" data-price-series="coll" aria-pressed="true" onclick="togglePriceSeries('coll')" title="Ocultar Colateral" style="display:none"><i class="legend-dot" style="background:var(--violet)"></i><span class="legend-label">Colateral</span></button><!-- 532: sem botao Mostrar operacoes; as legendas clicaveis controlam cada serie --></div></div><div class="chart-box"><canvas id="priceChart" class="zoomable" data-chart-kind="price" tabindex="0" role="button" aria-label="Expandir gráfico BTC × preço médio" onclick="expandirClique538_(event,'price')" title="Clique ou Enter para expandir"></canvas></div></article>
@@ -2032,6 +2134,27 @@
     </main>
     <footer class="footer">Satoshi Ledger v<span id="appVersion">—</span> · Dados informativos, não constituem recomendação financeira.</footer>
   </div>
+
+  <div class="modal" id="benchHelpModal" onclick="modalBackdrop(event,'benchHelpModal')"><div class="modal-box" style="max-width:580px">
+    <div class="modal-head"><h3>Comparativo: e se os aportes tivessem ido para…</h3><button class="close-btn" onclick="closeModal('benchHelpModal')">×</button></div>
+    <div class="av-help">
+      <h4>O que este gráfico mostra</h4>
+      <p>Cada curva responde: <b>se os mesmos aportes, nos mesmos dias, tivessem ido para outro destino, quanto haveria hoje?</b> A linha laranja é a sua carteira real (patrimônio total). As outras são simulações ("sombras") alimentadas pelos seus fluxos: aporte novo entra, retirada externa sai. Venda que permanece no caixa e recompra com caixa são movimentos internos da carteira.</p>
+      <h4>Cada índice</h4>
+      <p><b>Sua carteira</b> — a curva real: o patrimônio total da carteira (Bitcoin, caixa e, quando houver, o equity do Aave) avaliado pela cotação de cada dia. Não é simulação.</p>
+      <p><b>CDI bruto</b> — renda fixa a 100% do CDI (taxa diária do Banco Central), antes do imposto de renda: é o CDI bruto, sem desconto de IR nesta comparação. O saldo rende todo dia útil sobre o saldo do dia anterior (juros compostos diários); em fim de semana e feriado fica parado. Por isso a linha anda em degrauzinhos diários, visíveis ao ampliar o gráfico ou encurtar o período.</p>
+      <p><b>Ibovespa</b> — bolsa brasileira; o índice já reinveste dividendos (retorno total). Cada aporte compra cotas teóricas no fechamento do dia (ou do pregão seguinte).</p>
+      <p><b>IFIX</b> — fundos imobiliários; também é retorno total (rendimentos reinvestidos). Como o índice não tem histórico público gratuito, a série vem do ETF XFIX11, que reinveste os rendimentos e acompanha o IFIX.</p>
+      <p><b>S&amp;P 500</b> — bolsa americana, só preço (sem dividendos), convertido para reais pela PTAX venda de cada dia: o aporte compra cotas em dólar no dia e a curva vale índice × PTAX do dia. Em dólar, a curva é o próprio índice.</p>
+      <p><b>IPCA</b> — não é investimento: é a régua do poder de compra. Mostra quanto os aportes precisariam valer só para acompanhar a inflação. Anda em degraus mensais e com ~1 mês de defasagem, porque o índice do mês só é divulgado no mês seguinte.</p>
+      <h4>Os dois modos</h4>
+      <p><b>Espelhar meu timing</b> — as sombras acompanham a sua exposição: quando você vende para o caixa, a sombra sai do índice e o valor estaciona rendendo CDI; na recompra, volta ao índice pelo preço daquele dia. Assim, o ganho ou a perda de ficar fora do mercado aparece na comparação. A curva CDI é contínua por construção, porque o caixa estacionado rende CDI.</p>
+      <p><b>Sempre investido</b> — venda e recompra internas não mexem nas sombras; só aportes novos e retiradas externas contam.</p>
+      <h4>Como ler</h4>
+      <p>Toque, arraste ou passe o cursor sobre o gráfico para ver, na mesma data, os valores de todas as curvas ligadas e a variação de cada uma sobre o aportado líquido até aquele dia. Os pontos verdes são aportes, os vermelhos retiradas e os losangos vendas/recompras. Clique nas legendas para ligar e desligar curvas. Em dólar, tudo é convertido pela PTAX de cada data histórica. Os cartões abaixo do gráfico mostram o valor final de cada curva, a variação sobre o aportado líquido e a diferença para a sua carteira real. Passado não projeta futuro.</p>
+    </div>
+    <div class="modal-actions"><button class="primary-btn" onclick="closeModal('benchHelpModal')">Entendi</button></div>
+  </div></div>
 
   <button class="mobile-add" onclick="openTradeModal()" aria-label="Nova movimentação">+</button>
   <nav class="mobile-nav"><a href="javascript:void(0)" onclick="goToSection('overview')"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10Zm10 8h8V11h-8v10ZM3 21h8v-6H3v6Zm10-12h8V3h-8v6Z"/></svg>Resumo</a><a href="javascript:void(0)" onclick="goToSection('performance')"><svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-9"/><path d="M17 6h4v4"/></svg>Performance</a><a href="javascript:void(0)" id="navDcaMobile" class="hidden" onclick="goToSection('dca')"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14 4-4m-4 4-4-4M20 5v14m0-14-4 4m4-4 4 4"/></svg>DCA</a><a href="javascript:void(0)" onclick="goToSection('monthly')"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>Mensal</a><a href="javascript:void(0)" onclick="goToSection('activity')"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Ledger</a></nav>
@@ -5717,7 +5840,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   function atualizarCotacao650_(){const el=$('heroBtc650Value');if(!el)return;const m=mktSnap237_();el.textContent=state.currency==='BRL'?directMoney(m.btcBrl,'BRL'):money(m.btcUsd,'USD');}
   function capturarMktSnap237_(){const m=(state.data&&state.data.market)||{};const b=n(m.btcUsd),f=n(m.usdBrl);state._mktSnap237={btcUsd:b,usdBrl:f,btcBrl:b*f};return state._mktSnap237}
   function renderCore_(){document.body.classList.toggle('privacy',state.privacy);capturarMktSnap237_();state.view=buildView();updateToolbarSummary();guardarSinal(n(state.view.position&&state.view.position.unreal));renderHero();renderKpis();renderOnchain();renderHeroSpark();renderInsights();renderDca();renderAave();updateBanditCount();syncVersionLabels();document.body.classList.toggle('privacy',state.privacy);applyPrivacyTitles()}
-  function renderGraficosGrandes_(){try{renderWealthChart()}catch(e){console.warn('Gráfico de patrimônio indisponível: '+e.message)}try{renderPriceChart()}catch(e){console.warn('Gráfico de preço indisponível: '+e.message)}}
+  function renderGraficosGrandes_(){try{renderWealthChart()}catch(e){console.warn('Gráfico de patrimônio indisponível: '+e.message)}try{renderPriceChart()}catch(e){console.warn('Gráfico de preço indisponível: '+e.message)}try{renderBenchChart()}catch(e){console.warn('Gráfico comparativo indisponível: '+e.message)}}
   function renderSecao_(id){
     if(_secoesFeitas[id])return;
     _secoesFeitas[id]=true;
@@ -6041,6 +6164,287 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     window.addEventListener('scroll',reposicionar,true);
   }
   function baseChartOptions(){const c=chartColors();return{responsive:true,maintainAspectRatio:false,animation:{duration:450},interaction:{intersect:false,mode:'index'},plugins:{legend:{display:false},tooltip:{enabled:!state.privacy,backgroundColor:c.tooltip,titleColor:c.tooltipText,bodyColor:c.tooltipText,borderColor:c.grid,borderWidth:1,padding:11,cornerRadius:10}},scales:{x:{grid:{display:false},ticks:{color:c.text,font:{size:9},maxTicksLimit:(window.innerWidth<=520?4:9)}},y:{grid:{color:c.grid},ticks:{color:c.text,font:{size:9}}}}}}
+  /* BENCH: comparativo CDI/Ibovespa/IPCA/IFIX/S&P 500.
+     Sombras nascem em R$ a partir dos fluxos da carteira; conversão
+     para US$/BTC usa a PTAX de cada data histórica (nunca a de hoje).
+     Dois modos: 'espelho' (sombras acompanham a exposição: venda para
+     caixa estaciona rendendo CDI até a recompra) e 'sempre' (só fluxos
+     externos mexem nas sombras). CDI é contínuo nos dois modos (o caixa
+     estacionado rende CDI e o lote não reseta a alíquota do IR). */
+  var BENCH_SERIES_=[
+    {k:'real',label:'Sua carteira',color:'#f7931a',width:2.6},
+    {k:'cdiBruto',label:'CDI bruto',color:'#20c997',width:2,stepped:'after'},
+    {k:'ibov',label:'Ibovespa',color:'#4f8cff',width:2},
+    {k:'ipca',label:'IPCA',color:'#9aa4b2',width:1.6,dash:[2,3],stepped:'after'},
+    {k:'ifix',label:'IFIX',color:'#b388ff',width:2},
+    {k:'spx',label:'S&P 500',color:'#facc15',width:2}
+  ];
+  function benchVis_(){if(!state.benchVis)state.benchVis={real:true,cdiBruto:true,ibov:true,ipca:true,ifix:true,spx:true};return state.benchVis}
+  // Linha-guia vertical da leitura compartilhada: marca a data lida e os
+  // pontos de todas as curvas ligadas (o tooltip lista os valores).
+  var BENCH_GUIDE_PLUGIN_={id:'benchGuide',afterDatasetsDraw:function(chart){
+    var ativos=[];
+    try{ativos=(chart.tooltip&&chart.tooltip.getActiveElements)?chart.tooltip.getActiveElements():[]}catch(eBg){}
+    if(!ativos.length&&chart.getActiveElements){try{ativos=chart.getActiveElements()}catch(eBg2){}}
+    ativos=(ativos||[]).filter(function(a){var ds=chart.data&&chart.data.datasets?chart.data.datasets[a.datasetIndex]:null;return ds&&ds.benchKey&&a.element&&isFinite(a.element.x)});
+    if(!ativos.length)return;
+    var area=chart.chartArea;if(!area)return;
+    var x=ativos[0].element.x;if(!isFinite(x))return;
+    var ctx=chart.ctx;ctx.save();
+    ctx.strokeStyle=(state.theme==='light')?'rgba(71,85,105,.45)':'rgba(203,213,225,.45)';
+    ctx.lineWidth=1;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(x,area.top);ctx.lineTo(x,area.bottom);ctx.stroke();ctx.setLineDash([]);
+    ativos.forEach(function(a){
+      var ds=chart.data.datasets[a.datasetIndex];if(!isFinite(a.element.y))return;
+      ctx.beginPath();ctx.arc(a.element.x,a.element.y,4,0,Math.PI*2);
+      ctx.fillStyle=ds.benchColor||ds.borderColor||'#9aa4b2';ctx.fill();
+      ctx.lineWidth=1.5;ctx.strokeStyle='rgba(255,255,255,.92)';ctx.stroke();
+    });
+    ctx.restore();
+  }};
+  function benchModo_(){return state.benchModo==='sempre'?'sempre':'espelho'}
+  function openBenchHelp(){var m=$('benchHelpModal');if(m)m.classList.add('open')}
+  function setBenchModo(m){state.benchModo=(m==='sempre'?'sempre':'espelho');document.querySelectorAll('#benchModo .seg-btn').forEach(function(b){b.classList.toggle('active',b.dataset.modo===state.benchModo)});renderBenchChart()}
+  function toggleBench(k){var v=benchVis_();v[k]=!v[k];renderBenchChart();if(state.fullChart==='bench')renderFullChart()}
+  function benchChipKey_(ev,k){if(ev.key==='Enter'||ev.key===' '||ev.key==='Spacebar'){ev.preventDefault();toggleBench(k)}}
+  function syncBenchLegend_(){var v=benchVis_();document.querySelectorAll('#benchLegend .legend-toggle,#chartFullLegend .legend-toggle[data-bench-series]').forEach(function(b){var on=!!v[b.dataset.benchSeries];b.setAttribute('aria-pressed',on?'true':'false');b.classList.toggle('off',!on);b.title=(on?'Ocultar ':'Mostrar ')+b.dataset.benchLabel});document.querySelectorAll('[data-bench-chip]').forEach(function(c){var on=!!v[c.dataset.benchChip];c.setAttribute('aria-pressed',on?'true':'false');c.classList.toggle('off',!on);c.title=(on?'Clique para ocultar ':'Clique para mostrar ')+(c.dataset.benchLabel||'')})}
+  // Cache de sessao do comparativo: trocar de secao/investidor e voltar
+  // nao recalcula nem refaz a chamada (a chave muda quando os dados mudam).
+  function benchChaveSessao_(){return (state.investor||'all')+'|'+((state.data&&state.data.dataVersion)||'')}
+  function benchDaSessao_(){var c=state.benchCache||{};return c[benchChaveSessao_()]||null}
+  function benchSkeleton_(on){var sk=$('benchSkeleton');if(sk)sk.classList.toggle('on',!!on);var box=$('benchChartBox');if(box&&on)box.hidden=true}
+  function carregarBenchmarks_(){
+    var daSessao=benchDaSessao_();
+    if(daSessao){state.bench=daSessao;return}
+    if(state.benchLoading||typeof google==='undefined'||!google.script||!google.script.run)return;
+    state.benchLoading=true;benchSkeleton_(true);
+    var chave=benchChaveSessao_();
+    google.script.run.withSuccessHandler(function(b){
+        state.benchLoading=false;
+        if(b&&b.benchJson){try{b=JSON.parse(b.benchJson)}catch(eJson){b=null}}
+        if(b&&b.preparando){prepararBenchmarks_(0);return}
+        state.benchCache=state.benchCache||{};state.benchCache[chave]=b;
+        if(chave===benchChaveSessao_()){state.bench=b;renderBenchChart()}
+      })
+      .withFailureHandler(function(){state.benchLoading=false;benchSkeleton_(false);var el=$('benchNote');if(el){el.hidden=false;el.textContent='Comparativo indisponível no momento (falha ao carregar as séries).'}})
+      .getBenchmarkData(state.investor||'all');
+  }
+  // Prefetch: assim que os dados do dashboard chegam, busca o comparativo
+  // em segundo plano (tempo ocioso) — entrar na Performance ja encontra o
+  // grafico pronto, no mesmo patamar dos demais graficos da secao.
+  function agendarPrefetchBench_(){
+    if(state._benchPrefetchChave===benchChaveSessao_())return;
+    state._benchPrefetchChave=benchChaveSessao_();
+    var buscar=function(){carregarBenchmarks_()};
+    if(window.requestIdleCallback)requestIdleCallback(buscar,{timeout:1500});
+    else setTimeout(buscar,600);
+  }
+  // Primeiro uso: o servidor cria a aba oculta e faz o backfill em lotes;
+  // a tela só aguarda e recarrega (nenhum passo manual do usuário).
+  function prepararBenchmarks_(tentativa){
+    var note=$('benchNote');
+    if(note){note.hidden=false;note.textContent='Preparando as séries de comparação (primeiro uso)…'}
+    if(typeof google==='undefined'||!google.script||!google.script.run)return;
+    google.script.run.withSuccessHandler(function(r){
+        if(r&&r.completo){state.benchLoading=false;carregarBenchmarks_();return}
+        if(tentativa<8){prepararBenchmarks_(tentativa+1);return}
+        if(note){note.hidden=false;note.textContent='A preparação das séries demorou mais que o esperado; recarregue a página para continuar.'}
+      })
+      .withFailureHandler(function(){benchSkeleton_(false);if(note){note.hidden=false;note.textContent='Comparativo indisponível no momento (falha ao preparar as séries).'}})
+      .benchPreparar();
+  }
+  // Índices locais sobre as datas das séries (a simulação vem pronta do servidor).
+  function benchIdxAt_(datas,iso){var lo=0,hi=datas.length-1,ans=-1;while(lo<=hi){var mid=(lo+hi)>>1;if(datas[mid]<=iso){ans=mid;lo=mid+1}else hi=mid-1}return ans}
+  function benchPtaxCarry_(arr){var out=[],last=null;for(var i=0;i<(arr||[]).length;i++){var v=arr[i];if(v!==null&&v!==undefined&&isFinite(v))last=v;out.push(last)}return out}
+  function renderBenchChart(target){
+    var canvas=$(target||'benchChart');if(!canvas)return;
+    var note=$('benchNote');
+    if(state.bench&&state.bench.investor!==(state.investor||'all'))state.bench=null;
+    if(!state.bench)state.bench=benchDaSessao_();
+    if(!state.bench)carregarBenchmarks_();
+    if(!state.bench){benchSkeleton_(true);return}
+    if(state.bench.vazio||!state.bench.sim){benchSkeleton_(false);if(note){note.hidden=false;note.textContent='Preparando as séries de comparação (primeiro uso)…'}return}
+    benchSkeleton_(false);var boxBench=$('benchChartBox');if(boxBench)boxBench.hidden=false;
+    var h=(state.view&&state.view.history)||[];
+    if(!h.length)return;
+    var modo=benchModo_();
+    var datasBench=state.bench.datas||[];
+    var ptaxBench=benchPtaxCarry_(state.bench.ptax);
+    var P={idxAt:function(iso){return benchIdxAt_(datasBench,iso)},ptax:ptaxBench};
+    var evs=state.bench.fluxos||[];
+    var sim=state.bench.sim[modo]||state.bench.sim.espelho;
+    var realBrl=wealthSeries_(h,'BRL');
+    var curr=state.currency;
+    var conv=function(brl,iHist){
+      if(brl===null||brl===undefined||!isFinite(brl))return null;
+      if(curr==='BRL')return brl;
+      var iso=isoDia_(h[iHist].date);var bi=P.idxAt(iso);var fx=bi>=0?P.ptax[bi]:null;
+      if(!(fx>0))fx=n(state.data&&state.data.market&&state.data.market.usdBrl);
+      if(curr==='USD')return fx>0?brl/fx:null;
+      var px=n(h[iHist].btcPrice);return px>0&&fx>0?brl/(px*fx):null;
+    };
+    // Degradação graciosa: cada curva para na última data boa da sua fonte
+    // (nunca projeta valor velho como se fosse atual).
+    var porSerie=state.bench.porSerie||{};
+    var corteSpx=porSerie.spx&&porSerie.ptax?(porSerie.spx<porSerie.ptax?porSerie.spx:porSerie.ptax):(porSerie.spx||porSerie.ptax||null);
+    var mapSerie=function(arr,corteIso){
+      return h.map(function(d,i){
+        var iso=isoDia_(d.date);
+        if(corteIso&&iso>corteIso)return null;
+        var bi=P.idxAt(iso);if(bi<0)return null;
+        var v=arr[bi];if(!(v>0))return null;
+        return conv(v,i);
+      });
+    };
+    var series={
+      real:h.map(function(d,i){return conv(realBrl[i],i)}),
+      cdiBruto:mapSerie(sim.cdiBruto,porSerie.cdi),
+      ibov:mapSerie(sim.ibov,porSerie.ibov),ipca:mapSerie(sim.ipca,null),ifix:mapSerie(sim.ifix,porSerie.ifix),spx:mapSerie(sim.spx,corteSpx)
+    };
+    var vis=benchVis_();
+    var datasets=[];
+    BENCH_SERIES_.forEach(function(s){
+      if(!vis[s.k])return;
+      datasets.push({label:s.label,benchKey:s.k,benchColor:s.color,data:series[s.k].map(function(y,i){return {x:i,y:y}}),borderColor:s.color,backgroundColor:s.color,borderWidth:s.width,borderDash:s.dash||[],pointRadius:0,pointHoverRadius:4,pointHoverBorderWidth:1.5,pointHoverBackgroundColor:s.color,pointHoverBorderColor:'#ffffff',tension:0,stepped:s.stepped||false,spanGaps:true,fill:false});
+    });
+    var idxHist=function(iso){var ans=-1;h.forEach(function(d,i){if(isoDia_(d.date)<=iso)ans=i});return ans};
+    // Aportado líquido acumulado até cada data (mesma conta do cartão
+    // final): alimenta a variação de cada curva no tooltip.
+    var aportadoAte=h.map(function(){return 0});
+    (function(){
+      var lastI=h.length-1;var fluxos=[];
+      evs.forEach(function(ev){
+        if(ev.tipo!=='aporte'&&ev.tipo!=='deposito'&&ev.tipo!=='retirada')return;
+        var i=idxHist(ev.date);var v=conv(ev.brl,i<0?lastI:i);if(v===null)return;
+        fluxos.push({i:i<0?0:i,v:v});
+      });
+      fluxos.sort(function(a,b){return a.i-b.i});
+      var acc=0,fi=0;
+      for(var i2=0;i2<h.length;i2++){while(fi<fluxos.length&&fluxos[fi].i<=i2){acc+=fluxos[fi].v;fi++}aportadoAte[i2]=acc}
+    })();
+    var ptsAporte=[],ptsRetirada=[],ptsTiming=[];
+    evs.forEach(function(ev){
+      var i=idxHist(ev.date);if(i<0)return;
+      var y=series.real[i];if(y===null)return;
+      if(ev.tipo==='aporte'||ev.tipo==='deposito')ptsAporte.push({x:i,y:y});
+      else if(ev.tipo==='retirada')ptsRetirada.push({x:i,y:y});
+      else if(modo==='espelho')ptsTiming.push({x:i,y:y});
+    });
+    if(ptsAporte.length)datasets.push({label:'Aporte',benchMarker:true,data:ptsAporte,borderColor:'#20c997',backgroundColor:'#20c997',pointRadius:3.5,showLine:false});
+    if(ptsTiming.length)datasets.push({label:'Venda/recompra',benchMarker:true,data:ptsTiming,borderColor:'#9aa4b2',backgroundColor:'transparent',pointRadius:3.5,pointStyle:'rectRot',showLine:false});
+    if(ptsRetirada.length)datasets.push({label:'Retirada',benchMarker:true,data:ptsRetirada,borderColor:'#fb6476',backgroundColor:'#fb6476',pointRadius:4,showLine:false});
+    var opts=baseChartOptions(),c=chartColors();
+    opts.scales.y.ticks.callback=function(v){return compactDirect(v,curr)};
+    var vals=[];datasets.forEach(function(ds){if(ds.showLine!==false)ds.data.forEach(function(p){if(p.y!==null&&isFinite(p.y))vals.push(p.y)})});
+    if(vals.length){var ax=niceAxis_(Math.min.apply(null,vals),Math.max.apply(null,vals));opts.scales.y.min=ax.min;opts.scales.y.max=ax.max;opts.scales.y.ticks.stepSize=ax.step;opts.scales.y.beginAtZero=false;opts.scales.y.grace='0%'}
+    opts.scales.y.ticks.maxTicksLimit=6;opts.scales.y.ticks.font={size:9};opts.scales.y.ticks.padding=6;
+    opts.scales.x=escalaXGrafico_(h,c,0);
+    opts.scales.x.ticks.maxTicksLimit=(window.innerWidth<=520?4:8);opts.scales.x.ticks.maxRotation=0;
+    opts.scales.x.ticks.callback=function(v,index){return monthYearTick_(v,index,h)};
+    opts.layout={padding:{left:24,right:24,top:4,bottom:0}};
+    // Leitura compartilhada (Eduardo 2026-12-19): passar o mouse, tocar
+    // ou arrastar em qualquer ponto mostra a data e os valores de TODAS
+    // as curvas ligadas naquele dia (curvas desligadas não entram).
+    opts.interaction={mode:'index',axis:'x',intersect:false};
+    opts.hover={mode:'index',axis:'x',intersect:false};
+    var ordemBench={};BENCH_SERIES_.forEach(function(s,i){ordemBench[s.k]=i});
+    var idxTooltip=function(items){return items&&items.length?Math.max(0,Math.min(h.length-1,Math.round(items[0].parsed.x))):0};
+    opts.plugins.tooltip.mode='index';opts.plugins.tooltip.intersect=false;opts.plugins.tooltip.position='nearest';
+    opts.plugins.tooltip.displayColors=true;opts.plugins.tooltip.usePointStyle=true;
+    opts.plugins.tooltip.boxWidth=9;opts.plugins.tooltip.boxHeight=9;opts.plugins.tooltip.boxPadding=4;
+    opts.plugins.tooltip.padding=12;opts.plugins.tooltip.cornerRadius=12;opts.plugins.tooltip.caretPadding=8;
+    opts.plugins.tooltip.borderColor=(state.theme==='light')?'rgba(100,116,139,.35)':'rgba(148,163,184,.35)';opts.plugins.tooltip.borderWidth=1;
+    opts.plugins.tooltip.titleFont={size:12,weight:'800'};opts.plugins.tooltip.bodyFont={size:11,weight:'650'};opts.plugins.tooltip.footerFont={size:10,weight:'700'};
+    opts.plugins.tooltip.titleMarginBottom=7;opts.plugins.tooltip.bodySpacing=4;opts.plugins.tooltip.footerMarginTop=8;
+    opts.plugins.tooltip.filter=function(item){return !!(item.dataset&&item.dataset.benchKey)&&item.parsed&&item.parsed.y!==null&&isFinite(item.parsed.y)};
+    opts.plugins.tooltip.itemSort=function(a,b){return (ordemBench[a.dataset.benchKey]||0)-(ordemBench[b.dataset.benchKey]||0)};
+    opts.plugins.tooltip.callbacks={
+      title:function(items){var d=h[idxTooltip(items)];return d?fmtDate(d.date):''},
+      labelColor:function(ctx){var cor=ctx.dataset.benchColor||ctx.dataset.borderColor||'#9aa4b2';return{borderColor:cor,backgroundColor:cor,borderWidth:2,borderRadius:3}},
+      labelTextColor:function(){return c.tooltipText},
+      label:function(ctx){
+        var i=Math.max(0,Math.min(h.length-1,Math.round(ctx.parsed.x)));
+        var base=aportadoAte[i];
+        var varTxt=(base>0&&isFinite(ctx.parsed.y))?' ('+pct((ctx.parsed.y/base-1)*100,1)+')':'';
+        return ctx.dataset.label+': '+directMoney(ctx.parsed.y,curr)+varTxt;
+      },
+      footer:function(items){
+        var base=aportadoAte[idxTooltip(items)];
+        return base>0?('Aportado líquido até aqui: '+directMoney(base,curr)):'';
+      }
+    };
+    var _bk=target?'full':'bench';
+    state.charts[_bk]=grafico561_(_bk,canvas,{type:'line',data:{labels:h.map(function(d){return fmtDate(d.date)}),datasets:datasets},options:opts,plugins:[BENCH_GUIDE_PLUGIN_]});
+    if(target){var _ch=state.charts[_bk];_ch.$dates=h.map(function(d){return fmtDate(d.date)});_ch.$datesIso=h.map(function(d){return String(d.date).slice(0,10)});_ch.$tipo='valor';_ch.$rulerDataset=0;_ch.$rulerCurrency=curr;try{ligarRegua_(_ch)}catch(eR){}}
+    syncBenchLegend_();
+    document.querySelectorAll('#benchModo .seg-btn').forEach(function(b){b.classList.toggle('active',b.dataset.modo===modo)});
+    var sub=$('benchSub');if(sub)sub.textContent='Mesmos aportes, outro destino · valores em '+(curr==='BRL'?'R$':(curr==='USD'?'US$ (PTAX de cada data)':'BTC'))+' · patrimônio total da carteira';
+    // chips: valor final + variação vs aportado externo líquido (na moeda exibida)
+    var lastI=h.length-1;
+    var aportado=0;
+    evs.forEach(function(ev){
+      if(ev.tipo!=='aporte'&&ev.tipo!=='deposito'&&ev.tipo!=='retirada')return;
+      var i=idxHist(ev.date);var v=conv(ev.brl,i<0?lastI:i);if(v!==null)aportado+=v;
+    });
+    var chips=target?null:$('benchChips');
+    if(chips){
+      var visChips=benchVis_();
+      var realFinal=null;for(var rj=series.real.length-1;rj>=0;rj--){if(series.real[rj]!==null){realFinal=series.real[rj];break}}
+      var badgeDe=function(v,ligada){
+        return ligada
+          ?(aportado>0?('<span class="bench-chip-pct '+(v>=aportado?'up':'down')+'">'+(v>=aportado?'+':'')+((v/aportado-1)*100).toFixed(1).replace('.',',')+'%</span>'):'')
+          :'<span class="bench-chip-oculta">Oculta</span>';
+      };
+      var chipSerie=function(s){
+        var arr=series[s.k];var v=null;for(var j=arr.length-1;j>=0;j--){if(arr[j]!==null){v=arr[j];break}}
+        if(v===null)return '';
+        var ligada=!!visChips[s.k];
+        var vsReal='';
+        if(s.k==='real')vsReal='<div class="bench-chip-vs">patrimônio total hoje</div>';
+        else if(realFinal!==null){
+          var dif=v-realFinal;
+          vsReal='<div class="bench-chip-vs">vs carteira: <b class="private '+(dif>=0?'up':'down')+'">'+(dif>=0?'+':'−')+directMoney(Math.abs(dif),curr)+(realFinal>0?(' ('+(dif>=0?'+':'')+((dif/realFinal)*100).toFixed(1).replace('.',',')+'%)'):'')+'</b></div>';
+        }
+        return '<div class="bench-chip'+(ligada?'':' off')+'" data-bench-chip="'+s.k+'" data-bench-label="'+s.label+'" role="button" tabindex="0" aria-pressed="'+(ligada?'true':'false')+'" aria-label="'+(ligada?'Ocultar ':'Mostrar ')+s.label+' no gráfico" title="Clique para '+(ligada?'ocultar ':'mostrar ')+s.label+'" onclick="toggleBench(\''+s.k+'\')" onkeydown="benchChipKey_(event,\''+s.k+'\')"><div class="bench-chip-head"><span class="bench-chip-name"><i style="background:'+s.color+'"></i>'+s.label+'</span>'+badgeDe(v,ligada)+'</div><div class="bench-chip-val private">'+directMoney(v,curr)+'</div>'+vsReal+'</div>';
+      };
+      // Layout definitivo: carteira em destaque (largura toda) + os 5
+      // índices numa única linha no PC (grade de 2 colunas no celular).
+      chips.className='bench-chips';
+      var html='';
+      if(realFinal!==null){
+        var sReal=BENCH_SERIES_[0];var ligadaReal=!!visChips.real;
+        var difReal=aportado>0?realFinal-aportado:null;
+        html+='<div class="bench-chip bench-destaque'+(ligadaReal?'':' off')+'" data-bench-chip="real" data-bench-label="'+sReal.label+'" role="button" tabindex="0" aria-pressed="'+(ligadaReal?'true':'false')+'" aria-label="'+(ligadaReal?'Ocultar ':'Mostrar ')+sReal.label+' no gráfico" title="Clique para '+(ligadaReal?'ocultar ':'mostrar ')+sReal.label+'" onclick="toggleBench(\'real\')" onkeydown="benchChipKey_(event,\'real\')">'
+          +'<div class="bench-chip-head"><span class="bench-chip-name"><i style="background:'+sReal.color+'"></i>'+sReal.label+'</span>'+badgeDe(realFinal,ligadaReal)+'</div>'
+          +'<div class="bench-destaque-main"><div class="bench-chip-val private">'+directMoney(realFinal,curr)+'</div>'
+          +'<div class="bench-destaque-stats"><div><span>Aportado líquido</span><b class="private">'+directMoney(aportado,curr)+'</b></div>'
+          +'<div><span>Ganho/perda</span>'+(difReal===null?'<b>—</b>':'<b class="private '+(difReal>=0?'up':'down')+'">'+(difReal>=0?'+':'−')+directMoney(Math.abs(difReal),curr)+' ('+pct((difReal/aportado)*100,1)+')</b>')+'</div></div></div>'
+          +'<div class="bench-chip-vs">patrimônio total hoje</div></div>';
+      }
+      html+='<div class="bench-indices">';
+      BENCH_SERIES_.forEach(function(s){if(s.k!=='real')html+=chipSerie(s)});
+      html+='</div>';
+      chips.innerHTML=html;
+    }
+    if(note&&!target){
+      // A explicação completa vive no botão "?"; abaixo dos cartões só
+      // fica a nota curta de fonte atrasada, quando ela existir.
+      var defasadas=[];
+      var rotulosSerie={cdi:'CDI',ibov:'Ibovespa',ifix:'IFIX',spx:'S&P 500'};
+      var ultimas=Object.keys(rotulosSerie).map(function(k){return porSerie[k]}).filter(Boolean);
+      if(ultimas.length){
+        var maisRecente=ultimas.sort()[ultimas.length-1];
+        Object.keys(rotulosSerie).forEach(function(k){
+          var u=porSerie[k];if(!u)return;
+          var atraso=Math.round((Date.parse(maisRecente)-Date.parse(u))/86400000);
+          if(atraso>=5)defasadas.push(rotulosSerie[k]+' atualizado até '+fmtDate(u)+' (fonte atrasada; a curva para na última data boa)');
+        });
+      }
+      if(defasadas.length){note.hidden=false;note.textContent=defasadas.join('. ')+'.'}
+      else{note.textContent='';note.hidden=true}
+    }
+  }
+
   function renderCharts(){renderHeroSpark();try{renderWealthChart()}catch(e){console.warn('Gráfico de patrimônio indisponível: '+e.message)}try{renderPriceChart()}catch(e){console.warn('Gráfico de preço indisponível: '+e.message)}}
   function renderHeroSpark(){const el=$('heroSpark');if(!el)return;
     // B84: a sparkline acompanha o periodo selecionado (serie ja filtrada);
@@ -8231,7 +8635,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     wealth:{title:'Patrimônio × custo da posição',sub:'Posição + caixa e capital ainda alocado',render:renderWealthChart},
     price:{title:'BTC × preço médio',sub:'Marcador = volume · mês no histórico longo (clique abre o mês), operação no período curto',render:renderPriceChart},
     monthly:{title:'Rentabilidade mensal real',sub:'Variação do preço do BTC no mês',render:renderMonthlyChart},
-    dca:{title:'Aportado × valor atual',sub:'Desde o início do ciclo atual de DCA',render:renderDcaChart}
+    dca:{title:'Aportado × valor atual',sub:'Desde o início do ciclo atual de DCA',render:renderDcaChart},
+    bench:{title:'E se os aportes tivessem ido para…',sub:'Mesmos aportes, outro destino · CDI, Ibovespa, IPCA, IFIX e S&P 500',render:renderBenchChart}
   };
   // ===========================================================================
   // RÉGUA DE MEDIÇÃO (tela cheia de patrimônio, preço e DCA)
@@ -8599,6 +9004,17 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   }
   function legendaFull204_(){
     const box=$('chartFullLegend');if(!box)return;
+    // Comparativo em tela cheia: a legenda é a mesma clicável do cartão
+    // (liga/desliga cada curva, inclusive as ocultas, para religar).
+    if(state.fullChart==='bench'){
+      box.innerHTML=BENCH_SERIES_.map(function(s){
+        return '<button type="button" class="legend-toggle" data-bench-series="'+s.k+'" data-bench-label="'+esc(s.label)+'" aria-pressed="true" onclick="toggleBench(\''+s.k+'\')"><i class="legend-line'+(s.dash?' dashed':'')+'"'+(s.dash?'':' style="background:'+s.color+'"')+'></i><span class="legend-label">'+esc(s.label)+'</span></button>';
+      }).join('');
+      syncBenchLegend_();
+      const cvB=$('fullChart');
+      if(cvB)cvB.setAttribute('aria-label','Gráfico comparativo em tela cheia. Use a legenda para mostrar ou ocultar curvas.');
+      return;
+    }
     const ch=state.charts&&state.charts.full;
     if(!ch||!ch.data||!ch.data.datasets){box.innerHTML='';return}
     const itens=[];
@@ -10664,6 +11080,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.43',t:'Atualização automática mais confiável e transparente',b:['Correção importante: se a troca direta de versão falhar por qualquer motivo, a atualização automática agora tenta o outro caminho sozinha, em vez de parar na primeira falha.','A aba Atualizações ganhou o link mostrar log detalhado: ele abre o registro das tentativas automáticas, com a explicação em linguagem simples e a análise técnica de cada etapa.']},
     {v:'4.6.42',t:'Atualização automática em versões antigas',b:['Correção importante: em alguns projetos, a atualização automática não terminava e a versão ficava parada, mesmo com a chavinha ligada. Agora ela conclui sozinha nesses projetos.','Se um dia não concluir, o aviso diz o que fazer.']},
     {v:'4.6.41',t:'A nova tentativa das automações agora roda de verdade',b:['Correção importante: quando uma automação falhava, a nova tentativa automática podia não executar em projetos atualizados pelo modelo novo — e o aviso de falha ficava esperando. Agora a tentativa roda de verdade, e se ela não conseguir rodar, o aviso de falha chega mesmo assim, sem ficar preso.','Nada muda no seu uso: as automações continuam tentando de novo sozinhas antes de avisar, como na 4.6.39.']},
     {v:'4.6.40',t:'Configurações do celular mais claras',b:['No celular, as telas de Notificações e Automações foram reformuladas: abas alinhadas, títulos inteiros, textos maiores e cards mais compactos.','Editar virou um lápis e Executar virou um botão de play, mais fáceis de tocar.','Quando uma automação está com problema, o card mostra só um selo simples — "Tentando de novo" ou "Com problema" — sem caixa de texto. Os detalhes continuam em Ver histórico.','No computador, nada muda.']},
@@ -12308,6 +12725,90 @@ function renderUpgradeAlert633_(r,manual633){
   // verificacao (gas verificarUpgrade) roda na abertura do
   // dashboard (checks pos-revelacao) e no botao manual — nunca no
   // tick de mercado nem a cada abertura da aba.
+  // 655: registro detalhado das tentativas automaticas (etapas,
+  // motivo simples e detalhe tecnico), no padrao visual dos
+  // cartoes de Seguranca.
+  function rotuloEtapa655_(e){
+    var mapa={manifesto:'Confirmação da versão nova',backup:'Backup de segurança',loader:'Conferência do carregador','loader-refresh':'Regravação do carregador','troca-direta':'Troca direta','troca-atualizador':'Troca pelo atualizador',troca:'Troca de versão',conferencia:'Conferência da versão nova',volta:'Volta para a versão anterior','volta-atualizador':'Volta pelo atualizador',implantacao:'Localização da publicação'};
+    return mapa[e]||String(e||'Etapa');
+  }
+  function quando655_(iso){
+    if(!iso)return '';
+    var d=new Date(iso); if(isNaN(d.getTime()))return '';
+    return d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  }
+  function etapas655Html_(tent){
+    var ets=(tent&&Array.isArray(tent.etapas))?tent.etapas:[];
+    if(!ets.length)return '';
+    return '<ol class="auto655-etapas">'+ets.map(function(et){
+      return '<li class="'+(et.ok?'ok':'falha')+'"><span class="auto655-etapa-nome">'+esc(rotuloEtapa655_(et.etapa))+'</span>'+(et.quando?'<span class="auto655-etapa-quando">'+esc(quando655_(et.quando))+'</span>':'')+(et.detalhe?'<span class="auto655-detalhe">'+esc(et.detalhe)+'</span>':'')+'</li>';
+    }).join('')+'</ol>';
+  }
+  // 655: link discreto "mostrar log detalhado" junto ao aviso de
+  // falha (ideia da antiga "analise tecnica"): primeiro a
+  // explicacao simples (o que falhou, quando, o que fazer), depois
+  // a analise tecnica organizada. Ultimas tentativas em ordem
+  // cronologica reversa, sem JSON cru.
+  function origem655_(o){
+    var mapa={intervalo:'verificação automática (a cada 15 min)',madrugada:'verificação da madrugada',manual:'verificação manual'};
+    return mapa[o]||String(o||'—');
+  }
+  function duracao655_(t){
+    try{
+      var a=new Date(t.quando).getTime(),b=new Date(t.quandoFim||t.quando).getTime();
+      if(isNaN(a)||isNaN(b)||b<a)return '';
+      var s=Math.round((b-a)/1000);
+      if(s<60)return s+' s';
+      var m=Math.floor(s/60);
+      return m+' min '+('0'+(s%60)).slice(-2)+' s';
+    }catch(e){return '';}
+  }
+  function resultado655_(t){
+    if(t.ok)return 'Concluiu a troca para a v'+(t.para||'')+'.';
+    var ets=Array.isArray(t.etapas)?t.etapas:[];
+    var voltaFalhou=false,voltou=false,trocou=false;
+    ets.forEach(function(e){
+      if(e.etapa==='volta'||e.etapa==='volta-atualizador'){if(e.ok)voltou=true;else voltaFalhou=true;}
+      if((e.etapa==='troca-direta'||e.etapa==='troca-atualizador'||e.etapa==='troca')&&e.ok)trocou=true;
+    });
+    if(voltou)return 'Voltou para a versão anterior (v'+(t.de||'')+'); nada mudou.';
+    if(trocou&&voltaFalhou)return 'A volta automática não concluiu. Toque em "Voltar para a versão anterior" ou em Atualizar agora.';
+    return 'Permaneceu na versão atual (v'+(t.de||'')+'); nada foi alterado.';
+  }
+  function etapaParou655_(t){
+    var ets=Array.isArray(t.etapas)?t.etapas:[];
+    for(var i=0;i<ets.length;i++){if(!ets[i].ok)return rotuloEtapa655_(ets[i].etapa);}
+    return ets.length?'— (todas as etapas concluíram)':'—';
+  }
+  function simples655_(t){
+    if(t.ok){
+      var etsOk=Array.isArray(t.etapas)?t.etapas:[];
+      var refreshPendente=etsOk.some(function(e){return e.etapa==='loader-refresh'&&!e.ok;});
+      return 'A atualização automática concluiu a troca para a v'+esc(t.para||'')+' em '+esc(quando655_(t.quando))+'.'+(refreshPendente?' O carregador ainda será regravado na próxima verificação automática.':' Nada a fazer.');
+    }
+    return 'A tentativa de '+esc(quando655_(t.quando))+' não concluiu: <b>'+esc(t.motivoSimples||'a atualização automática não concluiu')+'</b>. Sua versão atual continua funcionando. <b>O que fazer:</b> toque em Atualizar agora para aplicar a versão nova, ou deixe a chavinha ligada — ele tenta de novo em até 15 minutos e também de madrugada. Se continuar falhando, envie um print desta análise técnica ao mantenedor.';
+  }
+  function tentativa655Html_(t){
+    var dur=duracao655_(t);
+    return '<div class="auto655-tent"><div class="auto655-linha"><span class="sec-badge '+(t.ok?'ok':'risco')+'">'+(t.ok?'Concluiu':'Não concluiu')+'</span><span>'+esc(quando655_(t.quando))+(t.de&&t.para?(' · v'+esc(t.de)+' → v'+esc(t.para)):'')+'</span></div>'+
+      '<p class="auto655-simples">'+simples655_(t)+'</p>'+
+      '<div class="auto655-tec"><div class="auto655-tec-h">Análise técnica</div>'+
+      '<div class="auto655-fato"><b>Etapa em que parou</b><span>'+esc(etapaParou655_(t))+'</span></div>'+
+      '<div class="auto655-fato"><b>Motivo interno</b><span>'+esc(t.motivo||'—')+'</span></div>'+
+      '<div class="auto655-fato"><b>Resultado</b><span>'+esc(resultado655_(t))+'</span></div>'+
+      '<div class="auto655-fato"><b>Origem</b><span>'+esc(origem655_(t.origem))+'</span></div>'+
+      (dur?'<div class="auto655-fato"><b>Duração</b><span>'+esc(dur)+'</span></div>':'')+
+      etapas655Html_(t)+'</div></div>';
+  }
+  function logDetalhado655_(r){
+    var hist=(r&&Array.isArray(r.auto655Historico))?r.auto655Historico.slice():[];
+    if(!hist.length)return '';
+    hist.sort(function(a,b){return String(b.quando||'').localeCompare(String(a.quando||''));});
+    var cls=hist[0].ok?'ok':'risco';
+    return '<div class="auto655-logwrap"><details class="auto655-log"><summary><span class="auto655-link mostrar">mostrar log detalhado</span><span class="auto655-link ocultar">ocultar log detalhado</span></summary>'+
+      '<div class="sec-card auto655-card '+cls+'"><div class="sec-head"><span class="sec-dot '+cls+'"></span><b>Tentativas de atualização automática</b><span class="sec-badge '+cls+'">'+(hist.length===1?'1 tentativa':hist.length+' tentativas')+'</span></div>'+
+      hist.map(tentativa655Html_).join('')+'</div></details></div>';
+  }
   function renderUpdatesTab561_(r){
     const sec=$('updatesSection');if(!sec||!r)return;
       // 612: render com _verificando612 mostra o instalado sem
@@ -12336,6 +12837,7 @@ function renderUpgradeAlert633_(r,manual633){
         // a 495 o inseriu só no render legado (upgradeBody).
         (r._minimo612?'':cartaoAutoUpdate508_(r))+ // 603: chavinha sempre visível (612: fora so no minimo, sem estado lido)
         (r.auto600Falha?'<p class="upd-note upd-falha636">A atualização automática não concluiu: '+esc(r.auto600Falha.motivoSimples||'')+'. Sua versão atual continua funcionando; toque em Atualizar agora para aplicar, ou deixe a chavinha ligada: ele tenta de novo em até 15 minutos e também de madrugada.</p>':'')+
+        (r._minimo612?'':logDetalhado655_(r))+
         (r._verificando612?'<p class="upd-note" id="updVerificando612">Verificando se há versão nova…</p>':'')+
 
         (nova?(r.notes?'<div class="upd-notes-h">O que há de novo na v'+esc(r.latest||'')+'</div><ul class="upd-notes-list">'+String(r.notes).split(/\n+|;\s+/).map(function(l){return l.replace(/^[\s\-•·]+/,'').trim()}).filter(Boolean).map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':'<div id="updNovidades561">'+blocoNovidades509_(r.latest,'O que há de novo na')+'</div>'):'<div id="updNovidades561">'+blocoNovidades509_(r.current,'Novidades da')+'</div>')+
@@ -14134,6 +14636,7 @@ function renderUpgradeAlert633_(r,manual633){
     // 195: leitura viva completa confirma os snapshots dos modais;
     // modais abertos são repintados com os dados novos.
     if(!data._precomputado)state.aaveHistoryDirty=false;
+    try{agendarPrefetchBench_()}catch(ePref){}
     {const hm195=$('aaveHistoryModal');if(hm195&&hm195.classList.contains('open'))renderAaveHistory(true);const cm195=$('cashModal');if(cm195&&cm195.classList.contains('open'))updateCashModal();const sm195=$('specialModal');if(sm195&&sm195.classList.contains('open')){const st195=$('specialTotal');if(st195)st195.textContent=money(specialTotalUsd());updateSpecialPreview()}}
     // Perf (183): payload precomputado pinta na hora, mas nunca e o
     // final: selo visivel e leitura viva logo atras.

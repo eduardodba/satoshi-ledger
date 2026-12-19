@@ -62,7 +62,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.42',
+  VERSION: '4.6.43',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -7082,6 +7082,9 @@ function aquecerDashboard(manual) {
     // proxima abertura real.
     _aquecimentoSemNotif = true;
     try { getDashboardData(true); } finally { _aquecimentoSemNotif = false; }
+    // Comparativo: aquece o cache da simulacao junto (sem gatilho novo),
+    // para entrar na Performance ja cair no caminho quente.
+    try { benchAquecer_(); } catch (eBenchWarm) {}
     var dur = Date.now() - t0;
     // 591: registra a execucao tambem na planilha (Execucoes), para o
     // status refletir a ultima execucao real mesmo se a escrita de
@@ -8764,6 +8767,8 @@ function recordDailySnapshot_() {
     try { preenchidos = preencherBuracosDiarios_(ss, 30); } catch (eBackfill) {}
 
     rebuildRecentDailyUnlocked_(ss, 60);
+    // BENCH: coleta diária leve das séries de comparação (idempotente).
+    try { benchAtualizarDiario(); } catch (eBench) { console.warn('Benchmarks: ' + eBench.message); }
     SpreadsheetApp.flush();
     return { success: true, date: today, diasPreenchidos: preenchidos,
       message: 'Histórico diário registrado' + (preenchidos ? ' (' + plural_(preenchidos, 'dia faltante preenchido', 'dias faltantes preenchidos') + ')' : '') + '.' };
@@ -13751,6 +13756,7 @@ function verificarUpgrade(force) {
         cached218.autoUpdate600 = a600c.ultimo;
         var ffC636 = faixaFalha636_(!!cached218.updateAvailable, cached218.latest);
         cached218.auto600Falha = ffC636.auto600Falha;
+        cached218.auto655Historico = lerAuto600_().historico655 || [];
         cached218.faixaFalha636 = ffC636.faixaFalha636;
         if (a600c.hasRollback) { cached218.hasRollback = true; cached218.rollbackVersion = a600c.rollbackVersion; }
         var h495c = hostedUpgrade495_(manHit612, migHit612);
@@ -13829,6 +13835,7 @@ function verificarUpgrade(force) {
     updaterUrl: rb230.updaterUrl,
     autoRollback600: a600612.hasRollback,
     autoUpdate600: a600612.ultimo,
+    auto655Historico: a600612.historico655 || [],
     auto600Falha: faixaFalha636_(compararVersoes_(latest, atual) > 0, latest).auto600Falha,
     faixaFalha636: faixaFalha636_(compararVersoes_(latest, atual) > 0, latest).faixaFalha636,
     hostedAvailable: h495.hostedAvailable,
@@ -13857,6 +13864,23 @@ function verificarUpgrade(force) {
 
 /** 495: migração standalone -> loader+biblioteca pelo atualizador hospedado. */
 var UPGRADE_HOSTED_URL_ = 'https://script.google.com/macros/s/AKfycbwblD1zvO68WxEz-QjV7A20F9ltPe8QyLVdPEkKPiAC51pzZrUddwM_DDpZZRNr-Q34qw/exec';
+// 655: transporte da troca automatica. O POST com o token do
+// dashboard para a implantacao USER_ACCESSING do atualizador nao
+// executa (a pagina de autorizacao responde no lugar do JSON:
+// o token e de outro projeto GCP). A troca automatica usa a
+// implantacao USER_DEPLOYING do atualizador, que recebe o token
+// do proprio projeto no corpo, valida e usa so para trocar o
+// pin aprovado deste projeto.
+var UPGRADE_TOKEN_URL_655 = '__UPGRADE_TOKEN_URL_655__';
+// 655: projeto de cota da Apps Script API para a troca direta.
+// Projetos de usuarios comuns usam o projeto padrao do Google,
+// onde a Apps Script API pode estar desativada (403
+// SERVICE_DISABLED) — era o que derrubava a troca direta. Com o
+// cabecalho X-Goog-User-Project apontando para o projeto do
+// mantenedor (API ligada, cota liberada para usuarios), a troca
+// direta conclui com o token do proprio usuario, que so acessa
+// o projeto dele. O build substitui o placeholder.
+var UPGRADE_QUOTA_PROJECT_655 = '__UPGRADE_QUOTA_PROJECT_655__';
 function parseManifesto612_(texto) {
   try {
     var m = JSON.parse(texto);
@@ -14139,6 +14163,52 @@ function setAutoUpdate508(enabled) {
 var AUTO600_HANDLER_ = 'atualizarAutomaticoNoturno600';
 var AUTO600_PREV_PROP_ = 'AUTO600_PREV';
 var AUTO600_ULTIMO_PROP_ = 'AUTO600_ULTIMO';
+var AUTO655_LOG_PROP_ = 'AUTO655_LOG';
+
+/** 655: detalhe tecnico seguro para o registro (sem token). */
+function detalhe655_(v) {
+  var t = String((v && v.message) || v || '');
+  t = t.replace(/ya29\.[A-Za-z0-9_\-]+/g, '[token]').replace(/Bearer\s+\S+/gi, 'Bearer [token]');
+  return t.slice(0, 300);
+}
+
+/** 655: abre o registro detalhado de uma tentativa automatica. */
+function iniciarTentativa655_(origem, de, para) {
+  return { quando: new Date().toISOString(), origem: String(origem || ''), de: String(de || ''), para: String(para || ''), etapas: [], ok: null, motivo: '', motivoSimples: '' };
+}
+
+/** 655: anota uma etapa da tentativa (nome, resultado, detalhe). */
+function etapa655_(tent, etapa, ok, detalhe) {
+  if (!tent) return;
+  tent.etapas.push({ etapa: String(etapa || ''), ok: ok === true, detalhe: detalhe655_(detalhe), quando: new Date().toISOString() });
+}
+
+/** 655: fecha a tentativa no historico (ultimas 12) e no AUTO600_ULTIMO. */
+function concluirTentativa655_(tent, ok, motivo) {
+  if (!tent) return;
+  tent.ok = ok === true;
+  tent.motivo = detalhe655_(motivo);
+  tent.motivoSimples = tent.ok ? '' : motivoSimples600_636_(tent.motivo);
+  tent.quandoFim = new Date().toISOString();
+  try {
+    var raw = props_().getProperty(AUTO655_LOG_PROP_);
+    var lista = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(lista)) lista = [];
+    lista.push(tent);
+    if (lista.length > 12) lista = lista.slice(lista.length - 12);
+    props_().setProperty(AUTO655_LOG_PROP_, JSON.stringify(lista));
+  } catch (eLog655) {}
+  registrarAuto600_({ ok: tent.ok, de: tent.de, para: tent.para, quando: tent.quandoFim, motivo: tent.motivo, origem: tent.origem });
+}
+
+/** 655: historico de tentativas para a aba Atualizacoes. */
+function historicoAuto655_() {
+  try {
+    var raw = props_().getProperty(AUTO655_LOG_PROP_);
+    var lista = raw ? JSON.parse(raw) : [];
+    return Array.isArray(lista) ? lista.slice().reverse() : [];
+  } catch (eH655) { return []; }
+}
 
 var AUTO640_HANDLER_ = 'verificarAtualizacao640';
 var AUTO640_INTERVALO_MIN_ = 15;
@@ -14170,7 +14240,7 @@ function garantirGatilhoNoturno600_() {
 }
 
 function lerAuto600_() {
-  var out = { hasRollback: false, rollbackVersion: '', ultimo: null, falha: null };
+  var out = { hasRollback: false, rollbackVersion: '', ultimo: null, falha: null, historico655: historicoAuto655_() };
   try {
     var prevRaw = props_().getProperty(AUTO600_PREV_PROP_);
     var ultRaw = props_().getProperty(AUTO600_ULTIMO_PROP_);
@@ -14210,7 +14280,15 @@ function motivoSimples600_636_(motivo) {
   if (m.indexOf('sem-autorizacao') >= 0 || /respondeu 403|api-403/.test(m)) return 'falta autorizar o atualizador uma vez';
   // 653: loader de geração anterior recusado pelo atualizador — o
   // toque manual resolve (ele regrava o loader); nunca o genérico.
+  if (m.indexOf('loader-refresh') >= 0) return 'a versão subiu, mas o carregador não foi regravado; ele tenta de novo sozinho';
   if (m.indexOf('loader-divergente') >= 0) return 'toque em Atualizar agora para concluir esta atualização';
+  // 655: motivos internos antes sem traducao (caíam no generico).
+  if (/conferencia|conferência/i.test(m)) return 'a versão nova não confirmou a abertura';
+  if (m.indexOf('acesso-mudou') >= 0) return 'a troca foi desfeita para manter o acesso do dashboard como estava';
+  if (/429|RESOURCE_EXHAUSTED|quota/i.test(m)) return 'o Google limitou as tentativas por enquanto; ele tenta de novo sozinho';
+  if (/insufficient|PERMISSION_DENIED|sem-permissao|permissão/i.test(m)) return 'falta uma permissão do Google neste projeto; toque em Atualizar agora para autorizar';
+  if (/token-invalido|sem-token|token-expirado/i.test(m)) return 'a autorização da atualização automática expirou; toque em Atualizar agora uma vez';
+  if (m.indexOf('sem-rollback') >= 0) return 'não consegui desfazer a troca; toque em Atualizar agora para concluir';
   return 'a atualização automática não concluiu';
 }
 
@@ -14471,8 +14549,33 @@ function conferirSaudeViaVersao636_(versaoEsperada) {
  * e volta automatica do lado dele.
  */
 function trocarViaAtualizador637_(scriptId, dePin, rollback637) {
+  // 655: primeiro o transporte por token (implantacao
+  // USER_DEPLOYING do atualizador); o POST USER_ACCESSING antigo
+  // fica como segunda tentativa para projetos ja autorizados.
   var depHint637 = '';
   try { depHint637 = String(props_().getProperty(SL_DEPLOYMENT_PROP_636) || ''); } catch (eH637) {}
+  var erros655 = [];
+  if (typeof UPGRADE_TOKEN_URL_655 !== 'undefined' && UPGRADE_TOKEN_URL_655 && UPGRADE_TOKEN_URL_655.indexOf('__UPGRADE') !== 0) {
+    try {
+      var resp655 = UrlFetchApp.fetch(UPGRADE_TOKEN_URL_655 + '?mode=autoSwapToken655', {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify({ scriptId: scriptId, deploymentId: depHint637, dePin: dePin, rollback: rollback637 === true, token: ScriptApp.getOAuthToken() }),
+        muteHttpExceptions: true
+      });
+      var code655 = resp655.getResponseCode();
+      var j655 = null;
+      try { j655 = JSON.parse(resp655.getContentText()); } catch (eJ655) {}
+      if (code655 >= 200 && code655 < 300 && j655) {
+        if (!j655.ok) throw new Error(String(j655.motivo || 'atualizador recusou a troca'));
+        return j655;
+      }
+      erros655.push('transporte-token respondeu ' + code655);
+    } catch (eT655) {
+      if (eT655 && eT655.message && String(eT655.message).indexOf('transporte-token') !== 0 && String(eT655.message).indexOf('atualizador recusou') !== 0) throw eT655;
+      erros655.push(detalhe655_(eT655));
+    }
+  }
   var resp637 = UrlFetchApp.fetch(UPGRADE_HOSTED_URL_ + '?mode=autoSwap636', {
     method: 'post',
     contentType: 'application/json',
@@ -14483,7 +14586,7 @@ function trocarViaAtualizador637_(scriptId, dePin, rollback637) {
   var code637 = resp637.getResponseCode();
   var j637 = null;
   try { j637 = JSON.parse(resp637.getContentText()); } catch (eJ637) {}
-  if (code637 < 200 || code637 >= 300 || !j637) throw new Error('atualizador respondeu ' + code637);
+  if (code637 < 200 || code637 >= 300 || !j637) throw new Error('atualizador respondeu ' + code637 + (erros655.length ? ' (' + erros655.join('; ') + ')' : ''));
   if (!j637.ok) throw new Error(String(j637.motivo || 'atualizador recusou a troca'));
   return j637;
 }
@@ -14543,13 +14646,19 @@ function atualizarLoader653_(m653, man653) {
     } catch (e653a) {}
     var lock653 = LockService.getScriptLock();
     if (!lock653.tryLock(10000)) return { ok: false, motivo: 'ocupado' };
+    // 655: a regravacao do carregador tambem entra no registro
+    // detalhado (antes so o AUTO600_ULTIMO sabia dela).
+    var tent653 = iniciarTentativa655_('intervalo', APP.VERSION, String(man653.version));
+    etapa655_(tent653, 'loader', true, 'carregador de geracao anterior');
     try {
       var r653b = trocarViaAtualizador637_(scriptId653, m653.pin, false);
       if (r653b.deploymentId) { try { props_().setProperty(SL_DEPLOYMENT_PROP_636, String(r653b.deploymentId)); } catch (e653b) {} }
-      registrarAuto600_({ ok: true, de: APP.VERSION, para: String(man653.version), quando: new Date().toISOString(), motivo: 'loader-atualizado', origem: 'intervalo' });
+      etapa655_(tent653, 'loader-refresh', true, 'carregador regravado na geracao atual');
+      concluirTentativa655_(tent653, true, 'loader-atualizado');
       return { ok: true, motivo: 'loader-atualizado' };
     } catch (e653c) {
-      registrarAuto600_({ ok: false, de: APP.VERSION, para: String(man653.version), quando: new Date().toISOString(), motivo: 'loader-refresh-falhou: ' + String(e653c && e653c.message || e653c), origem: 'intervalo' });
+      etapa655_(tent653, 'loader-refresh', false, e653c);
+      concluirTentativa655_(tent653, false, 'loader-refresh-falhou: ' + detalhe655_(e653c));
       return { ok: false, motivo: 'loader-refresh-falhou' };
     } finally { try { lock653.releaseLock(); } catch (e653d) {} }
   } catch (e653e) {
@@ -14560,27 +14669,32 @@ function atualizarLoader653_(m653, man653) {
 function executarAtualizacaoAutomatica640_(origem640) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return { ok: false, motivo: 'ocupado' };
+  var tent655 = null;
   try {
     if (!autoUpdate508_()) return { ok: false, motivo: 'desligado' };
     var m562 = migrado562_();
     if (!m562.migrado) return { ok: false, motivo: 'classico' };
     var man = manifestoUpgrade495_();
     if (!man || !man.version) {
-      // 636: toda falha da madrugada fica registrada (a faixa da
-      // proxima abertura mostra o motivo simples).
-      registrarAuto600_({ ok: false, de: APP.VERSION, para: '', quando: new Date().toISOString(), motivo: 'sem-manifesto', origem: origem640 });
+      tent655 = iniciarTentativa655_(origem640, APP.VERSION, '');
+      etapa655_(tent655, 'manifesto', false, 'sem-manifesto');
+      concluirTentativa655_(tent655, false, 'sem-manifesto');
       return { ok: false, motivo: 'sem-manifesto' };
     }
     if (compararVersoes_(String(man.version), APP.VERSION) <= 0) return { ok: true, motivo: 'atualizado' };
     var pinAlvo = Number(man.libraryVersion || 0);
     if (!pinAlvo || pinAlvo <= m562.pin) return { ok: true, motivo: 'atualizado' };
+    tent655 = iniciarTentativa655_(origem640, APP.VERSION, String(man.version));
+    etapa655_(tent655, 'manifesto', true, 'versao nova ' + String(man.version) + ' (pin ' + pinAlvo + ')');
     var scriptId = (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.scriptId) ? String(SL_CTX.scriptId) : ScriptApp.getScriptId();
     if (!scriptId) {
-      registrarAuto600_({ ok: false, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: 'sem-implantacao', origem: origem640 });
+      etapa655_(tent655, 'implantacao', false, 'sem-implantacao');
+      concluirTentativa655_(tent655, false, 'sem-implantacao');
       return { ok: false, motivo: 'sem-implantacao' };
     }
-    try { backupDiario_(); } catch (eBk600) {
-      registrarAuto600_({ ok: false, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: 'backup-falhou: ' + String(eBk600 && eBk600.message || eBk600), origem: origem640 });
+    try { backupDiario_(); etapa655_(tent655, 'backup', true, 'backup de seguranca concluido'); } catch (eBk600) {
+      etapa655_(tent655, 'backup', false, eBk600);
+      concluirTentativa655_(tent655, false, 'backup-falhou: ' + detalhe655_(eBk600));
       return { ok: false, motivo: 'backup-falhou' };
     }
     var troca = null;
@@ -14592,40 +14706,64 @@ function executarAtualizacaoAutomatica640_(origem640) {
       var divergente653 = loaderDivergente653_(scriptId, man);
       var fezViaAtualizador653 = false;
       if (divergente653) {
+        etapa655_(tent655, 'loader', true, 'loader de geracao anterior; troca pelo atualizador');
         try {
           var r653 = trocarViaAtualizador637_(scriptId, m562.pin, false);
           viaAtualizador637 = true;
           fezViaAtualizador653 = true;
           troca = { versaoAnterior: Number(r653.versaoAnterior || 0), deploymentId: String(r653.deploymentId || '') };
           if (troca.deploymentId) { try { props_().setProperty(SL_DEPLOYMENT_PROP_636, troca.deploymentId); } catch (eP653) {} }
+          etapa655_(tent655, 'troca-atualizador', true, 'pin ' + m562.pin + ' -> ' + pinAlvo);
         } catch (e653) {
-          // Atualizador indisponível: a versão sobe pela troca
-          // direta e o loader é atualizado nas próximas
-          // verificações (refresh 653) — versão nova primeiro.
+          etapa655_(tent655, 'troca-atualizador', false, e653);
           fezViaAtualizador653 = false;
         }
       }
       if (!fezViaAtualizador653) {
         try {
           troca = trocarPin600_(scriptId, '', pinAlvo);
+          etapa655_(tent655, 'troca-direta', true, 'pin ' + m562.pin + ' -> ' + pinAlvo);
         } catch (eDir637) {
-          // 637: API desativada no projeto do usuario nao e o fim da
-          // madrugada — o atualizador hospedado faz a troca.
-          if (!(eDir637 && eDir637.apiDesativada636) && !erroApiDesativada636_(eDir637)) throw eDir637;
+          // 655: QUALQUER falha da troca direta cai para o
+          // atualizador hospedado (antes so a API desativada
+          // caia; um 403/400/429 direto virava falha definitiva
+          // com texto generico, sem nunca tentar o outro caminho).
+          etapa655_(tent655, 'troca-direta', false, eDir637);
           var r637 = trocarViaAtualizador637_(scriptId, m562.pin, false);
           viaAtualizador637 = true;
           troca = { versaoAnterior: Number(r637.versaoAnterior || 0), deploymentId: String(r637.deploymentId || '') };
           if (troca.deploymentId) { try { props_().setProperty(SL_DEPLOYMENT_PROP_636, troca.deploymentId); } catch (eP637) {} }
+          etapa655_(tent655, 'troca-atualizador', true, 'pin ' + m562.pin + ' -> ' + pinAlvo);
         }
       }
-      if (!conferirSaude600_(scriptId, pinAlvo, String(man.version))) throw new Error('A conferência pós-atualização não confirmou a versão nova.');
-    } catch (eT600) {
-      var rollbackOk636 = false;
-      try { trocarPin600_(scriptId, '', m562.pin); rollbackOk636 = true; } catch (eRb600) {}
-      if (!rollbackOk636) {
-        try { trocarViaAtualizador637_(scriptId, pinAlvo, true); rollbackOk636 = true; } catch (eRb637) {}
+      if (!conferirSaude600_(scriptId, pinAlvo, String(man.version))) {
+        etapa655_(tent655, 'conferencia', false, 'versao nova nao confirmou a abertura');
+        throw new Error('A conferência pós-atualização não confirmou a versão nova.');
       }
-      registrarAuto600_({ ok: false, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: 'revertido: ' + String(eT600 && eT600.message || eT600), origem: origem640 });
+      etapa655_(tent655, 'conferencia', true, 'versao ' + String(man.version) + ' confirmada');
+      // 655: subiu pela troca direta com loader de geracao
+      // anterior — a troca direta so muda o pin e o corpo do
+      // loader continua antigo (handlers novos sem stub, classe
+      // do 652). Regravar o carregador agora, na mesma
+      // tentativa; se o transporte falhar, a versao ja subiu e
+      // a proxima verificacao tenta de novo (atualizarLoader653_).
+      if (divergente653 && !fezViaAtualizador653) {
+        try {
+          var rRef655 = trocarViaAtualizador637_(scriptId, pinAlvo, false);
+          if (rRef655 && rRef655.deploymentId) { try { props_().setProperty(SL_DEPLOYMENT_PROP_636, String(rRef655.deploymentId)); } catch (ePRef655) {} }
+          etapa655_(tent655, 'loader-refresh', true, 'carregador regravado na geracao atual');
+        } catch (eRef655) {
+          etapa655_(tent655, 'loader-refresh', false, eRef655);
+        }
+      }
+    } catch (eT600) {
+      etapa655_(tent655, 'troca', false, eT600);
+      var rollbackOk636 = false;
+      try { trocarPin600_(scriptId, '', m562.pin); rollbackOk636 = true; etapa655_(tent655, 'volta', true, 'volta direta para o pin ' + m562.pin); } catch (eRb600) { etapa655_(tent655, 'volta', false, eRb600); }
+      if (!rollbackOk636) {
+        try { trocarViaAtualizador637_(scriptId, pinAlvo, true); rollbackOk636 = true; etapa655_(tent655, 'volta-atualizador', true, 'volta pelo atualizador'); } catch (eRb637) { etapa655_(tent655, 'volta-atualizador', false, eRb637); }
+      }
+      concluirTentativa655_(tent655, false, 'revertido: ' + detalhe655_(eT600));
       return { ok: false, motivo: 'revertido' };
     }
     try {
@@ -14633,7 +14771,7 @@ function executarAtualizacaoAutomatica640_(origem640) {
       props_().deleteProperty('UPGRADE_SNOOZE_UNTIL'); props_().deleteProperty('UPGRADE_SNOOZE_VERSION'); props_().deleteProperty('UPGRADE_SNOOZE_PIN');
       props_().deleteProperty('sl_auto_falha_adiada_636');
     } catch (eP600) {}
-    registrarAuto600_({ ok: true, de: APP.VERSION, para: String(man.version), quando: new Date().toISOString(), motivo: viaAtualizador637 ? 'via-atualizador' : '', origem: origem640 });
+    concluirTentativa655_(tent655, true, viaAtualizador637 ? 'via-atualizador' : 'via-direta');
     try { CacheService.getScriptCache().remove(chaveCache597_('upgrade_check_218_' + APP.VERSION)); } catch (eCC600) {}
     return { ok: true, de: APP.VERSION, para: String(man.version) };
   } finally { try { lock.releaseLock(); } catch (eF600) {} }
@@ -14649,7 +14787,7 @@ function desfazerAutoUpdate600() {
   try {
     trocarPin600_(scriptId, '', Number(prev.dePin));
   } catch (eDir637) {
-    if (!(eDir637 && eDir637.apiDesativada636) && !erroApiDesativada636_(eDir637)) throw eDir637;
+    // 655: qualquer falha direta tenta o atualizador.
     trocarViaAtualizador637_(scriptId, Number(prev.paraPin || 0), true);
   }
   if (!conferirSaude600_(scriptId, Number(prev.dePin), String(prev.deVersao || ''))) throw new Error('A volta para a versão anterior não foi confirmada; tente de novo em instantes.');
@@ -14687,6 +14825,9 @@ function scriptApiRequest222_(method, path, payload) {
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
     muteHttpExceptions: true
   };
+  // 655: cota da Apps Script API no projeto do mantenedor (o
+  // projeto padrao do usuario pode estar com a API desativada).
+  if (typeof UPGRADE_QUOTA_PROJECT_655 !== 'undefined' && UPGRADE_QUOTA_PROJECT_655 && UPGRADE_QUOTA_PROJECT_655.indexOf('__UPGRADE') !== 0) req.headers['X-Goog-User-Project'] = UPGRADE_QUOTA_PROJECT_655;
   if (payload !== undefined) req.payload = JSON.stringify(payload);
   return req;
 }
@@ -16190,4 +16331,688 @@ function validarBackup(dia, fileId) {
     problems: problemas, warnings: avisos
   };
   return { ok: problemas.length === 0, html: html, report: report };
+}
+
+/* =====================================================================
+ * BENCH: comparativo "e se os aportes tivessem ido
+ * para CDI / Ibovespa / IPCA / IFIX / S&P 500".
+ * Séries guardadas na aba oculta "Benchmarks" da própria planilha.
+ * Fontes gratuitas verificadas ao vivo (2026-12-19):
+ *  - CDI diário: Banco Central SGS série 12 (% a.d., dias úteis)
+ *  - IPCA mensal: Banco Central SGS série 433 (% mês)
+ *  - PTAX venda diária: Banco Central SGS série 1 (mesma PTAX do fiscal)
+ *  - Ibovespa: Yahoo Finance ^BVSP (índice de retorno total, B3)
+ *  - IFIX: Yahoo Finance XFIX11.SA (ETF que reinveste os rendimentos e
+ *    acompanha o IFIX; o índice em si não tem histórico público gratuito)
+ *  - S&P 500: Yahoo Finance ^GSPC (preço, sem dividendos)
+ * Yahoo é fonte não oficial: coleta 1x/dia com cache durável na planilha;
+ * em falha, serve a última série boa (nunca quebra o dashboard).
+ * ===================================================================== */
+var BENCH_SHEET_ = 'Benchmarks';
+var BENCH_HEADERS_ = ['Data', 'CDI % a.d.', 'Ibovespa', 'IFIX (XFIX11)', 'S&P 500', 'PTAX venda'];
+var BENCH_UA_ = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36';
+
+function benchSheet_(ss) {
+  var sh = ss.getSheetByName(BENCH_SHEET_);
+  if (!sh) {
+    sh = ss.insertSheet(BENCH_SHEET_);
+    sh.getRange(1, 1, 1, BENCH_HEADERS_.length).setValues([BENCH_HEADERS_]);
+    sh.getRange(1, 8, 1, 2).setValues([['Mês IPCA', 'IPCA % mês']]);
+    sh.setFrozenRows(1);
+    try { sh.hideSheet(); } catch (e) {}
+  }
+  return sh;
+}
+
+function benchFmtSgs_(iso) { return iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4); }
+
+/** SGS do Banco Central em janelas de até 9 anos (limite diário: 10 anos). */
+function benchSgs_(serie, iniIso, fimIso) {
+  var out = {};
+  var ini = fromIsoDate_(iniIso), fim = fromIsoDate_(fimIso);
+  var cursor = new Date(ini.getTime());
+  var voltas = 0;
+  while (cursor.getTime() <= fim.getTime() && voltas < 6) {
+    voltas++;
+    var blocoFim = new Date(Math.min(fim.getTime(), cursor.getTime() + 9 * 365.25 * 86400000));
+    var url = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.' + serie + '/dados?formato=json'
+      + '&dataInicial=' + benchFmtSgs_(toIsoDate_(cursor)) + '&dataFinal=' + benchFmtSgs_(toIsoDate_(blocoFim));
+    var dados;
+    try { dados = fetchJson_(url, { timeoutSeconds: 20 }); }
+    catch (eSgs) {
+      // SGS responde 404 quando a janela não tem nenhum ponto (ex.: IPCA
+      // mensal numa janela curta de dezembro) — janela vazia, não erro.
+      if (String(eSgs.message).indexOf('HTTP 404') >= 0) dados = [];
+      else throw eSgs;
+    }
+    (dados || []).forEach(function (r) {
+      var p = String(r.data || '').split('/');
+      if (p.length !== 3) return;
+      var iso = p[2] + '-' + p[1] + '-' + p[0];
+      var v = Number(String(r.valor).replace(',', '.'));
+      if (isFinite(v)) out[iso] = v;
+    });
+    cursor = new Date(blocoFim.getTime() + 86400000);
+  }
+  return out;
+}
+
+/** Yahoo Finance chart API (fechamentos diários). query2 como reserva. */
+function benchYahoo_(ticker, iniIso, fimIso) {
+  var p1 = Math.floor(fromIsoDate_(iniIso).getTime() / 1000) - 86400;
+  var p2 = Math.floor(fromIsoDate_(fimIso).getTime() / 1000) + 172800;
+  var hosts = ['query1', 'query2'];
+  var ultimoErro = null;
+  for (var h = 0; h < hosts.length; h++) {
+    try {
+      var url = 'https://' + hosts[h] + '.finance.yahoo.com/v8/finance/chart/' + ticker
+        + '?period1=' + p1 + '&period2=' + p2 + '&interval=1d';
+      var resp = UrlFetchApp.fetch(url, {
+        muteHttpExceptions: true, followRedirects: true, timeoutSeconds: 20,
+        headers: { 'User-Agent': BENCH_UA_, 'Accept': 'application/json' }
+      });
+      var status = resp.getResponseCode();
+      if (status < 200 || status >= 300) throw new Error('HTTP ' + status);
+      var json = JSON.parse(resp.getContentText());
+      var res = json && json.chart && json.chart.result && json.chart.result[0];
+      if (!res || !res.timestamp) throw new Error('sem série');
+      var closes = (res.indicators && res.indicators.quote && res.indicators.quote[0] && res.indicators.quote[0].close) || [];
+      var out = {};
+      res.timestamp.forEach(function (ts, i) {
+        var c = Number(closes[i]);
+        if (c > 0) out[isoUtc_(Number(ts) * 1000)] = c;
+      });
+      if (!Object.keys(out).length) throw new Error('série vazia');
+      return out;
+    } catch (e) { ultimoErro = e; }
+  }
+  throw new Error('Yahoo ' + ticker + ': ' + (ultimoErro ? ultimoErro.message : 'falhou'));
+}
+
+function benchLerMapa_(sh) {
+  var mapa = {};
+  if (sh.getLastRow() < 2) return mapa;
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues();
+  vals.forEach(function (r) {
+    if (!r[0]) return;
+    mapa[toIsoDate_(r[0])] = {
+      cdi: r[1] === '' ? null : Number(r[1]),
+      ibov: r[2] === '' ? null : Number(r[2]),
+      ifix: r[3] === '' ? null : Number(r[3]),
+      spx: r[4] === '' ? null : Number(r[4]),
+      ptax: r[5] === '' ? null : Number(r[5])
+    };
+  });
+  return mapa;
+}
+
+/** Últimas datas por série (leitura leve das 8 colunas da aba). */
+function benchUltimasDatas_(sh) {
+  var out = { linhas: 0, primeira: null, ultima: null, porSerie: { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }, ipcaUltimoMes: null };
+  if (!sh || sh.getLastRow() < 2) return out;
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues();
+  var campos = ['cdi', 'ibov', 'ifix', 'spx', 'ptax'];
+  vals.forEach(function (r) {
+    if (!r[0]) return;
+    var iso = toIsoDate_(r[0]);
+    out.linhas++;
+    if (!out.primeira || iso < out.primeira) out.primeira = iso;
+    if (!out.ultima || iso > out.ultima) out.ultima = iso;
+    campos.forEach(function (c, i) {
+      var v = r[i + 1];
+      if (v !== '' && v !== null && v !== undefined && isFinite(Number(v))) {
+        if (!out.porSerie[c] || iso > out.porSerie[c]) out.porSerie[c] = iso;
+      }
+    });
+    var ym = r[7] instanceof Date ? toIsoDate_(r[7]).slice(0, 7) : String(r[7] || '').slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(ym) && r[8] !== '' && r[8] !== null) {
+      if (!out.ipcaUltimoMes || ym > out.ipcaUltimoMes) out.ipcaUltimoMes = ym;
+    }
+  });
+  return out;
+}
+
+function benchLinhaDe_(iso, m) {
+  return [fromIsoDate_(iso),
+    m.cdi === null || m.cdi === undefined ? '' : m.cdi,
+    m.ibov === null || m.ibov === undefined ? '' : m.ibov,
+    m.ifix === null || m.ifix === undefined ? '' : m.ifix,
+    m.spx === null || m.spx === undefined ? '' : m.spx,
+    m.ptax === null || m.ptax === undefined ? '' : m.ptax];
+}
+
+/**
+ * Grava SOMENTE o bloco afetado pela janela [iniIso, fimIso]: lê as datas
+ * existentes, funde os valores novos a partir da primeira linha da janela
+ * e reescreve esse bloco final (na coleta diária são ~5-10 linhas; nunca a
+ * aba inteira). Datas fora da janela não são tocadas.
+ */
+function benchGravarJanela_(sh, janela, iniIso, fimIso) {
+  var datasJanela = Object.keys(janela).filter(function (iso) { return iso >= iniIso && iso <= fimIso; }).sort();
+  if (!datasJanela.length) return { gravadas: 0, novas: 0 };
+  var lastRow = sh.getLastRow();
+  var existentes = [];
+  if (lastRow >= 2) {
+    sh.getRange(2, 1, lastRow - 1, 1).getValues().forEach(function (r) { if (r[0]) existentes.push(toIsoDate_(r[0])); });
+  }
+  var idxInicio = existentes.length;
+  for (var i = 0; i < existentes.length; i++) { if (existentes[i] >= iniIso) { idxInicio = i; break; } }
+  // valores atuais do bloco (da primeira linha da janela até o fim)
+  var blocoAtual = {};
+  if (idxInicio < existentes.length) {
+    var qtd = existentes.length - idxInicio;
+    sh.getRange(idxInicio + 2, 1, qtd, 6).getValues().forEach(function (r) {
+      if (!r[0]) return;
+      blocoAtual[toIsoDate_(r[0])] = {
+        cdi: r[1] === '' ? null : Number(r[1]), ibov: r[2] === '' ? null : Number(r[2]),
+        ifix: r[3] === '' ? null : Number(r[3]), spx: r[4] === '' ? null : Number(r[4]),
+        ptax: r[5] === '' ? null : Number(r[5])
+      };
+    });
+  }
+  var novas = 0;
+  datasJanela.forEach(function (iso) {
+    if (!blocoAtual[iso]) { blocoAtual[iso] = { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }; novas++; }
+    var novo = janela[iso];
+    ['cdi', 'ibov', 'ifix', 'spx', 'ptax'].forEach(function (c) {
+      if (novo[c] !== null && novo[c] !== undefined) blocoAtual[iso][c] = novo[c];
+    });
+  });
+  var datasBloco = Object.keys(blocoAtual).sort();
+  var linhas = datasBloco.map(function (iso) { return benchLinhaDe_(iso, blocoAtual[iso]); });
+  var linhaInicial = idxInicio + 2;
+  sh.getRange(linhaInicial, 1, linhas.length, 6).setValues(linhas);
+  sh.getRange(linhaInicial, 1, linhas.length, 1).setNumberFormat('yyyy-mm-dd');
+  return { gravadas: linhas.length, novas: novas };
+}
+
+/** IPCA: grava só o bloco de meses afetado (colunas H:I). */
+function benchGravarIpcaJanela_(sh, ipcaJanela) {
+  var mesesJanela = Object.keys(ipcaJanela).sort();
+  if (!mesesJanela.length) return { gravadas: 0, novas: 0 };
+  var ini = mesesJanela[0];
+  var lastRow = sh.getLastRow();
+  var existentes = [];
+  if (lastRow >= 2) {
+    sh.getRange(2, 8, lastRow - 1, 2).getValues().forEach(function (r) {
+      var ym = r[0] instanceof Date ? toIsoDate_(r[0]).slice(0, 7) : String(r[0] || '').slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(ym)) existentes.push({ ym: ym, v: r[1] === '' ? null : Number(r[1]) });
+    });
+  }
+  existentes.sort(function (a, b) { return a.ym < b.ym ? -1 : 1; });
+  var idxInicio = existentes.length;
+  for (var i = 0; i < existentes.length; i++) { if (existentes[i].ym >= ini) { idxInicio = i; break; } }
+  var bloco = {};
+  existentes.slice(idxInicio).forEach(function (e) { bloco[e.ym] = e.v; });
+  var novas = 0;
+  mesesJanela.forEach(function (ym) { if (!(ym in bloco)) novas++; bloco[ym] = ipcaJanela[ym]; });
+  var meses = Object.keys(bloco).sort();
+  var linhas = meses.map(function (ym) { return [ym, bloco[ym] === null || bloco[ym] === undefined ? '' : bloco[ym]]; });
+  sh.getRange(idxInicio + 2, 8, linhas.length, 2).setValues(linhas);
+  return { gravadas: linhas.length, novas: novas };
+}
+
+/**
+ * Coleta uma janela com isolamento por fonte: falha de uma fonte nunca
+ * impede as outras nem apaga a última série boa. Grava só o bloco da
+ * janela. Retorna o estado por fonte (ok/erro/última data).
+ */
+function benchSgsParse_(dados) {
+  var out = {};
+  (dados || []).forEach(function (r) {
+    var p = String(r.data || '').split('/');
+    if (p.length !== 3) return;
+    var iso = p[2] + '-' + p[1] + '-' + p[0];
+    var v = Number(String(r.valor).replace(',', '.'));
+    if (isFinite(v)) out[iso] = v;
+  });
+  return out;
+}
+
+function benchYahooParse_(json) {
+  var res = json && json.chart && json.chart.result && json.chart.result[0];
+  if (!res || !res.timestamp) throw new Error('sem série');
+  var closes = (res.indicators && res.indicators.quote && res.indicators.quote[0] && res.indicators.quote[0].close) || [];
+  var out = {};
+  res.timestamp.forEach(function (ts, i) {
+    var c = Number(closes[i]);
+    if (c > 0) out[isoUtc_(Number(ts) * 1000)] = c;
+  });
+  if (!Object.keys(out).length) throw new Error('série vazia');
+  return out;
+}
+
+function benchColetar_(ss, iniIso, fimIso) {
+  var sh = benchSheet_(ss);
+  var janela = {};
+  var fontes = {};
+  var aplicar = function (serie, campo) {
+    var n = 0, ultima = null;
+    Object.keys(serie).forEach(function (iso) {
+      if (iso < iniIso || iso > fimIso) return;
+      if (!janela[iso]) janela[iso] = { cdi: null, ibov: null, ifix: null, spx: null, ptax: null };
+      janela[iso][campo] = serie[iso]; n++;
+      if (!ultima || iso > ultima) ultima = iso;
+    });
+    return { ok: true, n: n, ultima: ultima, erro: null };
+  };
+  var falhar = function (campo, e) { fontes[campo] = { ok: false, n: 0, ultima: null, erro: String((e && e.message) || e).slice(0, 160) }; };
+  // Buscas em paralelo (fetchAll): a coleta diária não soma 6 esperas.
+  var sgsUrl = function (serie) {
+    return 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.' + serie + '/dados?formato=json'
+      + '&dataInicial=' + benchFmtSgs_(iniIso) + '&dataFinal=' + benchFmtSgs_(fimIso);
+  };
+  var yahooUrl = function (ticker) {
+    var p1 = Math.floor(fromIsoDate_(iniIso).getTime() / 1000) - 86400;
+    var p2 = Math.floor(fromIsoDate_(fimIso).getTime() / 1000) + 172800;
+    return 'https://query1.finance.yahoo.com/v8/finance/chart/' + ticker + '?period1=' + p1 + '&period2=' + p2 + '&interval=1d';
+  };
+  var pedidos = [
+    { campo: 'cdi', url: sgsUrl(12), tipo: 'sgs' },
+    { campo: 'ptax', url: sgsUrl(1), tipo: 'sgs' },
+    { campo: 'ipca', url: sgsUrl(433), tipo: 'sgs' },
+    { campo: 'ibov', url: yahooUrl('%5EBVSP'), tipo: 'yahoo', ticker: '%5EBVSP' },
+    { campo: 'ifix', url: yahooUrl('XFIX11.SA'), tipo: 'yahoo', ticker: 'XFIX11.SA' },
+    { campo: 'spx', url: yahooUrl('%5EGSPC'), tipo: 'yahoo', ticker: '%5EGSPC' }
+  ];
+  var respostas = null;
+  try {
+    respostas = UrlFetchApp.fetchAll(pedidos.map(function (p) {
+      return { url: p.url, muteHttpExceptions: true, followRedirects: true, timeoutSeconds: 20, headers: { 'User-Agent': BENCH_UA_, 'Accept': 'application/json' } };
+    }));
+  } catch (eAll) { respostas = null; }
+  var ipcaJanela = {};
+  pedidos.forEach(function (p, idx) {
+    try {
+      var serie;
+      if (respostas) {
+        var resp = respostas[idx];
+        var status = resp.getResponseCode();
+        // SGS responde 404 quando a janela não tem registros (ex.: IPCA
+        // mensal numa janela de poucos dias): é vazio legítimo, não falha.
+        if (status === 404 && p.tipo === 'sgs') serie = {};
+        else if (status < 200 || status >= 300) throw new Error('HTTP ' + status);
+        else serie = p.tipo === 'sgs' ? benchSgsParse_(JSON.parse(resp.getContentText())) : benchYahooParse_(JSON.parse(resp.getContentText()));
+      } else if (p.tipo === 'sgs') {
+        serie = benchSgs_(p.campo === 'cdi' ? 12 : (p.campo === 'ptax' ? 1 : 433), iniIso, fimIso);
+      } else {
+        serie = benchYahoo_(p.ticker, iniIso, fimIso);
+      }
+      if (p.campo === 'ipca') {
+        Object.keys(serie).forEach(function (iso) { ipcaJanela[iso.slice(0, 7)] = serie[iso]; });
+        var mesesIpca = Object.keys(ipcaJanela).sort();
+        fontes.ipca = { ok: true, n: mesesIpca.length, ultima: mesesIpca.length ? mesesIpca[mesesIpca.length - 1] : null, erro: null };
+      } else {
+        fontes[p.campo] = aplicar(serie, p.campo);
+      }
+    } catch (e) {
+      // Yahoo: segunda tentativa no host reserva (query2) antes de desistir.
+      if (p.tipo === 'yahoo') {
+        try { fontes[p.campo] = aplicar(benchYahoo_(p.ticker, iniIso, fimIso), p.campo); return; }
+        catch (e2) { falhar(p.campo, e2); return; }
+      }
+      falhar(p.campo, e);
+    }
+  });
+  var grav = benchGravarJanela_(sh, janela, iniIso, fimIso);
+  var gravIpca = benchGravarIpcaJanela_(sh, ipcaJanela);
+  // estado persistido por fonte: última data boa nunca regride numa falha
+  var anterior = {};
+  try { anterior = JSON.parse(props_().getProperty('BENCH_FONTES') || '{}'); } catch (eP) {}
+  var agora = new Date().toISOString();
+  Object.keys(fontes).forEach(function (c) {
+    var ant = anterior[c] || {};
+    if (fontes[c].ok && fontes[c].ultima) {
+      fontes[c].ultimaOk = (!ant.ultimaOk || fontes[c].ultima > ant.ultimaOk) ? fontes[c].ultima : ant.ultimaOk;
+      fontes[c].okEm = agora;
+    } else {
+      fontes[c].ultimaOk = ant.ultimaOk || null;
+      fontes[c].okEm = ant.okEm || null;
+    }
+  });
+  try { props_().setProperty('BENCH_FONTES', JSON.stringify(fontes)); } catch (eS) {}
+  if (grav.gravadas || gravIpca.gravadas) {
+    try { props_().setProperty('BENCH_ATUALIZADO_EM', agora); } catch (eA) {}
+    // Resumo p/ a chave de cache: evita reler a aba a cada abertura.
+    try { props_().setProperty('BENCH_RESUMO', JSON.stringify(benchUltimasDatas_(sh))); } catch (eR) {}
+  }
+  return { janela: [iniIso, fimIso], gravadas: grav.gravadas, novas: grav.novas, ipcaGravadas: gravIpca.gravadas, fontes: fontes };
+}
+
+function benchIniNecessario_(ss) {
+  var contribs = readContributions_(ss);
+  var hoje = toIsoDate_(new Date());
+  var ini = contribs.length ? contribs[0].date : toIsoDate_(new Date(Date.now() - 2 * 365 * 86400000));
+  // margem de 45 dias antes do 1º aporte (PTAX/CDI do dia do aporte)
+  ini = toIsoDate_(new Date(fromIsoDate_(ini).getTime() - 45 * 86400000));
+  return { ini: ini, hoje: hoje, aportes: contribs.length };
+}
+
+/**
+ * Backfill em lotes anuais, retomável: cada lote grava antes do próximo;
+ * se o orçamento de tempo acabar, retorna parcial e a próxima chamada
+ * continua de onde parou (lotes já cobertos são pulados).
+ */
+function benchBackfill_() {
+  var ss = getSpreadsheet_();
+  var sh = benchSheet_(ss);
+  var alvo = benchIniNecessario_(ss);
+  var t0 = Date.now();
+  var cursor = alvo.ini;
+  var lotes = 0;
+  while (cursor <= alvo.hoje) {
+    var fimLote = toIsoDate_(new Date(Math.min(fromIsoDate_(alvo.hoje).getTime(), fromIsoDate_(cursor).getTime() + 364 * 86400000)));
+    var ult = benchUltimasDatas_(sh);
+    var coberto = ult.ultima && ult.ultima >= fimLote && ult.primeira && ult.primeira <= cursor;
+    if (!coberto) {
+      if (Date.now() - t0 > 240000) {
+        return { completo: false, parcial: true, proximoLote: cursor, lotes: lotes, linhas: ult.linhas, primeira: ult.primeira, ultima: ult.ultima };
+      }
+      benchColetar_(ss, cursor, fimLote);
+      lotes++;
+    }
+    cursor = toIsoDate_(new Date(fromIsoDate_(fimLote).getTime() + 86400000));
+  }
+  var fim = benchUltimasDatas_(sh);
+  return { completo: true, parcial: false, lotes: lotes, linhas: fim.linhas, primeira: fim.primeira, ultima: fim.ultima, porSerie: fim.porSerie };
+}
+
+/**
+ * Primeiro uso / chegada a usuário existente: cria a aba oculta e faz o
+ * backfill desde o primeiro aporte, sem tocar em nenhum dado existente.
+ * Chamável repetidamente até completar (a tela mostra "preparando").
+ */
+function benchPreparar() {
+  exigirDono_();
+  var ss = getSpreadsheet_();
+  var sh = ss.getSheetByName(BENCH_SHEET_);
+  if (!sh || sh.getLastRow() < 2) return benchBackfill_();
+  var alvo = benchIniNecessario_(ss);
+  var ult = benchUltimasDatas_(sh);
+  if (ult.primeira && ult.primeira > alvo.ini) return benchBackfill_(); // aporte retroativo anterior às séries
+  return { completo: true, parcial: false, lotes: 0, linhas: ult.linhas, primeira: ult.primeira, ultima: ult.ultima, porSerie: ult.porSerie };
+}
+
+/**
+ * Atualização diária leve e idempotente, acoplada ao Histórico diário
+ * (sem gatilho novo): busca só desde a última data guardada (com 3 dias
+ * de sobreposição para revisões tardias) e grava só esse bloco. Falha de
+ * fonte externa fica isolada em benchColetar_ (última série boa fica).
+ */
+/**
+ * Aquecimento do cache da simulacao (sem gatilho novo): chamado pelo
+ * pre-aquecimento horario existente e logo apos a coleta diaria, para a
+ * primeira abertura da secao Performance cair no cache quente. Nunca
+ * envia notificacao nem altera dados; falha aqui nao afeta o dashboard.
+ */
+function benchAquecer_() {
+  try {
+    var ss = getSpreadsheet_();
+    var sh = ss.getSheetByName(BENCH_SHEET_);
+    if (!sh || sh.getLastRow() < 2) return { ok: false, motivo: 'sem-series' };
+    var t0 = Date.now();
+    getBenchmarkData('all');
+    var vistos = {};
+    try {
+      readContributions_(ss).forEach(function (t) {
+        var inv = String(t.investor || 'Principal');
+        if (!vistos[inv]) { vistos[inv] = true; getBenchmarkData(inv); }
+      });
+    } catch (eInv) {}
+    return { ok: true, ms: Date.now() - t0 };
+  } catch (eAq) { return { ok: false, motivo: String(eAq && eAq.message || eAq) }; }
+}
+
+function benchAtualizarDiario() {
+  var ss = getSpreadsheet_();
+  var sh = ss.getSheetByName(BENCH_SHEET_);
+  if (!sh || sh.getLastRow() < 2) return benchBackfill_();
+  var ult = benchUltimasDatas_(sh);
+  var alvo = benchIniNecessario_(ss);
+  if (ult.primeira && ult.primeira > alvo.ini) benchBackfill_(); // cabeça faltante (aporte retroativo)
+  var hoje = alvo.hoje;
+  var ini = toIsoDate_(new Date(fromIsoDate_(ult.ultima).getTime() - 3 * 86400000));
+  if (ini < alvo.ini) ini = alvo.ini;
+  var resColeta = benchColetar_(ss, ini, hoje);
+  try { benchAquecer_(); } catch (eAqD) {}
+  return resColeta;
+}
+
+/* ------------- simulação no servidor (cacheada) ------------- */
+
+function benchPrepServidor_(series) {
+  var b = series;
+  var N = b.datas.length;
+  var carry = function (arr) { var out = [], last = null; for (var i = 0; i < N; i++) { var v = arr ? arr[i] : null; if (v !== null && v !== undefined && isFinite(v)) last = v; out.push(last); } return out; };
+  var F = [1]; for (var i = 0; i < N; i++) F.push(F[i] * (1 + ((b.cdi && b.cdi[i]) || 0) / 100));
+  var ipcaMap = {}; (b.ipca || []).forEach(function (p) { ipcaMap[p[0]] = Number(p[1]); });
+  var ipcaMeses = Object.keys(ipcaMap).sort();
+  var ipcaPref = {}; var acc = 1; ipcaMeses.forEach(function (ym) { acc *= 1 + ipcaMap[ym] / 100; ipcaPref[ym] = acc; });
+  var ipcaAte = function (ym) { var best = 1; for (var j = 0; j < ipcaMeses.length; j++) { if (ipcaMeses[j] <= ym) best = ipcaPref[ipcaMeses[j]]; else break; } return best; };
+  // Performance: fator IPCA de cada dia precomputado uma vez (a simulação
+  // lia ipcaAte por lote e por dia, com varredura linear dos meses).
+  var ipcaF = [];
+  for (var iF = 0; iF < N; iF++) ipcaF.push(ipcaAte(b.datas[iF].slice(0, 7)));
+  var idxAt = function (iso) { var lo = 0, hi = N - 1, ans = -1; while (lo <= hi) { var mid = (lo + hi) >> 1; if (b.datas[mid] <= iso) { ans = mid; lo = mid + 1; } else hi = mid - 1; } return ans; };
+  var nextIdx = function (iso) { var lo = 0, hi = N - 1, ans = N - 1; while (lo <= hi) { var mid = (lo + hi) >> 1; if (b.datas[mid] >= iso) { ans = mid; hi = mid - 1; } else lo = mid + 1; } return ans; };
+  return { b: b, N: N, F: F, ibov: carry(b.ibov), ifix: carry(b.ifix), spx: carry(b.spx), ptax: carry(b.ptax), ipcaAte: ipcaAte, ipcaF: ipcaF, idxAt: idxAt, nextIdx: nextIdx };
+}
+
+/** Mesma regra de fluxos da tela: só fluxos externos mexem nas sombras. */
+function benchFluxosServidor_(P, contribs, investor) {
+  var principalInv = investidorPrincipal_(contribs) || 'Principal';
+  var sel = String(investor || 'all');
+  var tx = (contribs || []).filter(function (t) {
+    return sel === 'all' || String(t.investor || 'Principal') === sel || (t.isAdjustment && sel === principalInv);
+  }).slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || (Number(a.row) - Number(b.row)); });
+  var evs = [], qty = 0, cash = 0;
+  var ptaxEm = function (iso) { var i = P.idxAt(iso); return i >= 0 && P.ptax[i] > 0 ? P.ptax[i] : 5; };
+  tx.forEach(function (t) {
+    if (t.isCoinAdjustment || t.isSupplyOut || t.isSupplyIn || isAaveOriginServer_(t.origin)) return;
+    var iso = String(t.date || '').slice(0, 10); if (!iso) return;
+    var fx = Number(t.usdBrl) > 0 ? Number(t.usdBrl) : ptaxEm(iso);
+    var brl = Number(t.amountUsd) * fx;
+    if (t.isAdjustment) {
+      cash += brl;
+      evs.push({ date: iso, tipo: brl >= 0 ? 'deposito' : 'retirada', brl: brl });
+      return;
+    }
+    if (Number(t.amountUsd) < 0) {
+      var f = qty > 0 ? Math.min(1, Math.abs(Number(t.quantity)) / qty) : 0;
+      cash += Math.abs(brl);
+      evs.push({ date: iso, tipo: 'venda', brl: Math.abs(brl), f: f });
+      qty += Number(t.quantity);
+      return;
+    }
+    if (Number(t.amountUsd) > 0) {
+      var org = normalizeOrigin_(t.origin);
+      if (org === CONTRIBUTION_ORIGIN.CASH || org === CONTRIBUTION_ORIGIN.CASH_SPECIAL) {
+        var g = cash > 0 ? Math.min(1, brl / cash) : 1;
+        cash -= brl;
+        evs.push({ date: iso, tipo: 'recompra', brl: brl, g: g });
+      } else {
+        evs.push({ date: iso, tipo: 'aporte', brl: brl });
+      }
+      qty += Number(t.quantity);
+    }
+  });
+  return evs;
+}
+
+/** Porta fiel da simulação (dois modos); arredonda só na saída. */
+function benchSimularServidor_(P, evs, modo) {
+  var N = P.N;
+  var porIdx = {};
+  evs.forEach(function (ev) {
+    var i = (ev.tipo === 'retirada' || ev.tipo === 'deposito') ? P.idxAt(ev.date) : P.nextIdx(ev.date);
+    if (i < 0) i = 0;
+    (porIdx[i] = porIdx[i] || []).push(ev);
+  });
+  var lotesCdi = [], lotesIpca = [];
+  var mkIdx = function () { return { units: 0, parked: 0 }; };
+  var S = { ibov: mkIdx(), ifix: mkIdx(), spx: mkIdx() };
+  var out = { cdiBruto: [], ibov: [], ipca: [], ifix: [], spx: [] };
+  var valorIdx = function (k, i) { var s = S[k]; if (k === 'spx') return s.units * (P.spx[i] || 0) * (P.ptax[i] || 0) + s.parked; var c = k === 'ibov' ? P.ibov[i] : P.ifix[i]; return s.units * (c || 0) + s.parked; };
+  var compraIdx = function (k, i, brl) { var s = S[k]; if (!(brl > 0)) return; if (k === 'spx') { if (P.spx[i] > 0 && P.ptax[i] > 0) s.units += (brl / P.ptax[i]) / P.spx[i]; } else { var c = k === 'ibov' ? P.ibov[i] : P.ifix[i]; if (c > 0) s.units += brl / c; } };
+  var cdiBrutoEm = function (i) { var t = 0; lotesCdi.forEach(function (l) { t += l.p * P.F[i + 1] / P.F[l.i0 + 1]; }); return t; };
+  var ipcaEm = function (i) { var t = 0; lotesIpca.forEach(function (l) { t += l.p * P.ipcaF[i] / l.f; }); return t; };
+  for (var i = 0; i < N; i++) {
+    var diaF = 1 + (((P.b.cdi && P.b.cdi[i]) || 0) / 100);
+    ['ibov', 'ifix', 'spx'].forEach(function (k) { S[k].parked *= diaF; });
+    (porIdx[i] || []).forEach(function (ev) {
+      if (ev.tipo === 'aporte' || ev.tipo === 'deposito') {
+        lotesCdi.push({ i0: i, p: ev.brl });
+        lotesIpca.push({ f: P.ipcaF[i], p: ev.brl });
+        ['ibov', 'ifix', 'spx'].forEach(function (k) { compraIdx(k, i, ev.brl); });
+      } else if (ev.tipo === 'retirada') {
+        var W = Math.abs(ev.brl);
+        var tb = cdiBrutoEm(i); if (tb > 0) { var sc = Math.max(0, 1 - W / tb); lotesCdi.forEach(function (l) { l.p *= sc; }); }
+        var ti = ipcaEm(i); if (ti > 0) { var si = Math.max(0, 1 - W / ti); lotesIpca.forEach(function (l) { l.p *= si; }); }
+        ['ibov', 'ifix', 'spx'].forEach(function (k) { var tot = valorIdx(k, i); if (tot > 0) { var s2 = Math.max(0, 1 - W / tot); S[k].units *= s2; S[k].parked *= s2; } });
+      } else if (ev.tipo === 'venda' && modo === 'espelho') {
+        ['ibov', 'ifix', 'spx'].forEach(function (k) {
+          var s = S[k]; var vendido = s.units * ev.f; s.units -= vendido;
+          if (k === 'spx') s.parked += vendido * (P.spx[i] || 0) * (P.ptax[i] || 0);
+          else s.parked += vendido * ((k === 'ibov' ? P.ibov[i] : P.ifix[i]) || 0);
+        });
+      } else if (ev.tipo === 'recompra' && modo === 'espelho') {
+        ['ibov', 'ifix', 'spx'].forEach(function (k) {
+          var s = S[k]; var volta = s.parked * ev.g; s.parked -= volta; compraIdx(k, i, volta);
+        });
+      }
+    });
+    var bruto = 0;
+    lotesCdi.forEach(function (l) { bruto += l.p * P.F[i + 1] / P.F[l.i0 + 1]; });
+    out.cdiBruto.push(bruto);
+    out.ipca.push(ipcaEm(i));
+    out.ibov.push(valorIdx('ibov', i)); out.ifix.push(valorIdx('ifix', i)); out.spx.push(valorIdx('spx', i));
+  }
+  return out;
+}
+
+function benchHash_(texto) {
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, texto, Utilities.Charset.UTF_8);
+  return digest.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('').slice(0, 16);
+}
+
+function benchSeriesBrutas_(sh) {
+  // Leitura unica em bloco (colunas 1-9): series diarias, IPCA mensal e
+  // ultimas datas saem da mesma leitura (antes eram duas leituras
+  // completas da aba no caminho frio).
+  var ult = { linhas: 0, primeira: null, ultima: null, porSerie: { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }, ipcaUltimoMes: null };
+  var mapa = {}, ipca = [];
+  var nLin = sh.getLastRow() - 1;
+  if (nLin > 0) {
+    var vals = sh.getRange(2, 1, nLin, 9).getValues();
+    var campos = ['cdi', 'ibov', 'ifix', 'spx', 'ptax'];
+    vals.forEach(function (r) {
+      var ym = r[7] instanceof Date ? toIsoDate_(r[7]).slice(0, 7) : String(r[7] || '').slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(ym) && r[8] !== '' && r[8] !== null) {
+        ipca.push([ym, Number(r[8])]);
+        if (!ult.ipcaUltimoMes || ym > ult.ipcaUltimoMes) ult.ipcaUltimoMes = ym;
+      }
+      if (!r[0]) return;
+      var iso = toIsoDate_(r[0]);
+      mapa[iso] = {
+        cdi: r[1] === '' ? null : Number(r[1]),
+        ibov: r[2] === '' ? null : Number(r[2]),
+        ifix: r[3] === '' ? null : Number(r[3]),
+        spx: r[4] === '' ? null : Number(r[4]),
+        ptax: r[5] === '' ? null : Number(r[5])
+      };
+      ult.linhas++;
+      if (!ult.primeira || iso < ult.primeira) ult.primeira = iso;
+      if (!ult.ultima || iso > ult.ultima) ult.ultima = iso;
+      campos.forEach(function (c, i) {
+        var v = r[i + 1];
+        if (v !== '' && v !== null && v !== undefined && isFinite(Number(v))) {
+          if (!ult.porSerie[c] || iso > ult.porSerie[c]) ult.porSerie[c] = iso;
+        }
+      });
+    });
+    ipca.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+  }
+  var datas = Object.keys(mapa).sort();
+  var col = function (campo, casas) {
+    return datas.map(function (iso) {
+      var v = mapa[iso][campo];
+      return v === null || v === undefined || !isFinite(v) ? null : Number(v.toFixed(casas));
+    });
+  };
+  return {
+    datas: datas,
+    cdi: col('cdi', 6), ibov: col('ibov', 2), ifix: col('ifix', 4),
+    spx: col('spx', 2), ptax: col('ptax', 4), ipca: ipca, ult: ult
+  };
+}
+
+/**
+ * Payload do gráfico: simulação calculada no servidor e cacheada
+ * (CacheService em chunks). A chave muda só quando mudam as
+ * movimentações (DATA_VERSION), o investidor ou a última data das
+ * séries — abertura repetida não relê a planilha nem recalcula.
+ * A tela lê somente da planilha/cache: nenhuma chamada externa ao abrir.
+ */
+function getBenchmarkData(investor) {
+  exigirDono_();
+  var t0 = Date.now();
+  var ss = getSpreadsheet_();
+  var sh = ss.getSheetByName(BENCH_SHEET_);
+  if (!sh || sh.getLastRow() < 2) return { success: true, vazio: true, preparando: true, datas: [] };
+  var ult = null;
+  try { ult = JSON.parse(props_().getProperty('BENCH_RESUMO') || 'null'); } catch (eU) {}
+  if (!ult || !ult.linhas) {
+    ult = benchUltimasDatas_(sh);
+    if (ult.linhas) { try { props_().setProperty('BENCH_RESUMO', JSON.stringify(ult)); } catch (eU2) {} }
+  }
+  if (!ult.linhas) return { success: true, vazio: true, preparando: true, datas: [] };
+  var sel = String(investor || 'all');
+  var chave = 'bench_sim_v3_' + benchHash_(sel + '|' + dadosVersao_() + '|' + ult.ultima + '|' + ult.linhas + '|' + (ult.ipcaUltimoMes || ''));
+  var hit = cacheGetChunked_(chave);
+  if (hit) {
+    // Caminho quente sem parse no servidor: devolve o JSON cacheado e a
+    // tela faz o parse (evita parse + serializacao do objeto inteiro).
+    return { benchJson: hit, cacheHit: true, geradoMs: Date.now() - t0 };
+  }
+  var series = benchSeriesBrutas_(sh);
+  // As ultimas datas vieram da mesma leitura em bloco (fonte da
+  // verdade); refresca o resumo usado pela chave nas aberturas seguintes.
+  ult = series.ult;
+  try { props_().setProperty('BENCH_RESUMO', JSON.stringify(ult)); } catch (eU3) {}
+  var P = benchPrepServidor_(series);
+  var contribs = readContributions_(ss);
+  var evs = benchFluxosServidor_(P, contribs, sel);
+  var arred = function (arr) { return arr.map(function (v) { return v === null || v === undefined || !isFinite(v) ? null : Math.round(v * 100) / 100; }); };
+  var simEsp = benchSimularServidor_(P, evs, 'espelho');
+  var simSem = benchSimularServidor_(P, evs, 'sempre');
+  var payload = {
+    success: true, vazio: false, preparando: false, investor: sel,
+    datas: series.datas,
+    ptax: series.ptax,
+    sim: {
+      espelho: { cdiBruto: arred(simEsp.cdiBruto), ibov: arred(simEsp.ibov), ipca: arred(simEsp.ipca), ifix: arred(simEsp.ifix), spx: arred(simEsp.spx) },
+      sempre: { cdiBruto: arred(simSem.cdiBruto), ibov: arred(simSem.ibov), ipca: arred(simSem.ipca), ifix: arred(simSem.ifix), spx: arred(simSem.spx) }
+    },
+    fluxos: evs.map(function (ev) { return { date: ev.date, tipo: ev.tipo, brl: Math.round(ev.brl * 100) / 100 }; }),
+    porSerie: ult.porSerie,
+    ipcaUltimoMes: ult.ipcaUltimoMes,
+    atualizadoEm: props_().getProperty('BENCH_ATUALIZADO_EM') || '',
+    fontes: {
+      cdi: 'Banco Central (SGS 12)', ipca: 'Banco Central (SGS 433)',
+      ptax: 'Banco Central (PTAX venda, SGS 1)',
+      ibov: 'Ibovespa via Yahoo Finance (retorno total)',
+      ifix: 'IFIX via XFIX11 (reinveste rendimentos)',
+      spx: 'S&P 500 via Yahoo Finance (preço)'
+    },
+    cacheHit: false,
+    geradoMs: Date.now() - t0
+  };
+  var payloadJson = JSON.stringify(payload);
+  try {
+    cachePutChunked_(chave, payloadJson, 21600);
+    var chaves = [];
+    try { chaves = JSON.parse(props_().getProperty('BENCH_CACHE_KEYS') || '[]'); } catch (eK) {}
+    if (chaves.indexOf(chave) < 0) { chaves.push(chave); props_().setProperty('BENCH_CACHE_KEYS', JSON.stringify(chaves.slice(-8))); }
+  } catch (eCache) {}
+  return { benchJson: payloadJson, cacheHit: false, geradoMs: payload.geradoMs };
 }

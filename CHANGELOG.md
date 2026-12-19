@@ -1,3 +1,11 @@
+## 4.6.43 — Atualização automática mais confiável e novo gráfico comparativo
+
+- Correção importante: se a troca direta de versão falhar por qualquer motivo, a atualização automática agora tenta o outro caminho sozinha, em vez de parar na primeira falha — em alguns projetos a versão ficava parada mesmo com a chavinha ligada.
+- A aba Atualizações ganhou o link "mostrar log detalhado": ele abre o registro das tentativas automáticas (da mais recente para a mais antiga), com a explicação em linguagem simples — o que falhou, quando e o que fazer — e a análise técnica organizada logo abaixo (etapa em que parou, motivo interno, resultado e cada etapa).
+- Novo gráfico no topo da seção Performance: "E se os aportes tivessem ido para…". Ele compara a sua carteira real com o que os mesmos aportes, nos mesmos dias, teriam virado em CDI bruto, Ibovespa, IPCA, IFIX e S&P 500 em reais. Todas as curvas começam ligadas; toque no nome da legenda ou no cartão para ocultar/mostrar cada uma, e passe o cursor (ou arraste no celular) para ver os valores de todas na mesma data.
+- Dois modos de comparação: "Espelhar meu timing" (padrão) acompanha a sua exposição — quando você vende para o caixa, a sombra estaciona rendendo CDI até a recompra, então o ganho ou a perda de ficar fora do mercado aparece; "Sempre investido" ignora venda/recompra interna e só reage a aportes novos e retiradas. Os cartões abaixo do gráfico mostram o valor final de cada destino e a diferença para a sua carteira, e o botão "?" explica cada índice e cada modo.
+- As séries de comparação são guardadas na sua própria planilha e atualizadas sozinhas uma vez por dia, junto do histórico diário — na primeira abertura, o dashboard prepara tudo automaticamente, sem nenhum passo seu. O gráfico carrega junto com o restante da seção, sem espera extra.
+
 ## 4.6.42 — A atualização automática agora alcança quem ficou em versões antigas
 
 - Correção importante: em alguns projetos, a atualização automática não terminava e a versão ficava parada, mesmo com a chavinha ligada. Agora ela conclui sozinha também nesses projetos, sem precisar tocar em Atualizar agora.
