@@ -16448,7 +16448,7 @@ function benchLerMapa_(sh) {
 
 /** Últimas datas por série (leitura leve das 8 colunas da aba). */
 function benchUltimasDatas_(sh) {
-  var out = { linhas: 0, primeira: null, ultima: null, porSerie: { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }, ipcaUltimoMes: null };
+  var out = { linhas: 0, primeira: null, ultima: null, porSerie: { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }, ipcaUltimoMes: null, valores: 0, ipcaMeses: 0 };
   if (!sh || sh.getLastRow() < 2) return out;
   var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues();
   var campos = ['cdi', 'ibov', 'ifix', 'spx', 'ptax'];
@@ -16461,11 +16461,13 @@ function benchUltimasDatas_(sh) {
     campos.forEach(function (c, i) {
       var v = r[i + 1];
       if (v !== '' && v !== null && v !== undefined && isFinite(Number(v))) {
+        out.valores++;
         if (!out.porSerie[c] || iso > out.porSerie[c]) out.porSerie[c] = iso;
       }
     });
     var ym = r[7] instanceof Date ? toIsoDate_(r[7]).slice(0, 7) : String(r[7] || '').slice(0, 7);
     if (/^\d{4}-\d{2}$/.test(ym) && r[8] !== '' && r[8] !== null) {
+      out.ipcaMeses++;
       if (!out.ipcaUltimoMes || ym > out.ipcaUltimoMes) out.ipcaUltimoMes = ym;
     }
   });
@@ -16646,6 +16648,21 @@ function benchColetar_(ss, iniIso, fimIso) {
         fontes[p.campo] = aplicar(serie, p.campo);
       }
     } catch (e) {
+      // SGS: segunda tentativa direta (fetchAll pode falhar com 502
+      // transitório do BCB numa janela que a chamada direta atende).
+      if (p.tipo === 'sgs') {
+        try {
+          var serieRetry = benchSgs_(p.campo === 'cdi' ? 12 : (p.campo === 'ptax' ? 1 : 433), iniIso, fimIso);
+          if (p.campo === 'ipca') {
+            Object.keys(serieRetry).forEach(function (isoR) { ipcaJanela[isoR.slice(0, 7)] = serieRetry[isoR]; });
+            var mesesRetry = Object.keys(ipcaJanela).sort();
+            fontes.ipca = { ok: true, n: mesesRetry.length, ultima: mesesRetry.length ? mesesRetry[mesesRetry.length - 1] : null, erro: null };
+          } else {
+            fontes[p.campo] = aplicar(serieRetry, p.campo);
+          }
+          return;
+        } catch (eSgs2) { falhar(p.campo, eSgs2); return; }
+      }
       // Yahoo: segunda tentativa no host reserva (query2) antes de desistir.
       if (p.tipo === 'yahoo') {
         try { fontes[p.campo] = aplicar(benchYahoo_(p.ticker, iniIso, fimIso), p.campo); return; }
@@ -16688,6 +16705,118 @@ function benchIniNecessario_(ss) {
   return { ini: ini, hoje: hoje, aportes: contribs.length };
 }
 
+
+
+/** Meses de IPCA guardados (colunas H:I) como mapa ym -> valor. */
+function benchIpcaMeses_(sh) {
+  var out = {};
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 8, sh.getLastRow() - 1, 2).getValues().forEach(function (r) {
+    var ym = r[0] instanceof Date ? toIsoDate_(r[0]).slice(0, 7) : String(r[0] || '').slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(ym) && r[1] !== '' && r[1] !== null) out[ym] = Number(r[1]);
+  });
+  return out;
+}
+
+function benchYmAdd_(ym, delta) {
+  var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) + delta;
+  while (m < 1) { m += 12; y--; }
+  while (m > 12) { m -= 12; y++; }
+  return y + '-' + (m < 10 ? '0' : '') + m;
+}
+
+/**
+ * 656: meses de IPCA faltantes em [iniYm, fimYm]. A cobertura de um
+ * lote só pelas datas deixava meses de IPCA de fora para sempre
+ * (lote dado como coberto sem recoleta) e a curva IPCA ficava
+ * subestimada em silêncio. O último mês esperado pode ainda não ter
+ * sido divulgado no começo do mês seguinte (dia < 15): tolerado.
+ */
+function benchIpcaFaltantes_(meses, iniYm, fimYm, tolerarUltimo) {
+  if (!iniYm || !fimYm || iniYm > fimYm) return 0;
+  var faltam = 0, ym = iniYm;
+  while (ym <= fimYm) {
+    if (!(ym in meses)) {
+      if (!(tolerarUltimo && ym === fimYm)) faltam++;
+    }
+    ym = benchYmAdd_(ym, 1);
+  }
+  return faltam;
+}
+
+
+/** Datas com valor por fonte (colunas A:F), para gap por fonte. */
+function benchDatasPorFonte_(sh) {
+  var out = { cdi: [], ibov: [], ifix: [], spx: [], ptax: [] };
+  if (!sh || sh.getLastRow() < 2) return out;
+  var campos = ['cdi', 'ibov', 'ifix', 'spx', 'ptax'];
+  sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues().forEach(function (r) {
+    if (!r[0]) return;
+    var iso = toIsoDate_(r[0]);
+    campos.forEach(function (c, i) {
+      var v = r[i + 1];
+      if (v !== '' && v !== null && v !== undefined && isFinite(Number(v))) out[c].push(iso);
+    });
+  });
+  campos.forEach(function (c) { out[c].sort(); });
+  return out;
+}
+
+/**
+ * 656: maior gap por fonte em [iniIso, fimIso]. Fonte que falhou num
+ * lote (ex.: SGS 502) gravava linhas das outras fontes com nulos na
+ * dela; primeira/ultima e o gap de datas não percebiam, e a curva
+ * ficava subestimada em silêncio. Feriados de cada calendário geram
+ * no máximo ~10 dias entre valores da mesma fonte.
+ */
+function benchGapFonte_(datasFonte, iniIso, fimIso) {
+  return benchGapMaximo_(datasFonte, iniIso, fimIso);
+}
+
+function benchFonteFaltante_(datasPorFonte, iniIso, ult) {
+  var campos = ['cdi', 'ibov', 'ifix', 'spx', 'ptax'];
+  for (var i = 0; i < campos.length; i++) {
+    var c = campos[i];
+    var fim = (ult && ult.porSerie && ult.porSerie[c]) || (ult && ult.ultima);
+    if (fim && benchGapFonte_(datasPorFonte[c] || [], iniIso, fim) > 12) return c;
+  }
+  return null;
+}
+
+/** Datas guardadas na aba (coluna A), ordenadas. */
+function benchDatasGuardadas_(sh) {
+  if (!sh || sh.getLastRow() < 2) return [];
+  var out = [];
+  sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function (r) { if (r[0]) out.push(toIsoDate_(r[0])); });
+  return out.sort();
+}
+
+/**
+ * Maior intervalo (dias) sem linha guardada dentro de [iniIso, fimIso].
+ * 656: a cobertura de um lote não pode ser só primeira/ultima — no
+ * backfill de cabeça com a cauda já presente, o lote do meio era dado
+ * como coberto e ficava um buraco de meses (CDI/IPCA subestimados em
+ * silêncio). Feriados/fins de semana geram no máximo ~10 dias na
+ * união das fontes; buraco de verdade passa de 12.
+ */
+function benchGapMaximo_(datas, iniIso, fimIso) {
+  var prev = null, maior = 0, i, d;
+  for (i = 0; i < datas.length; i++) { if (datas[i] <= iniIso) prev = datas[i]; else break; }
+  if (!prev) prev = iniIso;
+  for (; i < datas.length; i++) {
+    d = datas[i];
+    var gap = Math.round((fromIsoDate_(d).getTime() - fromIsoDate_(prev).getTime()) / 86400000);
+    if (gap > maior) maior = gap;
+    prev = d;
+    if (d > fimIso) break;
+  }
+  if (prev < fimIso) {
+    var gapFim = Math.round((fromIsoDate_(fimIso).getTime() - fromIsoDate_(prev).getTime()) / 86400000);
+    if (gapFim > maior) maior = gapFim;
+  }
+  return maior;
+}
+
 /**
  * Backfill em lotes anuais, retomável: cada lote grava antes do próximo;
  * se o orçamento de tempo acabar, retorna parcial e a próxima chamada
@@ -16703,7 +16832,7 @@ function benchBackfill_() {
   while (cursor <= alvo.hoje) {
     var fimLote = toIsoDate_(new Date(Math.min(fromIsoDate_(alvo.hoje).getTime(), fromIsoDate_(cursor).getTime() + 364 * 86400000)));
     var ult = benchUltimasDatas_(sh);
-    var coberto = ult.ultima && ult.ultima >= fimLote && ult.primeira && ult.primeira <= cursor;
+    var coberto = ult.ultima && ult.ultima >= fimLote && ult.primeira && ult.primeira <= cursor && benchGapMaximo_(benchDatasGuardadas_(sh), cursor, fimLote) <= 12 && benchIpcaFaltantes_(benchIpcaMeses_(sh), cursor.slice(0, 7), benchYmAdd_(fimLote.slice(0, 7), -1), false) === 0 && !benchFonteFaltante_(benchDatasPorFonte_(sh), cursor, { ultima: fimLote, porSerie: { cdi: fimLote, ibov: fimLote, ifix: fimLote, spx: fimLote, ptax: fimLote } });
     if (!coberto) {
       if (Date.now() - t0 > 240000) {
         return { completo: false, parcial: true, proximoLote: cursor, lotes: lotes, linhas: ult.linhas, primeira: ult.primeira, ultima: ult.ultima };
@@ -16729,7 +16858,9 @@ function benchPreparar() {
   if (!sh || sh.getLastRow() < 2) return benchBackfill_();
   var alvo = benchIniNecessario_(ss);
   var ult = benchUltimasDatas_(sh);
-  if (ult.primeira && ult.primeira > alvo.ini) return benchBackfill_(); // aporte retroativo anterior às séries
+  if (ult.ultima && benchGapMaximo_(benchDatasGuardadas_(sh), alvo.ini, ult.ultima) > 12) return benchBackfill_(); // cabeça faltante ou buraco interno (656; gap, não primeira>ini — ini pode ser fim de semana)
+  if (ult.ultima && benchIpcaFaltantes_(benchIpcaMeses_(sh), alvo.ini.slice(0, 7), benchYmAdd_(ult.ultima.slice(0, 7), -1), Number(ult.ultima.slice(8, 10)) < 15) > 0) return benchBackfill_(); // meses de IPCA faltantes (656)
+  if (ult.ultima && benchFonteFaltante_(benchDatasPorFonte_(sh), alvo.ini, ult)) return benchBackfill_(); // fonte com buraco de valores (656)
   return { completo: true, parcial: false, lotes: 0, linhas: ult.linhas, primeira: ult.primeira, ultima: ult.ultima, porSerie: ult.porSerie };
 }
 
@@ -16769,7 +16900,7 @@ function benchAtualizarDiario() {
   if (!sh || sh.getLastRow() < 2) return benchBackfill_();
   var ult = benchUltimasDatas_(sh);
   var alvo = benchIniNecessario_(ss);
-  if (ult.primeira && ult.primeira > alvo.ini) benchBackfill_(); // cabeça faltante (aporte retroativo)
+  if (ult.ultima && (benchGapMaximo_(benchDatasGuardadas_(sh), alvo.ini, ult.ultima) > 12 || benchIpcaFaltantes_(benchIpcaMeses_(sh), alvo.ini.slice(0, 7), benchYmAdd_(ult.ultima.slice(0, 7), -1), Number(ult.ultima.slice(8, 10)) < 15) > 0 || benchFonteFaltante_(benchDatasPorFonte_(sh), alvo.ini, ult))) benchBackfill_(); // cabeça/buraco/IPCA/fonte faltante (656)
   var hoje = alvo.hoje;
   var ini = toIsoDate_(new Date(fromIsoDate_(ult.ultima).getTime() - 3 * 86400000));
   if (ini < alvo.ini) ini = alvo.ini;
@@ -16899,7 +17030,7 @@ function benchSeriesBrutas_(sh) {
   // Leitura unica em bloco (colunas 1-9): series diarias, IPCA mensal e
   // ultimas datas saem da mesma leitura (antes eram duas leituras
   // completas da aba no caminho frio).
-  var ult = { linhas: 0, primeira: null, ultima: null, porSerie: { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }, ipcaUltimoMes: null };
+  var ult = { linhas: 0, primeira: null, ultima: null, porSerie: { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }, ipcaUltimoMes: null, valores: 0, ipcaMeses: 0 };
   var mapa = {}, ipca = [];
   var nLin = sh.getLastRow() - 1;
   if (nLin > 0) {
@@ -16909,6 +17040,7 @@ function benchSeriesBrutas_(sh) {
       var ym = r[7] instanceof Date ? toIsoDate_(r[7]).slice(0, 7) : String(r[7] || '').slice(0, 7);
       if (/^\d{4}-\d{2}$/.test(ym) && r[8] !== '' && r[8] !== null) {
         ipca.push([ym, Number(r[8])]);
+        ult.ipcaMeses++;
         if (!ult.ipcaUltimoMes || ym > ult.ipcaUltimoMes) ult.ipcaUltimoMes = ym;
       }
       if (!r[0]) return;
@@ -16926,6 +17058,7 @@ function benchSeriesBrutas_(sh) {
       campos.forEach(function (c, i) {
         var v = r[i + 1];
         if (v !== '' && v !== null && v !== undefined && isFinite(Number(v))) {
+          ult.valores++;
           if (!ult.porSerie[c] || iso > ult.porSerie[c]) ult.porSerie[c] = iso;
         }
       });
@@ -16961,13 +17094,17 @@ function getBenchmarkData(investor) {
   if (!sh || sh.getLastRow() < 2) return { success: true, vazio: true, preparando: true, datas: [] };
   var ult = null;
   try { ult = JSON.parse(props_().getProperty('BENCH_RESUMO') || 'null'); } catch (eU) {}
-  if (!ult || !ult.linhas) {
+  if (!ult || !ult.linhas || ult.valores === undefined) {
+    // 656: resumo antigo sem contadores (valores/ipcaMeses) é relido
+    // uma vez, para a chave nova não gerar dois frios seguidos.
     ult = benchUltimasDatas_(sh);
     if (ult.linhas) { try { props_().setProperty('BENCH_RESUMO', JSON.stringify(ult)); } catch (eU2) {} }
   }
   if (!ult.linhas) return { success: true, vazio: true, preparando: true, datas: [] };
   var sel = String(investor || 'all');
-  var chave = 'bench_sim_v3_' + benchHash_(sel + '|' + dadosVersao_() + '|' + ult.ultima + '|' + ult.linhas + '|' + (ult.ipcaUltimoMes || ''));
+  // 656: valores/ipcaMeses na chave — preencher meses/valores sem
+  // linhas novas (backfill de buraco) precisa invalidar o payload.
+  var chave = 'bench_sim_v4_' + benchHash_(sel + '|' + dadosVersao_() + '|' + ult.ultima + '|' + ult.linhas + '|' + (ult.ipcaUltimoMes || '') + '|' + (ult.valores || 0) + '|' + (ult.ipcaMeses || 0));
   var hit = cacheGetChunked_(chave);
   if (hit) {
     // Caminho quente sem parse no servidor: devolve o JSON cacheado e a
@@ -16979,8 +17116,43 @@ function getBenchmarkData(investor) {
   // verdade); refresca o resumo usado pela chave nas aberturas seguintes.
   ult = series.ult;
   try { props_().setProperty('BENCH_RESUMO', JSON.stringify(ult)); } catch (eU3) {}
-  var P = benchPrepServidor_(series);
   var contribs = readContributions_(ss);
+  // 656: cabeça faltante — aporte retroativo anterior às séries já
+  // guardadas. Sem esta guarda a simulação comprava as sombras no
+  // preço da primeira data guardada (nextIdx/idxAt caem no índice 0),
+  // em silêncio, até a coleta diária. Devolve preparando para a tela
+  // chamar benchPreparar, com o MESMO predicado dele (primeira >
+  // iniNecessario, margem de 45 dias; readContributions_ já ordena
+  // por data, então contribs[0] é o aporte mais antigo). Só roda no
+  // caminho frio: o quente retornou acima, e a chave inclui
+  // DATA_VERSION, que muda em todo salvamento/exclusão/restauração —
+  // aporte retroativo sempre cai aqui. Usa ult = series.ult (leitura
+  // fresca), nunca o BENCH_RESUMO, que pode estar velho após restore.
+  var iniNec656 = contribs.length
+    ? toIsoDate_(new Date(fromIsoDate_(contribs[0].date).getTime() - 45 * 86400000))
+    : toIsoDate_(new Date(Date.now() - (2 * 365 + 45) * 86400000));
+  // O predicado é o GAP desde iniNec656, não primeira > iniNec656:
+  // iniNec pode cair em fim de semana/feriado e a primeira linha
+  // guardada é o próximo dia útil — comparar datas cruas prenderia a
+  // tela em "preparando" para sempre (o backfill não cria linha de
+  // domingo). Gap > 12 dias = cabeça faltante ou buraco interno;
+  // feriados geram no máximo ~10. Mesmo predicado do benchPreparar.
+  if (ult.ultima && benchGapMaximo_(series.datas, iniNec656, ult.ultima) > 12) {
+    return { success: true, vazio: true, preparando: true, datas: [] };
+  }
+  var datasFonte656 = { cdi: [], ibov: [], ifix: [], spx: [], ptax: [] };
+  ['cdi', 'ibov', 'ifix', 'spx', 'ptax'].forEach(function (c656) {
+    (series[c656] || []).forEach(function (v656, i656) { if (v656 !== null && v656 !== undefined && isFinite(v656)) datasFonte656[c656].push(series.datas[i656]); });
+  });
+  if (ult.ultima && benchFonteFaltante_(datasFonte656, iniNec656, ult)) {
+    return { success: true, vazio: true, preparando: true, datas: [] };
+  }
+  var mesesIpca656 = {};
+  (series.ipca || []).forEach(function (pr) { mesesIpca656[pr[0]] = pr[1]; });
+  if (ult.ultima && benchIpcaFaltantes_(mesesIpca656, iniNec656.slice(0, 7), benchYmAdd_(ult.ultima.slice(0, 7), -1), Number(ult.ultima.slice(8, 10)) < 15) > 0) {
+    return { success: true, vazio: true, preparando: true, datas: [] };
+  }
+  var P = benchPrepServidor_(series);
   var evs = benchFluxosServidor_(P, contribs, sel);
   var arred = function (arr) { return arr.map(function (v) { return v === null || v === undefined || !isFinite(v) ? null : Math.round(v * 100) / 100; }); };
   var simEsp = benchSimularServidor_(P, evs, 'espelho');

@@ -2151,7 +2151,7 @@
       <p><b>Espelhar meu timing</b> — as sombras acompanham a sua exposição: quando você vende para o caixa, a sombra sai do índice e o valor estaciona rendendo CDI; na recompra, volta ao índice pelo preço daquele dia. Assim, o ganho ou a perda de ficar fora do mercado aparece na comparação. A curva CDI é contínua por construção, porque o caixa estacionado rende CDI.</p>
       <p><b>Sempre investido</b> — venda e recompra internas não mexem nas sombras; só aportes novos e retiradas externas contam.</p>
       <h4>Como ler</h4>
-      <p>Toque, arraste ou passe o cursor sobre o gráfico para ver, na mesma data, os valores de todas as curvas ligadas e a variação de cada uma sobre o aportado líquido até aquele dia. Os pontos verdes são aportes, os vermelhos retiradas e os losangos vendas/recompras. Clique nas legendas para ligar e desligar curvas. Em dólar, tudo é convertido pela PTAX de cada data histórica. Os cartões abaixo do gráfico mostram o valor final de cada curva, a variação sobre o aportado líquido e a diferença para a sua carteira real. Passado não projeta futuro.</p>
+      <p>Toque, arraste ou passe o cursor sobre o gráfico para ver, na mesma data, os valores de todas as curvas ligadas e a variação de cada uma sobre o aportado líquido até aquele dia. Os pontos verdes são aportes, os vermelhos retiradas e os losangos vendas/recompras. Clique nas legendas ou nos cartões abaixo do gráfico para ligar e desligar curvas. Em dólar, tudo é convertido pela PTAX de cada data histórica. Os cartões abaixo do gráfico mostram o valor final de cada curva, a variação sobre o aportado líquido e a diferença para a sua carteira real. As séries de comparação ficam guardadas numa aba oculta chamada Benchmarks, na sua própria planilha, criada automaticamente no primeiro uso — nenhum dado existente é alterado. Passado não projeta futuro.</p>
     </div>
     <div class="modal-actions"><button class="primary-btn" onclick="closeModal('benchHelpModal')">Entendi</button></div>
   </div></div>
@@ -6243,7 +6243,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
   // a tela só aguarda e recarrega (nenhum passo manual do usuário).
   function prepararBenchmarks_(tentativa){
     var note=$('benchNote');
-    if(note){note.hidden=false;note.textContent='Preparando as séries de comparação (primeiro uso)…'}
+    if(note){note.hidden=false;note.textContent='Preparando as séries de comparação…'}
     if(typeof google==='undefined'||!google.script||!google.script.run)return;
     google.script.run.withSuccessHandler(function(r){
         if(r&&r.completo){state.benchLoading=false;carregarBenchmarks_();return}
@@ -6263,7 +6263,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     if(!state.bench)state.bench=benchDaSessao_();
     if(!state.bench)carregarBenchmarks_();
     if(!state.bench){benchSkeleton_(true);return}
-    if(state.bench.vazio||!state.bench.sim){benchSkeleton_(false);if(note){note.hidden=false;note.textContent='Preparando as séries de comparação (primeiro uso)…'}return}
+    if(state.bench.vazio||!state.bench.sim){benchSkeleton_(false);if(note){note.hidden=false;note.textContent='Preparando as séries de comparação…'}return}
     benchSkeleton_(false);var boxBench=$('benchChartBox');if(boxBench)boxBench.hidden=false;
     var h=(state.view&&state.view.history)||[];
     if(!h.length)return;
