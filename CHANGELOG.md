@@ -1,8 +1,10 @@
 ## 4.6.44 — Gráfico de comparação pronto ao abrir
 
-- O gráfico "E se os aportes tivessem ido para…" (CDI, Ibovespa, IPCA, IFIX e S&P 500) agora é preparado em segundo plano durante a madrugada, junto do histórico diário: ao abrir a seção Performance, ele já está pronto, sem espera — mesmo com muitos anos de aportes.
+- Correção importante: o gráfico de comparação com CDI, Ibovespa, IPCA, IFIX e S&P 500 agora abre para todos — em alguns projetos ele não carregava. Ele também já vem pronto ao abrir a Performance, preparado em segundo plano durante a madrugada, sem espera.
+- O gráfico "E se os aportes tivessem ido para…" é preparado em segundo plano durante a madrugada pela automação “Comparativo de índices” (Configurações → Automações, com chavinha, Executar agora e Ver histórico, como as demais): ao abrir a seção Performance, ele já está pronto — mesmo com muitos anos de aportes.
 - Registrar, editar ou excluir um movimento continua atualizando o gráfico na hora: nenhum valor fica velho. Se só as séries do dia avançaram, o gráfico mostra o último resultado pronto enquanto o novo é gerado em segundo plano.
 - Na primeira vez, a preparação das séries acontece em segundo plano e a tela mostra o progresso (período atual de quantos), sem travar o restante do dashboard e sem nenhum passo seu.
+- Restaurar um backup agora devolve as datas exatamente como estavam — antes, cada restauração podia deslocar os horários registrados, e restaurar de novo deslocava mais um pouco.
 
 ## 4.6.43 — Atualização automática mais confiável e novo gráfico comparativo
 

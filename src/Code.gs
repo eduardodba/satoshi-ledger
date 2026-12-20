@@ -3744,6 +3744,7 @@ function maskValue_(value) {
 var AUTOMATION_JOBS = Object.freeze([
   { id: 'snapshot', nome: 'Histórico diário', categoria: 'dados', fn: 'recordDailySnapshot', schedule: { type: 'daily', hour: 21 }, scheduleText: 'Diário · 21:00', expected: 24, warn: 30, red: 36, runNow: true, note: '', retry648: { tentativas: 3, esperaMin: 15 } },
   { id: 'backup', nome: 'Backup diário', categoria: 'dados', fn: 'backupDiario', schedule: { type: 'daily', hour: 3 }, scheduleText: 'Diário · 03:00', expected: 24, warn: 30, red: 36, runNow: true, note: '', retry648: { tentativas: 3, esperaMin: 15 } },
+  { id: 'benchmarks', nome: 'Comparativo de índices', categoria: 'dados', fn: 'benchAutomacaoDiaria', schedule: { type: 'daily', hour: 4 }, scheduleText: 'Diário · 04:00', expected: 24, warn: 30, red: 36, runNow: true, note: 'Prepara de madrugada o gráfico “E se os aportes tivessem ido para…” (CDI, Ibovespa, IPCA, IFIX e S&P 500) para a Performance abrir pronta. Desligar pausa só essa preparação automática; o gráfico continua usando o último resultado pronto.', retry648: { tentativas: 3, esperaMin: 15 } },
   { id: 'dca', nome: 'Alerta de DCA', categoria: 'alertas', fn: 'sendWeeklyDcaAlert', schedule: { type: 'weekly', weekday: 3, hour: 13 }, scheduleText: 'Quarta · 13:00', expected: 7 * 24, warn: 7.5 * 24, red: 8 * 24, runNow: false, note: '', retry648: { tentativas: 3, esperaMin: 15 } },
   { id: 'weekly', nome: 'Resumo semanal', categoria: 'relatorios', fn: 'sendWeeklySummary', schedule: { type: 'weekly', weekday: 0, hour: 20 }, scheduleText: 'Domingo · 20:00', expected: 7 * 24, warn: 7.5 * 24, red: 8 * 24, runNow: true, note: '', retry648: { tentativas: 3, esperaMin: 15 } },
   { id: 'monthly', nome: 'Relatório mensal', categoria: 'relatorios', fn: 'sendMonthlyReportIfNeeded', schedule: { type: 'daily', hour: 22 }, scheduleText: 'Checagem diária · 22:00', expected: 24, warn: 30, red: 36, runNow: false, note: 'Envia no último dia do mês.', retry648: { tentativas: 3, esperaMin: 15 } },
@@ -3988,6 +3989,11 @@ function registrarExecucao_(tipo, job, status, detalhe, canal, duracaoMs) {
       var tipoNotif = { dca: 'dca', weekly: 'weekly', monthly: 'monthly', aportes: 'aportes', aave: 'aave', automacao: 'automacao', monitor: 'automacao' }[String(job || '')];
       if (tipoNotif) registrarEntregaReal_(tipoNotif, String(status) !== 'falhou', detalhe || '');
     }
+    // 658 (bateria): registro gravado limpa a marca de falha de
+    // registro — sem isso LOG_FALHA_<job> ficava para sempre e o
+    // heartbeat 204 mascarava execuções boas como "degradado",
+    // suprimindo até o alerta de tentativas esgotadas (648).
+    try { props_().deleteProperty('LOG_FALHA_' + String(job || '')); } catch (eLimpaLogFalha) {}
     var total = sheet.getLastRow();
     // RETENÇÃO: teto de 5.000 linhas totais (cabeçalho + dados). Ao passar,
     // apaga as mais antigas. A aba Aave Dívida NÃO é podada (é o registro).
@@ -4223,7 +4229,8 @@ function retryJob648_() {
     monthly: function () { return sendMonthlyReportIfNeeded(); },
     aave: function () { return sendAaveLoanAlert(); },
     aquecimento: function () { return aquecerDashboard(false); },
-    aaveDebt: function () { return accrualAaveDebt(); }
+    aaveDebt: function () { return accrualAaveDebt(); },
+    benchmarks: function () { return benchAutomacaoDiaria(); }
   };
   if (!fns[jobId]) { retryLimpar648_(jobId); return { ok: true, skipped: true, message: 'Retry sem executor.' }; }
   retry648Contexto_ = { jobId: jobId, tentativa: (Number(st.tentativa) || 0) + 1, total: Number(st.total) || 3, ciclo: st.ciclo || '', recuperacao: !!st.recuperacao };
@@ -4477,6 +4484,7 @@ function buildAutomationStatus_(force, internalToken) {
   garantirTriggerAaveDebt_();
   garantirTriggerMonitor_();
   try { garantirTriggerBackup_(); } catch (eBackupTrigger) { console.warn('Trigger de backup: ' + eBackupTrigger.message); }
+  try { garantirTriggerBenchmarks_(); } catch (eBenchTrigger) { console.warn('Trigger do comparativo: ' + eBenchTrigger.message); }
   var cache = CacheService.getScriptCache();
   var statusKey = chaveCache597_(APP.CACHE.AUTO_STATUS); // 597: status é dado do usuário — chave com escopo
   if (!force && statusKey) {
@@ -4584,12 +4592,17 @@ function buildAutomationStatus_(force, internalToken) {
       var hb204 = props.getProperty('JOB_LAST_STARTED_' + j.id);
       var hbFalha204 = props.getProperty('LOG_FALHA_' + j.id);
       if (hb204 && (!last || new Date(hb204).getTime() > new Date(last.when).getTime())) {
+        // 658 (bateria): a marca de falha de registro só degrada a
+        // execução a que pertence (falha >= início dela); marca
+        // antiga de outra execução não mascara execução boa.
+        var hbFalhaTs204 = hbFalha204 ? Date.parse(String(hbFalha204).slice(0, 24)) : NaN;
+        var hbDegradado204 = !!hbFalha204 && !isNaN(hbFalhaTs204) && hbFalhaTs204 >= new Date(hb204).getTime() - 1000;
         last = {
           when: hb204,
           whenLabel: Utilities.formatDate(new Date(hb204), getTimeZone_(), 'dd/MM HH:mm'),
           tipo: 'job', job: j.id,
-          status: hbFalha204 ? 'degradado' : 'ok',
-          detalhe: hbFalha204 ? 'Executou, mas o registro falhou (' + hbFalha204 + ').' : 'Execução registrada pelo heartbeat.',
+          status: hbDegradado204 ? 'degradado' : 'ok',
+          detalhe: hbDegradado204 ? 'Executou, mas o registro falhou (' + hbFalha204 + ').' : 'Execução registrada pelo heartbeat.',
           duracaoMs: 0
         };
       }
@@ -4714,6 +4727,14 @@ function buildAutomationStatus_(force, internalToken) {
     try {
       var cfgR648 = retryConfig648_(j.id);
       if (cfgR648 && triggerOk && !desligado && !semDividaAave) {
+        var stEsgotado648 = retryEstado648_()[j.id];
+        if (stEsgotado648 && stEsgotado648.esgotadoEm && falhasSeguidas >= 1) {
+          // 658 (bateria): tentativas esgotadas = problema vermelho
+          // direto — o alerta do monitor não pode depender de
+          // contagem de falhas seguidas nem de selo amarelo herdado.
+          light = 'red';
+          statusText = 'Falhou ' + (Number(stEsgotado648.total) || cfgR648.tentativas) + ' vezes — tentativas esgotadas';
+        }
         var stR648 = retryPendente648_(j.id, now);
         if (stR648) {
           var proxR648 = Date.parse(stR648.proximaEm);
@@ -4981,7 +5002,7 @@ function monitorAutomacoes_(forcarTeste) {
     });
     if (!novos.length) return { ok: true, skipped: true, message: 'Aviso de automação já enviado nas últimas 24h.' };
 
-    var impactoMap = { snapshot:'histórico diário sem atualizar', backup:'sem backup novo do ledger', dca:'alerta de aporte pode não chegar', weekly:'resumo da semana pode não chegar', monthly:'relatório mensal pode não chegar', aave:'risco de liquidação sem monitoramento', halving:'janela do DCA pode ficar desatualizada', aaveDebt:'juros da dívida sem acumular', monitor:'monitoramento de falhas pode estar parado' };
+    var impactoMap = { snapshot:'histórico diário sem atualizar', backup:'sem backup novo do ledger', dca:'alerta de aporte pode não chegar', weekly:'resumo da semana pode não chegar', monthly:'relatório mensal pode não chegar', aave:'risco de liquidação sem monitoramento', halving:'janela do DCA pode ficar desatualizada', aaveDebt:'juros da dívida sem acumular', benchmarks:'gráfico de comparação sem atualização', monitor:'monitoramento de falhas pode estar parado' };
     var diasSemana = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
     var ultimaTxt = function (j) {
       if (!j.last || !j.last.when) return 'nunca';
@@ -5105,6 +5126,7 @@ function runAutomationNow(jobId) {
     return result;
   }
   else if (id === 'aaveDebt') result = accrualAaveDebt();
+  else if (id === 'benchmarks') result = benchAutomacaoDiaria();
   else throw new Error('Este job não pode ser executado manualmente.');
   // B95: status fresco na própria resposta para TODOS os jobs (antes só o
   // aquecimento devolvia; os demais dependiam de uma segunda leitura que
@@ -6583,6 +6605,7 @@ function garantirTriggersDashboard_() {
   // abertura (como backup/monitor) — sem isso, gatilho perdido
   // deixava a estimativa velha para sempre.
   try { garantirTriggerAaveDebt_(); } catch (eAaveDash590) { console.warn('Trigger Aave: ' + eAaveDash590.message); }
+  try { garantirTriggerBenchmarks_(); } catch (eBenchDash) { console.warn('Trigger do comparativo: ' + eBenchDash.message); }
   try { props.setProperty('TRIGGERS_CHECKED_AT', String(Date.now())); } catch (e) {}
   return true;
 }
@@ -8697,7 +8720,7 @@ function inserirDiasHistoricosFaltantes_(ss, ateIso, contribsOpt) {
     if (fx > 0) ultimoFx = fx;
     var pos = posicaoIns(iso);
     var valorIns = pos.quantityBtc * preco;
-    linhas.push([fromIsoDate_(iso), valorIns, fx > 0 ? valorIns * fx : 0, pos.quantityBtc, pos.averagePrice, preco, fx || '']);
+    linhas.push([serialMeioDia_(iso), valorIns, fx > 0 ? valorIns * fx : 0, pos.quantityBtc, pos.averagePrice, preco, fx || '']);
   });
   if (!linhas.length) return 0;
   var alvo = sheet.getLastRow() + 1;
@@ -8748,7 +8771,7 @@ function recordDailySnapshot_() {
     }
 
     sheet.getRange(targetRow, 1, 1, 6).setValues([[
-      fromIsoDate_(today),
+      serialMeioDia_(today),
       position.marketValueUsd,
       position.marketValueUsd * market.usdBrl,
       position.quantityBtc,
@@ -8767,8 +8790,8 @@ function recordDailySnapshot_() {
     try { preenchidos = preencherBuracosDiarios_(ss, 30); } catch (eBackfill) {}
 
     rebuildRecentDailyUnlocked_(ss, 60);
-    // BENCH: coleta diária leve das séries de comparação (idempotente).
-    try { benchAtualizarDiario(); } catch (eBench) { console.warn('Benchmarks: ' + eBench.message); }
+    // 658: o comparativo tem automação própria (madrugada, card em
+    // Automações com retry/alerta) — não roda mais acoplado aqui.
     SpreadsheetApp.flush();
     return { success: true, date: today, diasPreenchidos: preenchidos,
       message: 'Histórico diário registrado' + (preenchidos ? ' (' + plural_(preenchidos, 'dia faltante preenchido', 'dias faltantes preenchidos') + ')' : '') + '.' };
@@ -9503,7 +9526,7 @@ function preencherHistoricoDiario_(dryRun) {
       if (Number(fxSerieHist[isoDia]) > 0) fx = Number(fxSerieHist[isoDia]);
       if (faltantesSet[isoDia]) {
         var valor = qtd * preco;
-        linhas.push([fromIsoDate_(isoDia), valor, valor * fx, qtd, qtd > 0 ? custo / qtd : 0, preco, fx || '']);
+        linhas.push([serialMeioDia_(isoDia), valor, valor * fx, qtd, qtd > 0 ? custo / qtd : 0, preco, fx || '']);
       }
     }
 
@@ -9575,7 +9598,7 @@ function rebuildHistories() {
       var impliedFx = existingUsd > 0 && existingBrl > 0 ? existingBrl / existingUsd : 0;
       var state = calculatePosition_(contributions.filter(function (c) { return c.date <= date; }), price);
       var fx = impliedFx || getExchangeRate_();
-      output.push([fromIsoDate_(date), state.marketValueUsd, state.marketValueUsd * fx, state.quantityBtc, state.averagePrice, price]);
+      output.push([serialMeioDia_(date), state.marketValueUsd, state.marketValueUsd * fx, state.quantityBtc, state.averagePrice, price]);
     });
 
     output.sort(function (a, b) { return a[0] - b[0]; });
@@ -10565,7 +10588,7 @@ function rebuildHistoriesUnlocked_(ss) {
     var fx = cleanNumber_(row[6]) > 0 ? cleanNumber_(row[6]) : (date === toIsoDate_(new Date()) ? getExchangeRate_() : (cotacaoDolarDoDiaExata_(date) || (oldUsd > 0 && oldBrl > 0 ? oldBrl / oldUsd : 0)));
     var price = cleanNumber_(row[5]);
     var state = calculatePosition_(contributions.filter(function (c) { return c.date <= date; }), price);
-    output.push([fromIsoDate_(date), state.marketValueUsd, fx > 0 ? state.marketValueUsd * fx : oldBrl, state.quantityBtc, state.averagePrice, price, fx || row[6] || '']);
+    output.push([serialMeioDia_(date), state.marketValueUsd, fx > 0 ? state.marketValueUsd * fx : oldBrl, state.quantityBtc, state.averagePrice, price, fx || row[6] || '']);
   });
   output.sort(function (a, b) { return a[0] - b[0]; });
   dailySheet.getRange(2, 1, dailySheet.getLastRow() - 1, 7).clearContent();
@@ -10670,7 +10693,7 @@ function rebuildHistoriesFrom_(ss, fromIso, contribsOpt) {
     var fx = cleanNumber_(row[6]) > 0 ? cleanNumber_(row[6]) : (cleanNumber_(fxSerieRb[date]) > 0 ? cleanNumber_(fxSerieRb[date]) : (cotacaoDolarDoDiaExata_(date) || (oldUsd > 0 && oldBrl > 0 ? oldBrl / oldUsd : (date === toIsoDate_(new Date()) ? getExchangeRate_() : 0))));
     var posRb = posicaoNaDataRb(date);
     var valorRb = posRb.quantityBtc * price;
-    output.push([fromIsoDate_(date), valorRb, fx > 0 ? valorRb * fx : oldBrl, posRb.quantityBtc, posRb.averagePrice, price, fx || row[6] || '']);
+    output.push([serialMeioDia_(date), valorRb, fx > 0 ? valorRb * fx : oldBrl, posRb.quantityBtc, posRb.averagePrice, price, fx || row[6] || '']);
   }
   if (!algum) { rebuildMonthlyHistory_(ss, contributions); SpreadsheetApp.flush(); return all; }
   // Trava de fechamento da repreçificação: mesmo nº de linhas; cada linha
@@ -10755,7 +10778,7 @@ function rebuildRecentDailyUnlocked_(ss, days) {
     var fx = cleanNumber_(row[6]) > 0 ? cleanNumber_(row[6]) : (date === toIsoDate_(new Date()) ? getExchangeRate_() : (cotacaoDolarDoDiaExata_(date) || (oldUsd > 0 && oldBrl > 0 ? oldBrl / oldUsd : 0)));
     var price = cleanNumber_(row[5]);
     var state = calculatePosition_(contributions.filter(function (c) { return c.date <= date; }), price);
-    output.push([fromIsoDate_(date), state.marketValueUsd, fx > 0 ? state.marketValueUsd * fx : oldBrl, state.quantityBtc, state.averagePrice, price, fx || row[6] || '']);
+    output.push([serialMeioDia_(date), state.marketValueUsd, fx > 0 ? state.marketValueUsd * fx : oldBrl, state.quantityBtc, state.averagePrice, price, fx || row[6] || '']);
   });
   dailySheet.getRange(startRow, 1, count, 7).setValues(output);
   bumpDiarioVersao_();
@@ -12722,6 +12745,20 @@ function toIsoDate_(value) {
 function fromIsoDate_(iso) {
   var parts = String(iso).slice(0, 10).split('-').map(Number);
   return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+/**
+ * 658 (bateria): serial do meio-dia para gravar datas do Histórico
+ * Diário. Gravar fromIsoDate_ (meia-noite do fuso do script) numa
+ * planilha em fuso a oeste (ex.: America/Los_Angeles) pousa o
+ * serial no dia anterior — o rebuild pós-restore deslocava as
+ * datas do Diário em -1 dia a cada restauração. O serial do
+ * meio-dia relê na mesma data civil em qualquer fuso entre -12h e
+ * +11h e sobrevive ao backup/restore sem deslocamento.
+ */
+function serialMeioDia_(iso) {
+  var p = String(iso).slice(0, 10).split('-').map(Number);
+  return (Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(1899, 11, 30)) / 86400000 + 0.5;
 }
 
 /** Converte 'yyyy-MM' no rótulo de mês M/yy usado na aba Histórico Mensal (ex.: 2026-10 -> 10/26). */
@@ -15794,17 +15831,16 @@ var RESTORE_ABAS = Object.freeze(['Aportes', 'Histórico Diário', 'Histórico M
  * 644: prepara uma data do backup para regravar na planilha.
  * O backup guarda o instante em ISO UTC ("2026-12-07T03:00:00.000Z",
  * vindo do JSON.stringify do Date de getValues). A conversão do
- * Apps Script é assimétrica (provado em 2026-12-17 no host de teste,
- * planilha America/Los_Angeles × script America/Sao_Paulo):
- * setValues(Date) grava o serial da hora de parede do fuso da
- * planilha, mas getValues devolve esse serial como instante UTC —
- * o roundtrip deslocava cada data pelo offset do fuso da planilha
- * (-8h no teste; o dia civil mudava em 202 células). A correção
- * desloca o Date pelo offset do fuso da planilha (calculado no
- * próprio instante, com segunda passada para bordas de horário de
- * verão), de modo que o serial gravado seja exatamente o serial
- * original — em qualquer fuso, preservando tipo Date e
- * milissegundos (a coluna "criado em" usa ms na ordenação). Vale
+ * Apps Script é assimétrica (provado em 2026-12-17 e remedido em
+ * 2026-12-20 na bateria 658, planilha America/Los_Angeles):
+ * setValues grava o serial da hora de parede do fuso da planilha,
+ * mas getValues devolve o serial como instante UTC — gravar 19:00Z
+ * relê 11:00Z, e o serial 45671.4583 (11:00) relê 11:00Z. Sem
+ * compensação cada restore desloca os instantes em -offset do fuso
+ * da planilha, acumulando até atravessar o dia civil (defeito
+ * fiscal). A compensação pelo offset (644) faz o serial gravado ser
+ * a hora UTC do instante do backup; a releitura devolve o instante
+ * exato, idempotente em qualquer fuso, com milissegundos. Vale
  * para backups antigos (ISO UTC no dados.json) e para o rollback
  * (Date vindo de dadosDaPlanilha_). Células que não são data ISO
  * passam intactas.
@@ -15820,6 +15856,17 @@ function reidratarData_(v, tzPlanilha) {
     d = new Date(str);
     if (isNaN(d.getTime())) return v;
   }
+  // 644 (restaurado na bateria 658): a conversão Date↔serial do Apps
+  // Script é assimétrica — setValues grava o serial da hora de parede
+  // do fuso da PLANILHA, mas getValues devolve o serial como instante
+  // UTC (medido ao vivo em 2026-12-20, planilha America/Los_Angeles:
+  // gravar 19:00Z e reler devolve 11:00Z; serial 45671.4583 relê
+  // 11:00Z). Sem compensação, cada restore desloca os instantes em
+  // -offset do fuso da planilha (-8h em Los Angeles), acumulando até
+  // atravessar o dia civil — defeito fiscal. Compensar pelo offset
+  // faz o serial gravado ser a hora UTC do instante do backup, e a
+  // releitura devolve o instante exato (idempotente em qualquer
+  // fuso, com milissegundos preservados).
   var tz = tzPlanilha || Session.getScriptTimeZone();
   var alvo = d.getTime();
   var corrigido = new Date(alvo - offset644_(d, tz));
@@ -15830,19 +15877,17 @@ function reidratarData_(v, tzPlanilha) {
   return corrigido;
 }
 
-/** Hora de parede de um instante no fuso dado, expressa em ms UTC. */
 function paredeUtc644_(d, tz) {
   var p = Utilities.formatDate(d, tz, 'yyyy-MM-dd HH:mm:ss').split(/[- :]/);
   return Date.UTC(+p[0], +p[1] - 1, +p[2], +p[3], +p[4], +p[5]) + d.getMilliseconds();
 }
 
-/** Offset do fuso (parede − instante) no instante dado, em ms. */
 function offset644_(d, tz) {
   return paredeUtc644_(d, tz) - d.getTime();
 }
 
 /**
- * Restaura um dia. Valida o zip antes, regrava as datas na hora de parede original (644),
+ * Restaura um dia. Valida o zip antes, regrava as datas exatamente como estavam (644/658),
  * reaplica o formato e reconstrói os históricos.
  */
 function arquivoBackupValido_(arquivo, pasta) {
@@ -16538,6 +16583,10 @@ function benchFmtSgs_(iso) { return iso.slice(8, 10) + '/' + iso.slice(5, 7) + '
 /** SGS do Banco Central em janelas de até 9 anos (limite diário: 10 anos). */
 function benchSgs_(serie, iniIso, fimIso) {
   var out = {};
+  // 658 (bateria): série mensal (IPCA 433) é datada no dia 1º — uma
+  // janela começando no meio do mês excluía o mês inicial para
+  // sempre e o lote nunca era dado como coberto (recoleta infinita).
+  if (Number(serie) === 433) iniIso = String(iniIso).slice(0, 7) + '-01';
   var ini = fromIsoDate_(iniIso), fim = fromIsoDate_(fimIso);
   var cursor = new Date(ini.getTime());
   var voltas = 0;
@@ -16598,13 +16647,34 @@ function benchYahoo_(ticker, iniIso, fimIso) {
   throw new Error('Yahoo ' + ticker + ': ' + (ultimoErro ? ultimoErro.message : 'falhou'));
 }
 
+/**
+ * 658 (bateria): leitura de célula de data/mês da aba Benchmarks sem
+ * deslocamento de fuso. Células de data legadas voltam como Date à
+ * meia-noite do fuso do SCRIPT; formatar no fuso da planilha (como
+ * faz toIsoDate_) desloca um dia quando os fusos diferem — o mês do
+ * IPCA caía para o mês anterior, a completude nunca fechava e a
+ * preparação girava para sempre. Formatar no fuso do script devolve
+ * a data do serial; células novas são gravadas como texto ISO.
+ */
+function benchIsoCelula_(v) {
+  // Célula de data legada: o instante volta à meia-noite do fuso de
+  // quem gravou (script ou UTC); somar 12h e ler em UTC devolve o
+  // dia do serial para qualquer fuso entre -12h e +12h.
+  if (v instanceof Date) return Utilities.formatDate(new Date(v.getTime() + 12 * 3600000), 'UTC', 'yyyy-MM-dd');
+  return toIsoDate_(v);
+}
+function benchYmCelula_(v) {
+  if (v instanceof Date) return Utilities.formatDate(new Date(v.getTime() + 12 * 3600000), 'UTC', 'yyyy-MM');
+  return String(v || '').slice(0, 7);
+}
+
 function benchLerMapa_(sh) {
   var mapa = {};
   if (sh.getLastRow() < 2) return mapa;
   var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues();
   vals.forEach(function (r) {
     if (!r[0]) return;
-    mapa[toIsoDate_(r[0])] = {
+    mapa[benchIsoCelula_(r[0])] = {
       cdi: r[1] === '' ? null : Number(r[1]),
       ibov: r[2] === '' ? null : Number(r[2]),
       ifix: r[3] === '' ? null : Number(r[3]),
@@ -16617,13 +16687,14 @@ function benchLerMapa_(sh) {
 
 /** Últimas datas por série (leitura leve das 8 colunas da aba). */
 function benchUltimasDatas_(sh) {
-  var out = { linhas: 0, primeira: null, ultima: null, porSerie: { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }, ipcaUltimoMes: null, valores: 0, ipcaMeses: 0 };
+  var out = { linhas: 0, primeira: null, ultima: null, porSerie: { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }, ipcaUltimoMes: null, valores: 0, ipcaMeses: 0, legadas: 0 };
   if (!sh || sh.getLastRow() < 2) return out;
   var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues();
   var campos = ['cdi', 'ibov', 'ifix', 'spx', 'ptax'];
   vals.forEach(function (r) {
     if (!r[0]) return;
-    var iso = toIsoDate_(r[0]);
+    if (r[0] instanceof Date) out.legadas++;
+    var iso = benchIsoCelula_(r[0]);
     out.linhas++;
     if (!out.primeira || iso < out.primeira) out.primeira = iso;
     if (!out.ultima || iso > out.ultima) out.ultima = iso;
@@ -16634,7 +16705,7 @@ function benchUltimasDatas_(sh) {
         if (!out.porSerie[c] || iso > out.porSerie[c]) out.porSerie[c] = iso;
       }
     });
-    var ym = r[7] instanceof Date ? toIsoDate_(r[7]).slice(0, 7) : String(r[7] || '').slice(0, 7);
+    var ym = benchYmCelula_(r[7]);
     if (/^\d{4}-\d{2}$/.test(ym) && r[8] !== '' && r[8] !== null) {
       out.ipcaMeses++;
       if (!out.ipcaUltimoMes || ym > out.ipcaUltimoMes) out.ipcaUltimoMes = ym;
@@ -16644,7 +16715,9 @@ function benchUltimasDatas_(sh) {
 }
 
 function benchLinhaDe_(iso, m) {
-  return [fromIsoDate_(iso),
+  // 658 (bateria): data como texto ISO — célula de data sofria
+  // deslocamento de fuso na leitura quando script ≠ planilha.
+  return [iso,
     m.cdi === null || m.cdi === undefined ? '' : m.cdi,
     m.ibov === null || m.ibov === undefined ? '' : m.ibov,
     m.ifix === null || m.ifix === undefined ? '' : m.ifix,
@@ -16662,19 +16735,37 @@ function benchGravarJanela_(sh, janela, iniIso, fimIso) {
   var datasJanela = Object.keys(janela).filter(function (iso) { return iso >= iniIso && iso <= fimIso; }).sort();
   if (!datasJanela.length) return { gravadas: 0, novas: 0 };
   var lastRow = sh.getLastRow();
-  var existentes = [];
+  var existentes = [], temLegadas = false;
   if (lastRow >= 2) {
-    sh.getRange(2, 1, lastRow - 1, 1).getValues().forEach(function (r) { if (r[0]) existentes.push(toIsoDate_(r[0])); });
+    sh.getRange(2, 1, lastRow - 1, 1).getValues().forEach(function (r) { if (r[0]) { if (r[0] instanceof Date) temLegadas = true; existentes.push(benchIsoCelula_(r[0])); } });
   }
   var idxInicio = existentes.length;
   for (var i = 0; i < existentes.length; i++) { if (existentes[i] >= iniIso) { idxInicio = i; break; } }
+  // 658 (bateria): linhas duplicadas acumuladas (cauda antiga não
+  // limpa em gravações anteriores) desalinham o bloco — reescreve a
+  // série deduplicada inteira uma vez (autocura) e limpa a cauda.
+  var unicas = {};
+  existentes.forEach(function (iso) { unicas[iso] = true; });
+  if (Object.keys(unicas).length !== existentes.length) idxInicio = 0;
+  // 658 (bateria): célula legada (Date) — reescreve desde a primeira
+  // linha para a série inteira virar texto ISO numa coleta só.
+  if (temLegadas) {
+    idxInicio = 0;
+    // 658 (bateria): a reescrita para texto apaga o sinal "legadas",
+    // mas os valores antigos podem estar deslocados de um dia (a
+    // gravação pré-658 usava Date no fuso do script; com a planilha
+    // em fuso a oeste, o serial caía no dia anterior). Persiste a
+    // autocura na meta: as séries só voltam a "completas" depois de
+    // o backfill recoletar todos os lotes com valores frescos.
+    try { benchPrepMetaAtualizar_(sh.getParent(), { curaAtiva: true }); } catch (eCuraMeta) {}
+  }
   // valores atuais do bloco (da primeira linha da janela até o fim)
   var blocoAtual = {};
   if (idxInicio < existentes.length) {
     var qtd = existentes.length - idxInicio;
     sh.getRange(idxInicio + 2, 1, qtd, 6).getValues().forEach(function (r) {
       if (!r[0]) return;
-      blocoAtual[toIsoDate_(r[0])] = {
+      blocoAtual[benchIsoCelula_(r[0])] = {
         cdi: r[1] === '' ? null : Number(r[1]), ibov: r[2] === '' ? null : Number(r[2]),
         ifix: r[3] === '' ? null : Number(r[3]), spx: r[4] === '' ? null : Number(r[4]),
         ptax: r[5] === '' ? null : Number(r[5])
@@ -16682,9 +16773,22 @@ function benchGravarJanela_(sh, janela, iniIso, fimIso) {
     });
   }
   var novas = 0;
+  // 658 (bateria): sob autocura, a janela recoletada SUBSTITUI os
+  // valores do lote (não funde) — fundir preservava resíduos dos
+  // valores deslocados nas datas sem valor fresco (feriados).
+  var sobCura = false;
+  try { sobCura = !!benchPrepMetaLer_(sh.getParent()).curaAtiva; } catch (eCuraJ) {}
   datasJanela.forEach(function (iso) {
     if (!blocoAtual[iso]) { blocoAtual[iso] = { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }; novas++; }
     var novo = janela[iso];
+    if (sobCura) {
+      blocoAtual[iso] = {
+        cdi: novo.cdi === undefined ? null : novo.cdi, ibov: novo.ibov === undefined ? null : novo.ibov,
+        ifix: novo.ifix === undefined ? null : novo.ifix, spx: novo.spx === undefined ? null : novo.spx,
+        ptax: novo.ptax === undefined ? null : novo.ptax
+      };
+      return;
+    }
     ['cdi', 'ibov', 'ifix', 'spx', 'ptax'].forEach(function (c) {
       if (novo[c] !== null && novo[c] !== undefined) blocoAtual[iso][c] = novo[c];
     });
@@ -16693,7 +16797,11 @@ function benchGravarJanela_(sh, janela, iniIso, fimIso) {
   var linhas = datasBloco.map(function (iso) { return benchLinhaDe_(iso, blocoAtual[iso]); });
   var linhaInicial = idxInicio + 2;
   sh.getRange(linhaInicial, 1, linhas.length, 6).setValues(linhas);
-  sh.getRange(linhaInicial, 1, linhas.length, 1).setNumberFormat('yyyy-mm-dd');
+  sh.getRange(linhaInicial, 1, linhas.length, 1).setNumberFormat('@');
+  // 658 (bateria): limpa linhas antigas além do bloco gravado — sem
+  // isso a cauda anterior sobrevivia como duplicatas a cada coleta.
+  var fimGravado = linhaInicial + linhas.length - 1;
+  if (lastRow > fimGravado) sh.getRange(fimGravado + 1, 1, lastRow - fimGravado, 6).clearContent();
   return { gravadas: linhas.length, novas: novas };
 }
 
@@ -16706,20 +16814,28 @@ function benchGravarIpcaJanela_(sh, ipcaJanela) {
   var existentes = [];
   if (lastRow >= 2) {
     sh.getRange(2, 8, lastRow - 1, 2).getValues().forEach(function (r) {
-      var ym = r[0] instanceof Date ? toIsoDate_(r[0]).slice(0, 7) : String(r[0] || '').slice(0, 7);
+      var ym = benchYmCelula_(r[0]);
       if (/^\d{4}-\d{2}$/.test(ym)) existentes.push({ ym: ym, v: r[1] === '' ? null : Number(r[1]) });
     });
   }
   existentes.sort(function (a, b) { return a.ym < b.ym ? -1 : 1; });
   var idxInicio = existentes.length;
   for (var i = 0; i < existentes.length; i++) { if (existentes[i].ym >= ini) { idxInicio = i; break; } }
+  // 658 (bateria): meses duplicados acumulados desalinham o bloco —
+  // reescreve deduplicado inteiro uma vez (autocura) e limpa a cauda.
+  var mesesUnicos = {};
+  existentes.forEach(function (e) { mesesUnicos[e.ym] = true; });
+  if (Object.keys(mesesUnicos).length !== existentes.length) idxInicio = 0;
   var bloco = {};
   existentes.slice(idxInicio).forEach(function (e) { bloco[e.ym] = e.v; });
   var novas = 0;
   mesesJanela.forEach(function (ym) { if (!(ym in bloco)) novas++; bloco[ym] = ipcaJanela[ym]; });
   var meses = Object.keys(bloco).sort();
   var linhas = meses.map(function (ym) { return [ym, bloco[ym] === null || bloco[ym] === undefined ? '' : bloco[ym]]; });
+  sh.getRange(idxInicio + 2, 8, linhas.length, 1).setNumberFormat('@');
   sh.getRange(idxInicio + 2, 8, linhas.length, 2).setValues(linhas);
+  var fimGravadoIpca = idxInicio + 2 + linhas.length - 1;
+  if (lastRow > fimGravadoIpca) sh.getRange(fimGravadoIpca + 1, 8, lastRow - fimGravadoIpca, 2).clearContent();
   return { gravadas: linhas.length, novas: novas };
 }
 
@@ -16770,8 +16886,11 @@ function benchColetar_(ss, iniIso, fimIso, semResumo658) {
   var falhar = function (campo, e) { fontes[campo] = { ok: false, n: 0, ultima: null, erro: String((e && e.message) || e).slice(0, 160) }; };
   // Buscas em paralelo (fetchAll): a coleta diária não soma 6 esperas.
   var sgsUrl = function (serie) {
+    // 658 (bateria): IPCA (433, mensal datado no dia 1º) busca desde
+    // o início do mês da janela — senão o mês inicial nunca entra.
+    var iniSgs = Number(serie) === 433 ? String(iniIso).slice(0, 7) + '-01' : iniIso;
     return 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.' + serie + '/dados?formato=json'
-      + '&dataInicial=' + benchFmtSgs_(iniIso) + '&dataFinal=' + benchFmtSgs_(fimIso);
+      + '&dataInicial=' + benchFmtSgs_(iniSgs) + '&dataFinal=' + benchFmtSgs_(fimIso);
   };
   var yahooUrl = function (ticker) {
     var p1 = Math.floor(fromIsoDate_(iniIso).getTime() / 1000) - 86400;
@@ -16786,14 +16905,23 @@ function benchColetar_(ss, iniIso, fimIso, semResumo658) {
     { campo: 'ifix', url: yahooUrl('XFIX11.SA'), tipo: 'yahoo', ticker: 'XFIX11.SA' },
     { campo: 'spx', url: yahooUrl('%5EGSPC'), tipo: 'yahoo', ticker: '%5EGSPC' }
   ];
-  var respostas = null;
-  try {
-    respostas = UrlFetchApp.fetchAll(pedidos.map(function (p) {
-      return { url: p.url, muteHttpExceptions: true, followRedirects: true, timeoutSeconds: 20, headers: { 'User-Agent': BENCH_UA_, 'Accept': 'application/json' } };
-    }));
-  } catch (eAll) { respostas = null; }
   var ipcaJanela = {};
-  pedidos.forEach(function (p, idx) {
+  var grav = { gravadas: 0, novas: 0 };
+  var gravIpca = { gravadas: 0, novas: 0 };
+  var novasTotal = 0;
+  // 658 (bateria): coleta em duas fases com gravação parcial — BCB
+  // (SGS) grava antes de buscar o Yahoo. Se a execução cair no teto
+  // da plataforma com uma fonte pendurada, o que já foi coletado fica
+  // na aba e o próximo passo só completa o que falta, em vez de
+  // perder a coleta inteira e repetir o lote do zero.
+  var processarGrupo = function (grupo, comIpca) {
+    var respostas = null;
+    try {
+      respostas = UrlFetchApp.fetchAll(grupo.map(function (p) {
+        return { url: p.url, muteHttpExceptions: true, followRedirects: true, timeoutSeconds: 20, headers: { 'User-Agent': BENCH_UA_, 'Accept': 'application/json' } };
+      }));
+    } catch (eAll) { respostas = null; }
+    grupo.forEach(function (p, idx) {
     try {
       var serie;
       if (respostas) {
@@ -16839,9 +16967,18 @@ function benchColetar_(ss, iniIso, fimIso, semResumo658) {
       }
       falhar(p.campo, e);
     }
-  });
-  var grav = benchGravarJanela_(sh, janela, iniIso, fimIso);
-  var gravIpca = benchGravarIpcaJanela_(sh, ipcaJanela);
+    });
+    var g = benchGravarJanela_(sh, janela, iniIso, fimIso);
+    if (g.gravadas) grav = g;
+    novasTotal += g.novas || 0;
+    if (comIpca) {
+      var gi = benchGravarIpcaJanela_(sh, ipcaJanela);
+      if (gi.gravadas) gravIpca = gi;
+    }
+  };
+  processarGrupo(pedidos.filter(function (p) { return p.tipo === 'sgs'; }), true);
+  processarGrupo(pedidos.filter(function (p) { return p.tipo === 'yahoo'; }), false);
+  grav.novas = novasTotal;
   // estado persistido por fonte: última data boa nunca regride numa falha
   var anterior = {};
   try { anterior = JSON.parse(props_().getProperty('BENCH_FONTES') || '{}'); } catch (eP) {}
@@ -16883,7 +17020,7 @@ function benchIpcaMeses_(sh) {
   var out = {};
   if (!sh || sh.getLastRow() < 2) return out;
   sh.getRange(2, 8, sh.getLastRow() - 1, 2).getValues().forEach(function (r) {
-    var ym = r[0] instanceof Date ? toIsoDate_(r[0]).slice(0, 7) : String(r[0] || '').slice(0, 7);
+    var ym = benchYmCelula_(r[0]);
     if (/^\d{4}-\d{2}$/.test(ym) && r[1] !== '' && r[1] !== null) out[ym] = Number(r[1]);
   });
   return out;
@@ -16923,7 +17060,7 @@ function benchDatasPorFonte_(sh) {
   var campos = ['cdi', 'ibov', 'ifix', 'spx', 'ptax'];
   sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues().forEach(function (r) {
     if (!r[0]) return;
-    var iso = toIsoDate_(r[0]);
+    var iso = benchIsoCelula_(r[0]);
     campos.forEach(function (c, i) {
       var v = r[i + 1];
       if (v !== '' && v !== null && v !== undefined && isFinite(Number(v))) out[c].push(iso);
@@ -16958,7 +17095,7 @@ function benchFonteFaltante_(datasPorFonte, iniIso, ult) {
 function benchDatasGuardadas_(sh) {
   if (!sh || sh.getLastRow() < 2) return [];
   var out = [];
-  sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function (r) { if (r[0]) out.push(toIsoDate_(r[0])); });
+  sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function (r) { if (r[0]) out.push(benchIsoCelula_(r[0])); });
   return out.sort();
 }
 
@@ -16976,10 +17113,18 @@ function benchGapMaximo_(datas, iniIso, fimIso) {
   if (!prev) prev = iniIso;
   for (; i < datas.length; i++) {
     d = datas[i];
+    // 658 (bateria): data além da janela conta só até fimIso — sem
+    // isso um buraco DEPOIS do lote condenava o lote coberto (gap de
+    // 322d medido até a próxima data fora da janela).
+    if (d > fimIso) {
+      var gapAteFim = Math.round((fromIsoDate_(fimIso).getTime() - fromIsoDate_(prev).getTime()) / 86400000);
+      if (gapAteFim > maior) maior = gapAteFim;
+      prev = fimIso;
+      break;
+    }
     var gap = Math.round((fromIsoDate_(d).getTime() - fromIsoDate_(prev).getTime()) / 86400000);
     if (gap > maior) maior = gap;
     prev = d;
-    if (d > fimIso) break;
   }
   if (prev < fimIso) {
     var gapFim = Math.round((fromIsoDate_(fimIso).getTime() - fromIsoDate_(prev).getTime()) / 86400000);
@@ -17012,15 +17157,23 @@ function benchEstadoDeSeries_(series) {
   });
   var ipcaMeses = {};
   (series.ipca || []).forEach(function (pr) { ipcaMeses[pr[0]] = pr[1]; });
-  return { series: series, ult: series.ult, datas: series.datas, porFonte: porFonte, ipcaMeses: ipcaMeses };
+  return { series: series, ult: series.ult, datas: series.datas, porFonte: porFonte, ipcaMeses: ipcaMeses, legadas: Number(series.legadas) || 0 };
 }
 
 function benchLerEstado_(sh) {
-  return benchEstadoDeSeries_(benchSeriesBrutas_(sh));
+  var estado = benchEstadoDeSeries_(benchSeriesBrutas_(sh));
+  // 658 (bateria): estado da autocura persistido na aba (sobrevive ao
+  // encerramento da execução; ver benchPrepMetaLer_).
+  try {
+    var meta = benchPrepMetaLer_(sh.getParent());
+    estado.curaAtiva = !!meta.curaAtiva;
+    estado.curaFeitosMeta = Array.isArray(meta.curaFeitos) ? meta.curaFeitos : [];
+  } catch (eMeta) { estado.curaAtiva = false; estado.curaFeitosMeta = []; }
+  return estado;
 }
 
 /** Funde a janela coletada no estado em memória (sem reler a aba). */
-function benchFundirJanela_(estado, dadosJanela, ipcaJanela) {
+function benchFundirJanela_(estado, dadosJanela, ipcaJanela, substituir) {
   var mapa = {};
   estado.series.datas.forEach(function (iso, i) {
     mapa[iso] = {
@@ -17031,6 +17184,16 @@ function benchFundirJanela_(estado, dadosJanela, ipcaJanela) {
   Object.keys(dadosJanela || {}).forEach(function (iso) {
     if (!mapa[iso]) mapa[iso] = { cdi: null, ibov: null, ifix: null, spx: null, ptax: null };
     var novo = dadosJanela[iso];
+    // 658 (bateria): sob autocura a janela substitui (não funde) —
+    // resíduos deslocados em datas sem valor fresco não sobrevivem.
+    if (substituir) {
+      mapa[iso] = {
+        cdi: novo.cdi === undefined ? null : novo.cdi, ibov: novo.ibov === undefined ? null : novo.ibov,
+        ifix: novo.ifix === undefined ? null : novo.ifix, spx: novo.spx === undefined ? null : novo.spx,
+        ptax: novo.ptax === undefined ? null : novo.ptax
+      };
+      return;
+    }
     ['cdi', 'ibov', 'ifix', 'spx', 'ptax'].forEach(function (c) {
       if (novo[c] !== null && novo[c] !== undefined) mapa[iso][c] = novo[c];
     });
@@ -17046,7 +17209,7 @@ function benchFundirJanela_(estado, dadosJanela, ipcaJanela) {
     });
   };
   var ipca = Object.keys(ipcaMap).sort().map(function (ym) { return [ym, ipcaMap[ym]]; });
-  var ult = { linhas: datas.length, primeira: datas.length ? datas[0] : null, ultima: datas.length ? datas[datas.length - 1] : null, porSerie: { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }, ipcaUltimoMes: ipca.length ? ipca[ipca.length - 1][0] : null, valores: 0, ipcaMeses: ipca.length };
+  var ult = { linhas: datas.length, primeira: datas.length ? datas[0] : null, ultima: datas.length ? datas[datas.length - 1] : null, porSerie: { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }, ipcaUltimoMes: ipca.length ? ipca[ipca.length - 1][0] : null, valores: 0, ipcaMeses: ipca.length, legadas: 0 };
   ['cdi', 'ibov', 'ifix', 'spx', 'ptax'].forEach(function (c) {
     datas.forEach(function (iso) {
       var v = mapa[iso][c];
@@ -17058,6 +17221,12 @@ function benchFundirJanela_(estado, dadosJanela, ipcaJanela) {
 
 /** Lote [cursor, fimLote] coberto? Mesmo predicado do 656, sobre o estado. */
 function benchLoteCoberto_(estado, cursor, fimLote) {
+  // 658 (bateria): com linhas legadas (Date) nenhum lote está coberto
+  // — a autocura recoleta todos os lotes (valores deslocados podem
+  // estar em qualquer lote) e reescreve a série em texto ISO.
+  if (estado.legadas > 0) return false;
+  if (estado.cura && estado.cura.feitos.indexOf(cursor) < 0) return false;
+  try { if ((estado.curaAtiva || props_().getProperty('BENCH_CURA_LEGADAS') === '1') && !(estado.cura && estado.cura.feitos.indexOf(cursor) >= 0)) return false; } catch (eCura2) {}
   var ult = estado.ult;
   // 658: cabeca/cauda pelo gap (tolerancia de 12d cobre fim de semana
   // e feriado no limite do lote); exigir ultima >= fimLote travava o
@@ -17075,6 +17244,10 @@ function benchHoje_() { return toIsoDate_(new Date()); }
 function benchSeriesCompletas_(estado, iniNec) {
   var ult = estado.ult;
   if (!ult.ultima || !ult.linhas) return false;
+  // 658 (bateria): linhas legadas (Date) podem ter valores deslocados
+  // pelo fuso — incompletas até a autocura recoletar e reescrever.
+  if (estado.legadas > 0) return false;
+  try { if (estado.curaAtiva || props_().getProperty('BENCH_CURA_LEGADAS') === '1') return false; } catch (eCura) {}
   // 658: completude exige cobertura de iniNec ate HOJE (gap de cauda
   // incluido) — sem isso o job gerava payload com as series parando
   // no primeiro lote do backfill.
@@ -17091,8 +17264,54 @@ function benchIniNecDeContribs_(contribs) {
     : toIsoDate_(new Date(Date.now() - (2 * 365 + 45) * 86400000));
 }
 
+/**
+ * 658 (bateria): progresso da preparação e lotes da autocura vivem na
+ * própria aba Benchmarks (célula K1). Propriedades gravadas no meio
+ * de uma execução encerrada pelo teto da plataforma não chegam ao
+ * projeto do usuário (o write-back do envelope só fecha no retorno),
+ * e o job recomeçava do lote 1 sem rastro; a célula sobrevive ao
+ * encerramento e a preparação retoma de onde parou.
+ */
+var BENCH_PREP_META_COL_ = 11;
+function benchPrepMetaLer_(ss) {
+  try {
+    var sh = ss && ss.getSheetByName(BENCH_SHEET_);
+    if (!sh) return {};
+    var v = sh.getRange(1, BENCH_PREP_META_COL_).getValue();
+    var m = v ? JSON.parse(String(v)) : {};
+    return (m && typeof m === 'object') ? m : {};
+  } catch (eM) { return {}; }
+}
+function benchPrepMetaGravar_(ss, meta) {
+  try {
+    var sh = benchSheet_(ss);
+    sh.getRange(1, BENCH_PREP_META_COL_).setValue(JSON.stringify(meta || {}));
+    SpreadsheetApp.flush();
+  } catch (eM2) {}
+}
+function benchPrepMetaAtualizar_(ss, parcial) {
+  var meta = benchPrepMetaLer_(ss);
+  Object.keys(parcial || {}).forEach(function (k) {
+    if (parcial[k] === null) delete meta[k]; else meta[k] = parcial[k];
+  });
+  benchPrepMetaGravar_(ss, meta);
+  return meta;
+}
+
+/** Soma dias a uma data ISO em UTC puro (sem fuso de script/planilha). */
+function benchAddDias_(iso, n) {
+  var p = String(iso).slice(0, 10).split('-').map(Number);
+  var d = new Date(Date.UTC(p[0], p[1] - 1, p[2]) + Number(n || 0) * 86400000);
+  var mm = d.getUTCMonth() + 1, dd = d.getUTCDate();
+  return d.getUTCFullYear() + '-' + (mm < 10 ? '0' : '') + mm + '-' + (dd < 10 ? '0' : '') + dd;
+}
+
 /** Progresso da preparação (para a tela), gravado pelo job. */
-function benchProgresso_() {
+function benchProgresso_(ss) {
+  if (ss) {
+    var meta = benchPrepMetaLer_(ss);
+    if (meta && meta.progresso) return meta.progresso;
+  }
   try {
     var p = JSON.parse(props_().getProperty('BENCH_PREP') || 'null');
     if (p) return p;
@@ -17100,8 +17319,9 @@ function benchProgresso_() {
   return { lotesFeitos: 0, totalLotes: 0, ate: '', linhas: 0 };
 }
 
-function benchGravarProgresso_(p) {
+function benchGravarProgresso_(ss, p) {
   try { props_().setProperty('BENCH_PREP', JSON.stringify(p)); } catch (eP) {}
+  if (ss) benchPrepMetaAtualizar_(ss, { progresso: p });
 }
 
 /**
@@ -17113,25 +17333,69 @@ function benchBackfillPasso_(ss, estado) {
   var sh = benchSheet_(ss);
   var alvo = benchIniNecessario_(ss);
   if (!estado) estado = benchLerEstado_(sh);
-  var cursor = alvo.ini, feitos = 0, total = 0, proximo = null, fimProximo = null;
+  // 658 (bateria): autocura de linhas legadas — marca a cura para
+  // recoletar todos os lotes uma vez (a marca sobrevive entre
+  // execuções; o estado em memória carrega os lotes já curados).
+  try {
+    if ((estado.legadas > 0 || estado.curaAtiva || props_().getProperty('BENCH_CURA_LEGADAS') === '1') && !estado.cura) {
+      // 658 (bateria): retoma os lotes já curados da meta persistida —
+      // uma execução encerrada no teto não faz a cura recomeçar do 1.
+      estado.cura = { feitos: (estado.curaFeitosMeta || []).slice() };
+      estado.curaAtiva = true;
+      props_().setProperty('BENCH_CURA_LEGADAS', '1');
+      benchPrepMetaAtualizar_(ss, { curaAtiva: true, curaFeitos: estado.cura.feitos });
+    }
+  } catch (eCura3) {}
+  var cursor = alvo.ini, feitos = 0, total = 0, proximo = null, fimProximo = null, cursores = [];
   while (cursor <= alvo.hoje) {
-    var fimLote = toIsoDate_(new Date(Math.min(fromIsoDate_(alvo.hoje).getTime(), fromIsoDate_(cursor).getTime() + 364 * 86400000)));
-    total++;
+    // 658 (bateria): aritmética de datas em UTC puro — fromIsoDate_ usa
+    // o fuso do script e toIsoDate_ o da planilha; com fusos diferentes
+    // (ex.: planilha em America/Los_Angeles), "fimLote + 1 dia" voltava
+    // para o mesmo dia e o laço de lotes girava para sempre no último
+    // lote, travando a preparação até o teto da plataforma.
+    var fimLote = benchAddDias_(cursor, 364);
+    if (fimLote > alvo.hoje) fimLote = alvo.hoje;
+    total++; cursores.push(cursor);
     if (benchLoteCoberto_(estado, cursor, fimLote)) feitos++;
     else if (!proximo) { proximo = cursor; fimProximo = fimLote; }
-    cursor = toIsoDate_(new Date(fromIsoDate_(fimLote).getTime() + 86400000));
+    var proximoCursor = benchAddDias_(fimLote, 1);
+    if (proximoCursor <= cursor) break; // defesa: cursor sempre avança
+    cursor = proximoCursor;
   }
   if (!proximo) {
+    try { props_().deleteProperty('BENCH_CURA_LEGADAS'); } catch (eCura4) {}
+    benchPrepMetaAtualizar_(ss, { curaAtiva: null, curaFeitos: null });
+    estado.cura = null;
+    estado.curaAtiva = false;
     return { completo: true, estado: estado, avancou: true, progresso: { lotesFeitos: total, totalLotes: total, ate: estado.ult.ultima || '', linhas: estado.ult.linhas } };
   }
   var linhasAntes = estado.ult.linhas;
+  var ipcaMesesAntes = estado.ult.ipcaMeses || 0;
+  // 658 (bateria): grava o progresso ANTES da coleta — se a execução
+  // for encerrada no teto da plataforma no meio da coleta, a tela
+  // mostra o lote em andamento em vez de voltar a 0/0 sem rastro.
+  benchGravarProgresso_(ss, { lotesFeitos: feitos, totalLotes: total, ate: proximo, linhas: estado.ult.linhas });
   var coleta = benchColetar_(ss, proximo, fimProximo, true);
-  estado = benchFundirJanela_(estado, coleta.dadosJanela, coleta.ipcaJanela);
+  var curaAntes = estado.cura;
+  estado = benchFundirJanela_(estado, coleta.dadosJanela, coleta.ipcaJanela, !!curaAntes);
+  if (curaAntes) {
+    estado.cura = curaAntes;
+    if (estado.cura.feitos.indexOf(proximo) < 0) estado.cura.feitos.push(proximo);
+    // 658 (bateria): persiste cada lote curado na hora — se a execução
+    // cair no teto no lote seguinte, a cura retoma daqui.
+    benchPrepMetaAtualizar_(ss, { curaAtiva: true, curaFeitos: estado.cura.feitos });
+    if (cursores.every(function (c) { return estado.cura.feitos.indexOf(c) >= 0; })) {
+      estado.cura = null;
+      estado.curaAtiva = false;
+      benchPrepMetaAtualizar_(ss, { curaAtiva: null, curaFeitos: null });
+      try { props_().deleteProperty('BENCH_CURA_LEGADAS'); } catch (eCura5) {}
+    }
+  }
   try { props_().setProperty('BENCH_RESUMO', JSON.stringify(estado.ult)); } catch (eR) {}
   var completo = benchSeriesCompletas_(estado, alvo.ini);
   // 658: passo sem avanco (fonte fora do ar, lote impossivel) nao pode
   // girar ate o orcamento — quem chama para e reagenda.
-  var avancou = estado.ult.linhas > linhasAntes || benchLoteCoberto_(estado, proximo, fimProximo);
+  var avancou = estado.ult.linhas > linhasAntes || (estado.ult.ipcaMeses || 0) > ipcaMesesAntes || benchLoteCoberto_(estado, proximo, fimProximo);
   return {
     completo: completo, estado: estado, avancou: avancou,
     progresso: { lotesFeitos: feitos + 1, totalLotes: total, ate: fimProximo, linhas: estado.ult.linhas }
@@ -17149,7 +17413,7 @@ function benchBackfill_() {
   while (Date.now() - t0 <= 240000) {
     passo = benchBackfillPasso_(ss, estado);
     estado = passo.estado; lotes++;
-    benchGravarProgresso_(passo.progresso);
+    benchGravarProgresso_(ss, passo.progresso);
     if (passo.completo || !passo.avancou) break;
   }
   var ult = estado ? estado.ult : benchUltimasDatas_(benchSheet_(ss));
@@ -17165,7 +17429,12 @@ function benchAgendarJob_(atrasoSeg) {
     var agora = Date.now();
     var ag = 0;
     try { ag = Number(props_().getProperty('BENCH_JOB_AGENDADO') || 0); } catch (eA) {}
-    if (ag && ag > agora) return false; // já há um job a caminho
+    // 658 (bateria): carência de 10 min após o horário — o gatilho
+    // one-shot pode disparar com latência de minutos; sem a carência,
+    // os polls de 25s da tela apagavam e recriavam o gatilho antes de
+    // ele disparar e a preparação nunca saía do lugar (2 min ainda
+    // perdia para a latência real dos gatilhos).
+    if (ag && ag > agora - 600000) return false; // já há um job a caminho
     apagarTriggersFn627_(BENCH_JOB_HANDLER_);
     var quando = agora + Math.max(30, Number(atrasoSeg) || 60) * 1000;
     ScriptApp.newTrigger(BENCH_JOB_HANDLER_).timeBased().at(new Date(quando)).create();
@@ -17181,7 +17450,13 @@ function benchJobSegundoPlano_() {
   var lock = null;
   try {
     lock = LockService.getScriptLock();
-    if (!lock.tryLock(1000)) return { ok: false, motivo: 'ocupado' };
+    if (!lock.tryLock(1000)) {
+      // 658 (bateria): gatilho consumido sem rodar — reagenda para a
+      // preparação não depender do próximo poll da tela.
+      try { props_().deleteProperty('BENCH_JOB_AGENDADO'); } catch (eOcup) {}
+      benchAgendarJob_(120);
+      return { ok: false, motivo: 'ocupado' };
+    }
     try { props_().deleteProperty('BENCH_JOB_AGENDADO'); } catch (eD) {}
     var ss = getSpreadsheet_();
     var sh = ss.getSheetByName(BENCH_SHEET_);
@@ -17194,7 +17469,7 @@ function benchJobSegundoPlano_() {
       while (Date.now() - t0 <= 100000) {
         passo = benchBackfillPasso_(ss, estado);
         estado = passo.estado;
-        benchGravarProgresso_(passo.progresso);
+        benchGravarProgresso_(ss, passo.progresso);
         if (passo.completo) break;
         if (!passo.avancou) {
           var falhasSP = 0;
@@ -17203,11 +17478,12 @@ function benchJobSegundoPlano_() {
           return { ok: true, etapa: 'sem-progresso', progresso: passo.progresso, falhas: falhasSP };
         }
       }
-      if (!passo || !passo.completo) { benchAgendarJob_(60); return { ok: true, etapa: 'backfill', progresso: passo ? passo.progresso : benchProgresso_() }; }
+      if (!passo || !passo.completo) { benchAgendarJob_(60); return { ok: true, etapa: 'backfill', progresso: passo ? passo.progresso : benchProgresso_(ss) }; }
     }
     // 2) séries completas: gera os payloads (cache do dia)
     benchGerarPayloads_(ss);
     try { props_().deleteProperty('BENCH_PREP'); } catch (eP2) {}
+    benchPrepMetaAtualizar_(ss, { progresso: null });
     try { props_().deleteProperty('BENCH_JOB_FALHAS'); } catch (eF2) {}
     return { ok: true, etapa: 'payloads', ms: Date.now() - t0 };
   } catch (e) {
@@ -17230,10 +17506,10 @@ function benchPreparar() {
   benchAgendarJob_(30);
   var ss = getSpreadsheet_();
   var sh = ss.getSheetByName(BENCH_SHEET_);
-  if (!sh || sh.getLastRow() < 2) return { completo: false, parcial: true, progresso: benchProgresso_() };
+  if (!sh || sh.getLastRow() < 2) return { completo: false, parcial: true, progresso: benchProgresso_(ss) };
   var estado = benchLerEstado_(sh);
   var alvo = benchIniNecessario_(ss);
-  if (!benchSeriesCompletas_(estado, alvo.ini)) return { completo: false, parcial: true, progresso: benchProgresso_() };
+  if (!benchSeriesCompletas_(estado, alvo.ini)) return { completo: false, parcial: true, progresso: benchProgresso_(ss) };
   return { completo: true, parcial: false, linhas: estado.ult.linhas, primeira: estado.ult.primeira, ultima: estado.ult.ultima, porSerie: estado.ult.porSerie };
 }
 
@@ -17268,8 +17544,55 @@ function benchAquecer_() {
   } catch (eAq) { return { ok: false, motivo: String(eAq && eAq.message || eAq) }; }
 }
 
+/** Garante o gatilho da automação do comparativo (658: card próprio). */
+function garantirTriggerBenchmarks_() { return garantirGatilhoJob627_('benchmarks'); }
+
 /**
- * Rotina diária (madrugada, acoplada ao Histórico diário): coleta as
+ * Handler público da automação “Comparativo de índices” (658): mesmo
+ * ciclo das demais automações — registro em Execuções/Ver histórico,
+ * retry 648 (3 tentativas ~15 min, alerta só após esgotar) e monitor.
+ */
+function benchAutomacaoDiaria() {
+  return executarJob_('benchmarks', 'Comparativo de índices', benchExecutarAutomacao_);
+}
+
+function benchExecutarAutomacao_() {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var r = benchAtualizarDiario();
+    var payloads = (r && r.payloads) || null;
+    var fontesFalhas = [];
+    try {
+      var fontes = JSON.parse(props_().getProperty('BENCH_FONTES') || '{}');
+      var nomesFontes = { cdi: 'CDI', ptax: 'PTAX', ipca: 'IPCA', ibov: 'Ibovespa', ifix: 'IFIX', spx: 'S&P 500' };
+      Object.keys(nomesFontes).forEach(function (c) {
+        if (fontes[c] && fontes[c].ok === false) fontesFalhas.push(nomesFontes[c]);
+      });
+    } catch (eFontes) {}
+    if (!payloads || payloads.ok !== true) {
+      benchAgendarJob_(300);
+      throw new Error('Não consegui preparar o comparativo de índices agora. A preparação continua em segundo plano e esta automação tenta de novo automaticamente.');
+    }
+    var ultima = '';
+    try {
+      var resumo = JSON.parse(props_().getProperty('BENCH_RESUMO') || 'null');
+      if (resumo && resumo.ultima) ultima = String(resumo.ultima);
+    } catch (eResumo) {}
+    var detalhe = 'Comparativo pronto' + (ultima ? ' (séries até ' + ultima + ')' : '') +
+      ': ' + (Number(payloads.gerados) || 0) + ' resultado(s) gerado(s), ' +
+      (Number(payloads.pulados) || 0) + ' já estava(m) pronto(s).';
+    if (fontesFalhas.length) {
+      return { success: true, partial: true, message: detalhe + ' Fonte(s) sem atualização hoje: ' + fontesFalhas.join(', ') + ' — o gráfico usa o último dado bom dessas fontes.' };
+    }
+    return { success: true, message: detalhe };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Rotina diária (madrugada, automação própria): coleta as
  * séries do dia, completa o backfill se faltar e gera os payloads —
  * o cache do dia fica pronto antes da manhã.
  */
@@ -17317,7 +17640,7 @@ function benchMetaLer_(sel) {
 }
 
 function benchChave_(sel, dv, ult) {
-  return 'bench_sim_v4_' + benchHash_(sel + '|' + dv + '|' + ult.ultima + '|' + ult.linhas + '|' + (ult.ipcaUltimoMes || '') + '|' + (ult.valores || 0) + '|' + (ult.ipcaMeses || 0));
+  return 'bench_sim_v4_' + benchHash_(sel + '|' + dv + '|' + ult.ultima + '|' + ult.linhas + '|' + (ult.ipcaUltimoMes || '') + '|' + (ult.valores || 0) + '|' + (ult.ipcaMeses || 0) + '|' + (ult.legadas || 0));
 }
 
 /** Grava o payload pronto na aba oculta BenchCache (coluna por chave). */
@@ -17515,21 +17838,25 @@ function benchSeriesBrutas_(sh) {
   // Leitura unica em bloco (colunas 1-9): series diarias, IPCA mensal e
   // ultimas datas saem da mesma leitura (antes eram duas leituras
   // completas da aba no caminho frio).
-  var ult = { linhas: 0, primeira: null, ultima: null, porSerie: { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }, ipcaUltimoMes: null, valores: 0, ipcaMeses: 0 };
-  var mapa = {}, ipca = [];
+  var ult = { linhas: 0, primeira: null, ultima: null, porSerie: { cdi: null, ibov: null, ifix: null, spx: null, ptax: null }, ipcaUltimoMes: null, valores: 0, ipcaMeses: 0, legadas: 0 };
+  var mapa = {}, ipca = [], legadas = 0;
   var nLin = sh.getLastRow() - 1;
   if (nLin > 0) {
     var vals = sh.getRange(2, 1, nLin, 9).getValues();
     var campos = ['cdi', 'ibov', 'ifix', 'spx', 'ptax'];
     vals.forEach(function (r) {
-      var ym = r[7] instanceof Date ? toIsoDate_(r[7]).slice(0, 7) : String(r[7] || '').slice(0, 7);
+      var ym = benchYmCelula_(r[7]);
       if (/^\d{4}-\d{2}$/.test(ym) && r[8] !== '' && r[8] !== null) {
         ipca.push([ym, Number(r[8])]);
         ult.ipcaMeses++;
         if (!ult.ipcaUltimoMes || ym > ult.ipcaUltimoMes) ult.ipcaUltimoMes = ym;
       }
       if (!r[0]) return;
-      var iso = toIsoDate_(r[0]);
+      // 658 (bateria): célula de data legada (Date, escrita antes da
+      // correção de fuso) pode guardar valor deslocado de dia/mês —
+      // conta para a autocura recoletar e reescrever em texto ISO.
+      if (r[0] instanceof Date) legadas++;
+      var iso = benchIsoCelula_(r[0]);
       mapa[iso] = {
         cdi: r[1] === '' ? null : Number(r[1]),
         ibov: r[2] === '' ? null : Number(r[2]),
@@ -17549,6 +17876,7 @@ function benchSeriesBrutas_(sh) {
       });
     });
     ipca.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+    ult.legadas = legadas;
   }
   var datas = Object.keys(mapa).sort();
   var col = function (campo, casas) {
@@ -17560,7 +17888,7 @@ function benchSeriesBrutas_(sh) {
   return {
     datas: datas,
     cdi: col('cdi', 6), ibov: col('ibov', 2), ifix: col('ifix', 4),
-    spx: col('spx', 2), ptax: col('ptax', 4), ipca: ipca, ult: ult
+    spx: col('spx', 2), ptax: col('ptax', 4), ipca: ipca, ult: ult, legadas: legadas
   };
 }
 
@@ -17784,17 +18112,17 @@ function getBenchmarkData(investor) {
   var sel = String(investor || 'all');
   if (!sh || sh.getLastRow() < 2) {
     benchAgendarJob_(30);
-    return { success: true, vazio: true, preparando: true, datas: [], progresso: benchProgresso_() };
+    return { success: true, vazio: true, preparando: true, datas: [], progresso: benchProgresso_(ss) };
   }
   var ult = null;
   try { ult = JSON.parse(props_().getProperty('BENCH_RESUMO') || 'null'); } catch (eU) {}
-  if (!ult || !ult.linhas || ult.valores === undefined) {
+  if (!ult || !ult.linhas || ult.valores === undefined || ult.legadas === undefined) {
     ult = benchUltimasDatas_(sh);
     if (ult.linhas) { try { props_().setProperty('BENCH_RESUMO', JSON.stringify(ult)); } catch (eU2) {} }
   }
   if (!ult.linhas) {
     benchAgendarJob_(30);
-    return { success: true, vazio: true, preparando: true, datas: [], progresso: benchProgresso_() };
+    return { success: true, vazio: true, preparando: true, datas: [], progresso: benchProgresso_(ss) };
   }
   var dv = dadosVersao_();
   var chaveAtual = benchChave_(sel, dv, ult);
@@ -17823,7 +18151,7 @@ function getBenchmarkData(investor) {
   var r = benchComputarPayload_(ss, sel, estado, contribs, t0);
   if (!r) {
     benchAgendarJob_(30);
-    return { success: true, vazio: true, preparando: true, datas: [], progresso: benchProgresso_() };
+    return { success: true, vazio: true, preparando: true, datas: [], progresso: benchProgresso_(ss) };
   }
   return r;
 }
