@@ -11,8 +11,11 @@ Um **dashboard completo de carteira de Bitcoin** que roda 100% dentro do Google:
 a planilha é o banco de dados, o Google Apps Script é o servidor e o dashboard é
 uma página web publicada por ele (funciona no computador e no celular).
 
-Este repositório é um **guia de montagem do zero**, para quem nunca programou.
-Você vai copiar cinco scripts e o manifesto, colar no Google, publicar e usar. Nenhuma
+Este repositório é um **guia de instalação do zero**, para quem nunca programou.
+O caminho recomendado é **pelo modelo**: você faz uma cópia da planilha modelo
+(ela já vem com todas as abas e o programa dentro), publica, autoriza e usa —
+sem colar código. Quem preferir montar tudo na mão continua podendo: o caminho
+manual segue documentado como alternativa e referência de auditoria. Nenhuma
 assinatura, nenhum servidor, nenhum cartão de crédito — só uma conta Google
 (e, opcionalmente, um bot no Telegram).
 
@@ -25,7 +28,7 @@ assinatura, nenhum servidor, nenhum cartão de crédito — só uma conta Google
 ## Índice
 
 - [O que você vai ter](#o-que-você-vai-ter-no-final)
-- [Instalação](#antes-de-começar) · [Passo 1](#passo-1--criar-a-planilha) · [Passo 2](#passo-2--criar-o-projeto-no-google-apps-script) · [Passo 3](#passo-3--configurar-o-projeto) · [Passo 4](#passo-4--publicar-o-dashboard-web-app)
+- [Instalação pelo modelo (recomendado)](#instalação-pelo-modelo--recomendado) · [Guia completo](docs/00-instalacao-modelo.md) · [Instalação manual](#instalação-manual-alternativa-e-auditoria)
 - [Atualizar](#já-tem-instalado-atualizar) · [Telas](#telas-do-dashboard) · [Backup](#backup-e-recuperação) · [Problemas](#problemas-comuns)
 - [Privacidade e seus dados](#privacidade-e-seus-dados)
 
@@ -77,7 +80,7 @@ Você precisa de:
 
 - [ ] uma conta Google (Gmail) — é onde a planilha e o dashboard vivem
 - [ ] um computador com navegador (a montagem é mais fácil no computador)
-- [ ] cerca de **40 minutos** na primeira vez
+- [ ] **poucos minutos** pelo modelo (cerca de 40 minutos no caminho manual)
 - [ ] opcional: Telegram instalado no celular (para receber alertas)
 
 Você **não** precisa de: servidor, hospedagem, domínio, cartão de crédito,
@@ -87,17 +90,22 @@ chave de API paga ou conhecimento em programação.
 
 ## Resumo do que fazer (leia antes de começar)
 
+**Pelo modelo (recomendado):**
+
 | O que | Onde | Ação |
 |---|---|---|
-| 4 abas com cabeçalhos | Google Sheets | **CRIAR** |
-| 5 arquivos de código + manifesto | Apps Script | **CRIAR + COLAR** (conteúdo de `src/`) |
-| Fuso horário | Configurações do projeto | **SUBSTITUIR** (opcional) |
-| Janela do DCA e % do caixa especial | `Code.gs` → `var DCA_PLAN` | **SUBSTITUIR** (opcional) |
-| Token e chat id do Telegram | dashboard → Configurações | **SUBSTITUIR** (opcional) |
-| Implantação do web app | Apps Script → Implantar | **CRIAR** |
-| Gatilhos | criados por `setupProject` | automático |
+| Cópia da planilha modelo | link do modelo | **FAZER UMA CÓPIA** (abas e programa vêm junto) |
+| Implantação do web app | Apps Script → Implantar | **CRIAR** (já vem pré-configurada) |
+| Autorização | telas do Google | **PERMITIR** (marcar todas as caixas) |
+| Chave do Apps Script | script.google.com/home/usersettings | **ATIVAR** (para a atualização automática) |
+| Migração para o automático | dashboard → Configurações → Atualizações | **ATUALIZAR AGORA** (uma vez) |
+| Gatilhos | criados na instalação | automático |
 
-### Mapa: qual arquivo colar em qual lugar
+**No caminho manual** (alternativa), você cria as 4 abas com cabeçalhos, cola os
+5 arquivos de código + manifesto de `src/`, roda `setupProject` e publica —
+detalhes na [instalação manual](#instalação-manual-alternativa-e-auditoria).
+
+### Mapa: qual arquivo colar em qual lugar (caminho manual)
 
 | Arquivo do repositório | Crie no editor como | Tipo | Obrigatório |
 |---|---|---|---|
@@ -115,6 +123,76 @@ Cada documento abaixo repete esses apontamentos no ponto exato, com o bloco
 **“Onde está no código”**.
 
 ---
+
+## Instalação (pelo modelo — recomendado)
+
+O Satoshi Ledger roda na **sua** conta do Google: a planilha e o programa ficam
+no seu Drive, sem compartilhar nada com ninguém. A instalação é feita uma única
+vez e leva poucos minutos. Depois dela, as versões novas sobem sozinhas.
+
+> Se você tem mais de uma conta do Google aberta no navegador, confira o avatar
+> no canto superior direito: a cópia precisa nascer na conta que vai usar o
+> painel. Na dúvida, abra o link do modelo em uma **janela anônima** e entre só
+> com a conta certa.
+
+### Passo 1 — Fazer a sua cópia
+
+1. Abra o link do modelo: https://docs.google.com/spreadsheets/d/1vKpnNynyrkgCr_f_xRyI-0hrnBYRrde3QroBg-0228k/copy
+2. Clique em **Fazer uma cópia**. O Google avisa que o programa (Apps Script) também é copiado — é assim mesmo.
+3. A cópia nasce no seu Google Drive, já com todas as abas e o programa dentro. Você pode renomear para o nome que quiser.
+
+### Passo 2 — Publicar e autorizar
+
+1. Abra a sua cópia e clique em **Extensões → Apps Script**. (Se o menu mostrar "Processando…" por alguns segundos, aguarde.)
+2. Clique em **Implantar → Nova implantação**. Você não precisa mexer em nenhum arquivo.
+3. A implantação já vem pronta: **App da Web**, **Executar como: Eu**, **Quem pode acessar: Somente eu**.
+4. Clique em **Implantar** e depois em **Autorizar acesso**. Escolha a sua conta; o Google pode pedir confirmação no celular — aprove.
+5. Se aparecer o aviso de aplicativo não verificado, continue: em inglês, **"Go to Satoshi Ledger (unsafe)"**; em português, **Avançado → Acessar Satoshi Ledger (não seguro)**. O aviso aparece porque o aplicativo é seu, criado na sua conta.
+6. Marque **todas** as caixas de permissão (**"Select all"** / **"Selecionar tudo"**) e clique em **Permitir** / **Continuar**.
+7. Copie o endereço que termina em **/exec**: é o link do seu painel. Guarde nos favoritos.
+
+### Passo 3 — Ligar a chave do Apps Script
+
+1. Abra **script.google.com/home/usersettings** (na mesma conta). Se um aviso cobrir a tela, feche-o.
+2. Ative a opção **Google Apps Script API**.
+
+Sem essa chave, o painel abre, mas não se atualiza sozinho.
+
+### Pronto: abrir e migrar
+
+1. Abra o link do seu painel. **A primeira abertura leva até uns 30 segundos** — é normal, aguarde.
+2. Vá em **Configurações → Atualizações** e toque em **Atualizar agora**. O atualizador pode pedir uma autorização própria (mesmo caminho: continuar e marcar todas as caixas). Essa etapa troca o modelo clássico pelo modelo automático (SLCore), mantendo o mesmo link e os mesmos dados.
+3. Quando terminar, recarregue o painel.
+
+A partir daí, com a atualização automática ligada, cada versão nova é aplicada
+sozinha em poucos minutos, com backup e volta automática se algo der errado. O
+código que roda no seu painel é o deste repositório — a seção de auditoria
+mostra como conferir.
+
+Depois de instalar, siga para o [Passo 4.5 — Carregar o histórico de preços](#passo-45--carregar-o-histórico-de-preços-uma-vez)
+e o [Passo 5 — Registrar as primeiras compras](#passo-5--registrar-as-primeiras-compras).
+
+### Problemas comuns (instalação pelo modelo)
+
+- **A cópia nasceu na conta errada** — apague a cópia e refaça o passo 1 na conta certa (janela anônima ajuda).
+- **Aplicativo não verificado** — esperado na primeira autorização; continue pelo link "(unsafe)" / "(não seguro)" e marque todas as caixas.
+- **Erro 403 pedindo a mesma conta do dashboard** — o atualizador abriu em outra conta; reabra o painel na conta dona da cópia e toque em **Atualizar agora** de novo.
+- **Erro 403 sem falar de conta** — a chave do passo 3 está desligada; ative e tente de novo.
+- **Tela branca** — aguarde ~30 s e recarregue; confira "Somente eu" e a conta.
+- **"Não foi possível confirmar se seu dashboard está restrito"** — confira em **Configurações → Segurança**; com a implantação em "Somente eu" e a planilha restrita, está tudo certo (a confirmação pode levar um pouco na primeira vez).
+
+📖 Guia completo, com os mesmos passos e mais detalhes: [`docs/00-instalacao-modelo.md`](docs/00-instalacao-modelo.md)
+
+---
+
+## Instalação manual (alternativa e auditoria)
+
+Quem preferir montar tudo na mão — ou quiser auditar arquivo por arquivo —
+pode seguir o caminho manual abaixo: criar a planilha, colar os arquivos de
+`src/` e o manifesto no editor, configurar e publicar. O resultado é o mesmo
+painel; o modelo só elimina a etapa de colagem. Os guias detalhados continuam
+em [`docs/01-planilha.md`](docs/01-planilha.md) e
+[`docs/03-apps-script.md`](docs/03-apps-script.md).
 
 ## Passo 1 — Criar a planilha
 
@@ -529,6 +607,7 @@ src/Email.gs               → relatório mensal por email (obrigatório)
 src/GravaHistoricoMensal.gs→ grava o histórico do mês à mão (opcional)
 src/Cotacao.gs             → teste da cotação (opcional)
 src/appsscript.json        → configuração do projeto
+docs/00-instalacao-modelo.md → instalar pelo modelo (recomendado)
 docs/01-planilha.md        → abas e colunas em detalhe
 docs/02-apis.md            → as APIs gratuitas usadas (e como funcionam)
 docs/03-apps-script.md     → editor, arquivos e autorização
@@ -563,6 +642,11 @@ Se tudo estiver certo, estes itens passam:
 Se algum item falhar, veja [`docs/10-problemas.md`](docs/10-problemas.md).
 
 ## Quanto tempo leva
+
+**Pelo modelo (recomendado):** cópia + publicar + autorizar + chave + migração
+levam **poucos minutos** no total.
+
+**No caminho manual:**
 
 | Etapa | Tempo |
 |---|---|

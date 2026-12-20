@@ -78,17 +78,26 @@ Há dois jeitos de disparar esse fluxo, controlados pelo interruptor
 
 ## Usuário novo (do zero)
 
-1. Faça uma cópia da planilha modelo para o seu Google Drive
-   (Arquivo → Fazer uma cópia). A cópia já nasce com o loader vinculado à
-   biblioteca oficial.
-2. Abra **Extensões → Apps Script** e publique o dashboard:
+O caminho recomendado é **pelo modelo** — o passo a passo completo está em
+[`00-instalacao-modelo.md`](00-instalacao-modelo.md). Em resumo:
+
+1. Confira a conta do Google (com mais de uma conta aberta, a cópia precisa
+   nascer na conta que vai usar o painel; na dúvida, use janela anônima).
+2. Faça uma cópia da planilha modelo:
+   https://docs.google.com/spreadsheets/d/1vKpnNynyrkgCr_f_xRyI-0hrnBYRrde3QroBg-0228k/copy
+   — a cópia nasce no seu Drive com as abas e o programa dentro.
+3. Abra **Extensões → Apps Script** e publique o dashboard:
    **Implantar → Nova implantação → App da Web**, executar como **Eu**,
-   acesso **Somente eu**.
-3. Abra a URL da implantação e autorize o acesso pedido (só a sua planilha
-   e os serviços que o próprio dashboard usa).
-4. Pronto: o dashboard abre com os seus dados. Para conferir que está
-   restrito, abra **Configurações → Segurança**: Dashboard e Planilha devem
-   mostrar **Somente eu / Restrito**.
+   acesso **Somente eu** (a implantação já vem pré-configurada assim).
+   Autorize o acesso marcando todas as caixas de permissão.
+4. Ative a **Google Apps Script API** em
+   **script.google.com/home/usersettings** — sem ela, a atualização
+   automática não funciona.
+5. Abra a URL da implantação (a primeira abertura leva até uns 30 segundos)
+   e, em **Configurações → Atualizações**, toque em **Atualizar agora** para
+   migrar ao modelo automático (SLCore), mantendo o mesmo link e os dados.
+6. Pronto: para conferir que está restrito, abra **Configurações →
+   Segurança**: Dashboard e Planilha devem mostrar **Somente eu / Restrito**.
 
 ## Usuário de versão antiga (modelo clássico → SLCore)
 
