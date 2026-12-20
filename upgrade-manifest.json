@@ -1,9 +1,13 @@
 {
-  "libraryHash": "598719d11d6c592829745f7e9e903dc7ffdbdee40a2ddb0b344777712aa3d352",
+  "libraryHash": "002397243cdd8a1dc566a075ff5385390c27551b0738c014674e24d1548b247f",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 50,
-  "loaderFingerprint": "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
-  "notes": "Se a troca direta de versão falhar por qualquer motivo, a atualização automática agora tenta o outro caminho sozinha, em vez de parar na primeira falha — em alguns projetos a versão ficava parada mesmo com a chavinha ligada.",
-  "publishedAt": "2026-12-19",
-  "version": "4.6.43"
+  "libraryVersion": 51,
+  "loaderFingerprint": "ce98fca93a688686ee4e0cb46cd311b0aaf9d0396a89cb3a87aa8420691fc7a6",
+  "loaderFingerprintsAnteriores": [
+    "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
+    "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc"
+  ],
+  "notes": "O gráfico de comparação com CDI, Ibovespa, IPCA, IFIX e S&P 500 agora abre para todos — em alguns projetos ele não carregava. Ele também já vem pronto ao abrir a Performance, preparado em segundo plano durante a madrugada, sem espera.",
+  "publishedAt": "2026-12-20",
+  "version": "4.6.44"
 }
