@@ -71,8 +71,14 @@ Há dois jeitos de disparar esse fluxo, controlados pelo interruptor
 **Atualização automática** em **Configurações → Atualizações**:
 
 - **Ligado:** quando há versão nova aprovada, o dashboard se atualiza
-  sozinho de madrugada — backup, troca de pin, conferência e volta
-  automática se algo falhar — sem você precisar clicar em nada.
+  sozinho — em segundo plano ou, no mais tardar, ao abrir o dashboard —
+  com backup, troca de pin, conferência e volta automática se algo
+  falhar, sem você precisar clicar em nada. (Em projetos novos, o
+  Google não permite a troca em segundo plano; nesses casos a versão
+  nova é aplicada ao abrir o dashboard, com o aviso "Aplicando a
+  versão nova…" por alguns segundos. A aplicação ao abrir chegou na
+  4.6.45: quem ainda está numa versão anterior precisa de um último
+  toque em **Atualizar agora** — veja "um último toque" abaixo.)
 - **Desligado:** nada atualiza sozinho. Quando houver versão nova, abra
   **Configurações → Atualizações** e clique em **Atualizar agora**.
 
@@ -91,8 +97,8 @@ O caminho recomendado é **pelo modelo** — o passo a passo completo está em
    acesso **Somente eu** (a implantação já vem pré-configurada assim).
    Autorize o acesso marcando todas as caixas de permissão.
 4. Ative a **Google Apps Script API** em
-   **script.google.com/home/usersettings** — sem ela, a atualização
-   automática não funciona.
+   **script.google.com/home/usersettings** — sem ela, o atualizador não
+   consegue acessar o seu projeto e a atualização automática não funciona.
 5. Abra a URL da implantação (a primeira abertura leva até uns 30 segundos)
    e, em **Configurações → Atualizações**, toque em **Atualizar agora** para
    migrar ao modelo automático (SLCore), mantendo o mesmo link e os dados.
@@ -150,18 +156,40 @@ Duas telas podem aparecer:
   clique em **Permitir**. É o aviso padrão do Google para aplicativos que
   ainda estão passando pelo processo de verificação dele.
 - **"Acesso bloqueado: o app Satoshi Ledger não concluiu o processo de
-  verificação do Google — Erro 403: access_denied"**: enquanto a
-  verificação do Google não sai, o acesso ao atualizador é liberado
-  e-mail por e-mail pelo mantenedor do projeto. Se você viu essa tela,
-  o seu e-mail ainda não foi liberado: fale com o mantenedor informando
-  o e-mail da conta Google que você usa no dashboard. Depois da
-  liberação, tente atualizar de novo — a tela passa a ser a de "app não
-  verificado" acima. Seus dados não são afetados por esse bloqueio: a
-  atualização simplesmente não começa.
+  verificação do Google — Erro 403: access_denied"**: o aplicativo do
+  atualizador já está publicado e a autorização é aberta a qualquer
+  conta do Google — não é preciso pedir liberação do seu e-mail ao
+  mantenedor. Se essa tela aparecer, o mais comum é a autorização ter
+  sido cancelada ou aberta em outra conta: feche a janela, confirme
+  que o dashboard está aberto na conta dona da cópia e tente atualizar
+  de novo — a tela passa a ser a de "app não verificado" acima. Seus
+  dados não são afetados: a atualização simplesmente não começa.
 
 Se algo falhar no meio, o atualizador volta sozinho à versão anterior e
 explica a causa. Depois de uma atualização, o botão **Desfazer** volta ao
 modelo anterior.
+
+## Você já está no SLCore, mas numa versão anterior à 4.6.45 — um último toque
+
+A aplicação automática **ao abrir o dashboard** chegou na versão 4.6.45.
+Quem está numa versão SLCore anterior (4.6.44 ou mais antiga) ainda não
+tem esse caminho: em projetos novos, a troca em segundo plano não
+conclui, e a versão pode ficar parada mesmo com a chavinha ligada.
+
+É um toque só, uma única vez:
+
+1. Confira a sua versão no rodapé do dashboard ou em **Sobre**. Se for
+   4.6.44 ou anterior, siga os passos abaixo.
+2. Abra **Configurações → Atualizações** e toque em **Atualizar agora**.
+   O atualizador faz backup, troca a versão e confere o resultado, sem
+   tocar nos seus dados nem mudar o endereço do dashboard.
+3. Recarregue o dashboard e confira no rodapé que a versão nova entrou.
+
+Da 4.6.45 em diante, com a chavinha **Atualização automática** ligada,
+cada versão nova é aplicada sozinha — em segundo plano ou, no mais
+tardar, ao abrir o dashboard — sem nenhum toque. Se a chavinha estiver
+desligada, nada sobe sozinho: toque em **Atualizar agora** quando
+quiser atualizar.
 
 ## Conferir o código que está rodando
 

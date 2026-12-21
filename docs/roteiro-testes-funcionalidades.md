@@ -1,6 +1,6 @@
 # Roteiro de testes — Funcionalidades PC e celular
 
-**Versão alvo:** 4.6.44 · **Atualizado em:** 18/12/2026
+**Versão alvo:** 4.6.45 · **Atualizado em:** 18/12/2026
 **Uso:** ambiente de teste, dados fictícios, foco no crítico. Fixtures e registro detalhado em `TESTES.md`, seções 0 e 2 a 10.
 
 ## Preparação
@@ -24,7 +24,7 @@
 
 ## Filtros e moedas
 - [ ] **Filtro de investidor** — todas as seções ao mesmo tempo.
-- [ ] **Filtro de operações** — grid abre em **Todas as operações**; Comuns (sem Aave) disponível; contador/range não aparecem. Pós-salvar: toast aponta o filtro que escondia (operação/investidor/período), sem trocar Tudo à toa.
+- [ ] **Filtro de operações** — grid abre em **Todas as operações** a cada abertura da aba (661; não herda o filtro anterior); Comuns (sem Aave) disponível; contador/range não aparecem. Pós-salvar: toast aponta o filtro que escondia (operação/investidor/período), sem trocar Tudo à toa.
 - [ ] **Filtro de período** — 7D/30D/6M/1A/Tudo.
 - [ ] **Personalizado no topo** — escolher intervalo; cards, gráficos e grids coerentes.
 - [ ] **Personalizado nas movimentações** — abre o mesmo modal e filtra só o grid; datas corretas.

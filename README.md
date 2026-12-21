@@ -165,7 +165,11 @@ Sem essa chave, o painel abre, mas não se atualiza sozinho.
 3. Quando terminar, recarregue o painel.
 
 A partir daí, com a atualização automática ligada, cada versão nova é aplicada
-sozinha em poucos minutos, com backup e volta automática se algo der errado. O
+sozinha — em segundo plano ou, no mais tardar, ao abrir o dashboard — com
+backup e volta automática se algo der errado. Em projetos novos, o Google não
+permite a troca em segundo plano; nesses casos você verá "Aplicando a versão
+nova…" por alguns segundos ao abrir o dashboard, e ele recarrega já
+atualizado, sem nenhum toque. O
 código que roda no seu painel é o deste repositório — a seção de auditoria
 mostra como conferir.
 
@@ -461,6 +465,13 @@ mesma aba a **migração assistida** para o modelo SLCore, que mantém o mesmo
 endereço do dashboard. O modelo SLCore usa uma biblioteca central numerada
 (o "pin") mantida pelo projeto; o seu projeto guarda só um carregador pequeno,
 e a atualização troca o número da biblioteca.
+
+**Está na 4.6.44 ou numa versão SLCore anterior?** A aplicação automática
+ao abrir o dashboard chegou na 4.6.45: faça um último toque em
+**Atualizar agora** para chegar a ela. Da 4.6.45 em diante, com a
+chavinha de atualização automática ligada, cada versão nova é aplicada
+sozinha — em segundo plano ou, no mais tardar, ao abrir o dashboard —
+sem nenhum toque.
 
 **Caminho alternativo — manual:** continua valendo para qualquer versão e é o
 reserva se algo impedir o automático. Use o guia **[ATUALIZAR.md](ATUALIZAR.md)**

@@ -12,6 +12,59 @@
 /** Grava o câmbio histórico (PTAX da data) nas linhas sem câmbio, para o
  *  custo BRL nunca depender de câmbio recalculado depois (o capital BRL
  *  oscilava entre cargas quando a linha não tinha câmbio gravado). */
+/**
+ * 660: reparo unico e idempotente da coluna E ("Cotação R$") das
+ * linhas antigas da aba Aportes. As linhas novas ja gravam o
+ * cambio da operacao (coluna I) e o preco em R$ como valor; as
+ * antigas dependiam da formula =D*Moedas!B$2, que quebrou
+ * (#NAME?) quando a funcao COTACAO saiu do projeto no modelo
+ * SLCore. Para cada linha antiga cuja coluna E ainda seja
+ * formula (ou erro vindo dela), grava o valor fixo
+ * E = D x PTAX da data da operacao (compra para compras, venda
+ * para vendas — a mesma regra fiscal; fim de semana/feriado usa
+ * a ultima PTAX publicada antes da data, como no restante do
+ * sistema). Escreve SOMENTE na coluna E das linhas reparadas:
+ * nenhuma outra celula muda. Linha ja com valor fixo nao e
+ * tocada; sem PTAX confirmada da data, a linha fica para a
+ * proxima rodada (nunca grava cambio provisório como fato).
+ * Idempotente: depois do reparo nao resta formula na coluna e a
+ * propriedade REPARO660_COTACAO_REAL encerra as varreduras.
+ */
+var REPARO660_PROP_ = 'REPARO660_COTACAO_REAL';
+function repararCotacaoReal660_(ss) {
+  ss = ss || getSpreadsheet_();
+  var props = props_();
+  if (String(props.getProperty(REPARO660_PROP_) || '') === '1') return { reparados: 0, pendentes: 0, jaFeito: true };
+  var sheet = ss.getSheetByName(APP.SHEETS.CONTRIBUTIONS);
+  if (!sheet || sheet.getLastRow() < 2) return { reparados: 0, pendentes: 0 };
+  var n = sheet.getLastRow() - 1;
+  var formulasE = sheet.getRange(2, 5, n, 1).getFormulas();
+  var valores = sheet.getRange(2, 1, n, 5).getValues();
+  var reparados = 0, pendentes = 0;
+  for (var i = 0; i < n; i++) {
+    var formula = String((formulasE[i] && formulasE[i][0]) || '');
+    if (!formula) continue; // valor fixo: nao tocar
+    var r = valores[i];
+    var iso = toIsoDate_(r[0]);
+    var precoUsd = cleanNumber_(r[3]);
+    if (!iso || !(precoUsd > 0)) { pendentes++; continue; }
+    var lado = cleanNumber_(r[2]) < 0 ? 'venda' : 'compra';
+    var info = cotacaoDolarDoDiaInfo_(iso, lado);
+    if (!info || !(info.fx > 0) || info.fonte !== 'ptax') { pendentes++; continue; }
+    sheet.getRange(i + 2, 5).setValue(precoUsd * info.fx);
+    reparados++;
+  }
+  if (!pendentes) props.setProperty(REPARO660_PROP_, '1');
+  if (reparados > 0 || pendentes > 0) {
+    registrarExecucao_('reparo', 'cotacao-real-660', pendentes ? 'parcial' : 'ok',
+      'Cotação R$ das linhas antigas gravada como valor (D x PTAX da data): ' + reparados + ' linha(s) reparada(s)' + (pendentes ? ', ' + pendentes + ' aguardando PTAX da data' : '') + '. Nenhuma outra coluna foi alterada.', '', 0);
+  }
+  return { reparados: reparados, pendentes: pendentes };
+}
+
+/** 660: entrada publica do reparo (mesma funcao do caminho automatico). */
+function repararCotacaoReal660() { return repararCotacaoReal660_(null); }
+
 function preencherFxFaltantes_(ss) {
   var sheet = ss.getSheetByName(APP.SHEETS.CONTRIBUTIONS);
   if (!sheet || sheet.getLastRow() < 2) return 0;
@@ -62,7 +115,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.44',
+  VERSION: '4.6.45',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -356,7 +409,38 @@ function doGet(e) {
     return ContentService.createTextOutput('SATOSHI_LEDGER_PROBE_OK')
       .setMimeType(ContentService.MimeType.TEXT);
   }
+  // 659: conferencia do nonce da aplicacao ao abrir. A pagina
+  // do atualizador embute este endereco com o nonce; aqui, nas
+  // propriedades do proprio projeto, o hash e conferido e
+  // consumido (uso unico) e a confirmacao e enviada ao
+  // atualizador, que so troca com ela. O atualizador nao tem
+  // escopo de planilhas nem consegue chamar este /exec com o
+  // token dele (401) — por isso a conferencia mora aqui, onde
+  // a sessao do navegador do usuario ja esta autenticada
+  // (provas vivas 2026-12-20).
+  if (e && e.parameter && String(e.parameter.auto659check || '') === '1') {
+    // 659 (rodada13): conferencia servidor-a-servidor. O
+    // atualizador (executando como este usuario, no projeto
+    // do mantenedor) chama este endereco com json=1 e o
+    // nonce; aqui o hash e conferido e consumido e a
+    // resposta JSON carrega intencao e pin de origem do
+    // marcador. Sem navegacao do navegador em nenhuma
+    // etapa (rodadas 8-12: a troca concluia, mas a volta
+    // por navegacao rendia pagina branca).
+    if (String(e.parameter.json || '') === '1') {
+      return ContentService.createTextOutput(JSON.stringify(conferirNonceSrv659_(String(e.parameter.nonce || '')))).setMimeType(ContentService.MimeType.JSON);
+    }
+    return paginaCheckAuto659_(String(e.parameter.nonce || ''), e.parameter);
+  }
   exigirDonoWeb_();
+  // 659 (rodada5/8): registra a tentativa da aplicacao ao
+  // abrir no servidor — na volta da navegacao de topo e em
+  // qualquer abertura seguinte (a aba pode nunca voltar).
+  // Sem marcador, nada e registrado (nada de registro
+  // forjado por URL: os parametros nao decidem o resultado).
+  if (e && e.parameter && String(e.parameter.auto659ret || '') === '1') processarRetornoAuto659_(e.parameter);
+  else reconciliarAuto659_(null);
+  reconciliarManual659_();
   return HtmlService.createHtmlOutputFromFile('Dashboard')
     .setTitle('Satoshi Ledger')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
@@ -698,21 +782,227 @@ function applySheetStandard_(sheet, opts) {
   if (!opts.somenteCorpo) (opts.widths || []).forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
 }
 
-/** Formata uma linha nova no padrão (fonte, borda, zebra e números). */
-function formatStandardRow_(sheet, row, cols, formats) {
-  if (!sheet || !row || row < 2) return;
-  var rng = sheet.getRange(row, 1, 1, cols);
+/**
+ * 662 — formato das linhas gravadas pelo sistema.
+ *
+ * Diagnóstico: nem todo caminho de escrita formatava a linha nova no
+ * padrão da aba. O backfill diário (inserirDiasHistoricosFaltantes_)
+ * gravava sem formato nenhum e ordenava depois; o preenchimento de
+ * histórico formatava só parte das colunas, com borda fora do padrão;
+ * formatDailyRow_ usava borda própria e formato de dólar na coluna
+ * de reais. Resultado: últimas linhas com fonte/cor fora do padrão.
+ *
+ * Correção: toda linha nova copia o formato completo da última linha
+ * de dados (copyTo PASTE_FORMAT + altura da linha) e em seguida o
+ * padrão da aba é reforçado (fonte, tamanho, alinhamento/indentação,
+ * bordas, zebra por paridade e formatos de número da aba). Sem linha
+ * anterior, vale o padrão SHEET_STD. PASTE_FORMAT não copia valores
+ * nem validações e não apaga formatações condicionais (regras da
+ * aba continuam valendo por cima do fundo direto).
+ */
+function copiarFormatoLinha662_(sheet, modelo, destino, cols) {
+  if (!sheet || modelo < 2 || destino < 2 || modelo === destino) return false;
   try {
-    rng.setFontFamily(SHEET_STD.font)
+    sheet.getRange(modelo, 1, 1, cols).copyTo(
+      sheet.getRange(destino, 1, 1, cols),
+      SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+    try { sheet.setRowHeight(destino, sheet.getRowHeight(modelo)); } catch (eAltura) {}
+    return true;
+  } catch (eCopia) { return false; }
+}
+
+/** Reforça o padrão visual numa linha (sem tocar em valores). */
+function aplicarPadraoLinha662_(sheet, row, cols, formats) {
+  if (!sheet || !row || row < 2) return;
+  try {
+    sheet.getRange(row, 1, 1, cols)
+      .setFontFamily(SHEET_STD.font)
       .setFontSize(SHEET_STD.bodySize)
+      .setFontWeight('normal')
+      .setFontStyle('normal')
+      .setFontLine('none')
+      .setFontColor('#000000')
       .setVerticalAlignment('middle')
       .setHorizontalAlignment('left')
+      .setWrap(false)
       .setBorder(true, true, true, true, true, true, SHEET_STD.border, SpreadsheetApp.BorderStyle.SOLID)
       .setBackground(row % 2 === 0 ? SHEET_STD.bandA : SHEET_STD.bandB);
-  } catch (eFmtRow) { /* teste/mock sem API visual */ }
+  } catch (ePadrao) { /* teste/mock sem API visual */ }
   (formats || []).forEach(function (f) {
     if (f.col <= cols) { try { sheet.getRange(row, f.col).setNumberFormat(f.fmt); } catch (eFmtNum) {} }
   });
+}
+
+/**
+ * Formata uma linha recém-gravada: copia o formato completo da
+ * última linha de dados anterior e reforça o padrão da aba.
+ */
+function formatarLinhaNova662_(sheet, row, cols, formats) {
+  if (!sheet || !row || row < 2) return;
+  var copiou = copiarFormatoLinha662_(sheet, row - 1, row, cols);
+  aplicarPadraoLinha662_(sheet, row, cols, formats);
+  if (!copiou && row > 2) {
+    try { sheet.setRowHeight(row, sheet.getRowHeight(2)); } catch (eAltura2) {}
+  }
+}
+
+/** Formata um bloco de linhas recém-gravadas a partir da primeira. */
+function formatarBlocoNovo662_(sheet, primeiraLinha, qtdLinhas, cols, formats) {
+  if (!sheet || !primeiraLinha || primeiraLinha < 2 || !(qtdLinhas > 0)) return;
+  var modelo = primeiraLinha - 1;
+  for (var i = 0; i < qtdLinhas; i++) {
+    var row = primeiraLinha + i;
+    var copiou = modelo >= 2 && copiarFormatoLinha662_(sheet, modelo, row, cols);
+    aplicarPadraoLinha662_(sheet, row, cols, formats);
+    if (!copiou && row > 2) {
+      try { sheet.setRowHeight(row, sheet.getRowHeight(2)); } catch (eAltura3) {}
+    }
+  }
+}
+
+/**
+ * Reforço completo do padrão no corpo da aba (fonte, peso, cor do
+ * texto, alinhamento/indentação, quebra e bordas). Usado pela
+ * normalização e pelos rebuilds que reescrevem o corpo inteiro.
+ */
+function reforcarCorpo662_(sheet, cols) {
+  if (!sheet) return;
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+  try {
+    sheet.getRange(2, 1, lastRow - 1, cols)
+      .setFontFamily(SHEET_STD.font)
+      .setFontSize(SHEET_STD.bodySize)
+      .setFontWeight('normal')
+      .setFontStyle('normal')
+      .setFontLine('none')
+      .setFontColor('#000000')
+      .setVerticalAlignment('middle')
+      .setHorizontalAlignment('left')
+      .setWrap(false)
+      .setBorder(true, true, true, true, true, true, SHEET_STD.border, SpreadsheetApp.BorderStyle.SOLID);
+  } catch (eReforco) {}
+}
+
+/** Reaplica a zebra por paridade no corpo (após ordenações). */
+function reaplicarZebra662_(sheet, cols) {
+  if (!sheet) return;
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+  var zebra = [];
+  for (var r = 2; r <= lastRow; r++) {
+    var linha = [];
+    for (var c = 1; c <= cols; c++) linha.push(r % 2 === 0 ? SHEET_STD.bandA : SHEET_STD.bandB);
+    zebra.push(linha);
+  }
+  try { sheet.getRange(2, 1, lastRow - 1, cols).setBackgrounds(zebra); } catch (eZebra) {}
+}
+
+/**
+ * Histórico Diário: a célula do PM (coluna 5) tem cor semântica —
+ * verde quando a cotação está acima do PM, vermelha abaixo, amarela
+ * igual. Reaplica em todas as linhas a partir dos valores gravados.
+ */
+function recolorirPmDiario662_(sheet) {
+  if (!sheet) return;
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+  try {
+    var valores = sheet.getRange(2, 5, lastRow - 1, 2).getValues();
+    var cores = valores.map(function (v) {
+      var pm = cleanNumber_(v[0]);
+      var preco = cleanNumber_(v[1]);
+      return [preco > pm ? '#D1FAE5' : preco < pm ? '#FEE2E2' : '#FEF3C7'];
+    });
+    sheet.getRange(2, 5, lastRow - 1, 1).setBackgrounds(cores);
+  } catch (ePm) {}
+}
+
+/** Formatos de número do Histórico Diário (mesmo mapa do formatSheets_). */
+var DAILY_FORMATS_662 = [
+  { col: 1, fmt: 'dd/MM/yyyy' },
+  { col: 2, fmt: '$#,##0.00' },
+  { col: 3, fmt: '"R$" #,##0.00' },
+  { col: 4, fmt: '0.00000000' },
+  { col: 5, fmt: '$#,##0.00' },
+  { col: 6, fmt: '$#,##0.00' },
+  { col: 7, fmt: '"R$" #,##0.0000' }
+];
+
+/**
+ * 662 — normalização das linhas existentes: iguala o FORMATO de
+ * todas as linhas de dados ao padrão de cada aba (fonte, tamanho,
+ * peso, cor do texto, alinhamento/indentação, quebra, bordas,
+ * zebra, formatos de número e altura das linhas). Somente
+ * formatação: nenhum valor, fórmula ou ordem muda; cabeçalho
+ * (linha 1) intocado; formatações condicionais e validações não
+ * são apagadas. Idempotente; roda uma vez (marca em propriedade)
+ * e forçada após restore/padronização manual. BenchCache fica
+ * fora: é cache de máquina (payloads), nunca exibido como linhas.
+ */
+function normalizarFormatos662_(ss, forcar) {
+  ss = ss || getSpreadsheet_();
+  var props = props_();
+  if (!forcar && props.getProperty('NORMALIZACAO662_FORMATOS') === '1') {
+    return { jaFeito: true, abas: 0, linhas: 0 };
+  }
+  var specs = [
+    { nome: APP.SHEETS.CONTRIBUTIONS, cols: FX_PROVISIONAL_COLUMN, formats: [
+      { col: 1, fmt: 'dd/MM/yyyy' }, { col: 3, fmt: '$#,##0.00;-$#,##0.00' },
+      { col: 4, fmt: '$#,##0.00' }, { col: 5, fmt: '"R$" #,##0.00' },
+      { col: 6, fmt: '0.00000000' }, { col: FX_COLUMN, fmt: '"R$" #,##0.0000' },
+      { col: CREATED_COLUMN, fmt: 'dd/MM/yyyy HH:mm' }
+    ] },
+    { nome: APP.SHEETS.DAILY, cols: 7, formats: DAILY_FORMATS_662, pm: true },
+    { nome: APP.SHEETS.MONTHLY, cols: 6, formats: MONTHLY_FORMAT.formats },
+    { nome: APP.SHEETS.RUNS, cols: 7, formats: [
+      { col: 1, fmt: 'dd/MM/yyyy HH:mm:ss' }, { col: 7, fmt: '0' }
+    ] },
+    { nome: APP.SHEETS.AAVE_DEBT, cols: 4, formats: [
+      { col: 1, fmt: 'dd/MM/yyyy HH:mm' }, { col: 2, fmt: '0.00' },
+      { col: 3, fmt: '$#,##0.00' }
+    ] },
+    { nome: APP.SHEETS.AAVE_HISTORY, cols: APP.HEADERS.AAVE_HISTORY.length, formats: AAVE_HISTORY_FORMATS },
+    { nome: APP.SHEETS.IRPF, cols: FX_COLUMN, formats: [
+      { col: 1, fmt: 'dd/MM/yyyy' }, { col: 3, fmt: '$#,##0.00;-$#,##0.00' },
+      { col: 4, fmt: '$#,##0.00' }, { col: 5, fmt: '"R$" #,##0.00' },
+      { col: 6, fmt: '0.00000000' }, { col: FX_COLUMN, fmt: '"R$" #,##0.0000' }
+    ] },
+    { nome: BENCH_SHEET_, cols: 9, formats: [] }
+  ];
+  var abas = 0, linhas = 0;
+  specs.forEach(function (spec) {
+    var sheet = ss.getSheetByName(spec.nome);
+    if (!sheet) return;
+    var lastRow = sheet.getLastRow();
+    if (lastRow < 2) return;
+    reforcarCorpo662_(sheet, spec.cols);
+    reaplicarZebra662_(sheet, spec.cols);
+    (spec.formats || []).forEach(function (f) {
+      if (f.col <= spec.cols) {
+        try { sheet.getRange(2, f.col, lastRow - 1, 1).setNumberFormat(f.fmt); } catch (eFmtCol) {}
+      }
+    });
+    // Altura uniforme: a da primeira linha de dados vira o modelo.
+    try {
+      var alturaModelo = sheet.getRowHeight(2);
+      for (var r = 3; r <= lastRow; r++) sheet.setRowHeight(r, alturaModelo);
+    } catch (eAlturas) {}
+    if (spec.pm) recolorirPmDiario662_(sheet);
+    abas++;
+    linhas += lastRow - 1;
+  });
+  props.setProperty('NORMALIZACAO662_FORMATOS', '1');
+  try {
+    registrarExecucao_('reparo', 'formatos-662', 'ok',
+      'Normalização de formato: ' + abas + ' abas, ' + linhas + ' linhas (somente formatação).', '', 0);
+  } catch (eLog662) {}
+  return { jaFeito: false, abas: abas, linhas: linhas };
+}
+
+/** Formata uma linha nova no padrão (fonte, borda, zebra e números). */
+function formatStandardRow_(sheet, row, cols, formats) {
+  formatarLinhaNova662_(sheet, row, cols, formats);
 }
 
 /** Reescreve a linha de cabeçalho inteira, sem tocar nos dados. */
@@ -753,20 +1043,16 @@ var AAVE_HISTORY_FORMATS = [
 
 /** Formata uma única linha de aporte (usada ao salvar/editar). */
 function formatContributionRow_(sheet, row) {
-  if (!sheet || !row || row < 2) return;
-  var rng = sheet.getRange(row, 1, 1, CURRENCY_COLUMN);
-  rng.setFontFamily(SHEET_STD.font)
-    .setFontSize(SHEET_STD.bodySize)
-    .setVerticalAlignment('middle')
-    .setHorizontalAlignment('left')
-    .setBorder(true, true, true, true, true, true, SHEET_STD.border, SpreadsheetApp.BorderStyle.SOLID)
-    .setBackground(row % 2 === 0 ? SHEET_STD.bandA : SHEET_STD.bandB);
-  // Perf (182): formatos numéricos em uma chamada só.
-  sheet.getRange(row, 1, 1, FX_PROVISIONAL_COLUMN).setNumberFormats([[
-    'dd/MM/yyyy', 'General', '$#,##0.00;-$#,##0.00', '$#,##0.00', '"R$" #,##0.00',
-    '0.00000000', 'General', 'General', '"R$" #,##0.0000', 'dd/MM/yyyy HH:mm',
-    'General', 'General', 'General'
-  ]]);
+  // 662: copia o formato da linha anterior e reforça o padrão.
+  formatarLinhaNova662_(sheet, row, FX_PROVISIONAL_COLUMN, [
+    { col: 1, fmt: 'dd/MM/yyyy' }, { col: 2, fmt: 'General' },
+    { col: 3, fmt: '$#,##0.00;-$#,##0.00' }, { col: 4, fmt: '$#,##0.00' },
+    { col: 5, fmt: '"R$" #,##0.00' }, { col: 6, fmt: '0.00000000' },
+    { col: 7, fmt: 'General' }, { col: 8, fmt: 'General' },
+    { col: 9, fmt: '"R$" #,##0.0000' }, { col: 10, fmt: 'dd/MM/yyyy HH:mm' },
+    { col: 11, fmt: 'General' }, { col: 12, fmt: 'General' },
+    { col: 13, fmt: 'General' }
+  ]);
 }
 
 function formatSheets_(ss) {
@@ -5949,23 +6235,8 @@ function appendAaveHistoryRow_(row) {
   _aaveHistPosCache_ = null;
   var r = sheet.getLastRow();
   try { for (var hc = 1; hc <= APP.HEADERS.AAVE_HISTORY.length; hc++) { if (!sheet.getRange(1, hc).getValue()) sheet.getRange(1, hc).setValue(APP.HEADERS.AAVE_HISTORY[hc - 1]); } } catch (eHdr) {}
-  sheet.getRange(r, 2, 1, 2).setNumberFormat('dd/MM/yyyy');
-  sheet.getRange(r, 5, 1, 3).setNumberFormat('0.0000000');
-  sheet.getRange(r, 8, 1, 3).setNumberFormat('$#,##0.00');
-  sheet.getRange(r, 11, 1, 3).setNumberFormat('$#,##0.00');
-  sheet.getRange(r, 14, 1, 1).setNumberFormat('$#,##0.00');
-  sheet.getRange(r, 15, 1, 1).setNumberFormat('$#,##0.00');
-  sheet.getRange(r, 16, 1, 1).setNumberFormat('0.0000000');
-  sheet.getRange(r, 17, 1, 1).setNumberFormat('$#,##0.00');
-  sheet.getRange(r, 18, 1, 1).setNumberFormat('0.0000000');
-  sheet.getRange(r, 19, 1, 2).setNumberFormat('$#,##0.00');
-  sheet.getRange(r, 20, 1, 2).setNumberFormat('0.00');
-  sheet.getRange(r, 23, 1, 1).setNumberFormat('$#,##0.00');
-  sheet.getRange(r, 24, 1, 1).setNumberFormat('0.0000000');
-  sheet.getRange(r, 25, 1, 1).setNumberFormat('$#,##0.00');
-  sheet.getRange(r, 26, 1, 2).setNumberFormat('0.0000000');
-  sheet.getRange(r, 28, 1, 10).setNumberFormat('"R$" #,##0.00');
-  sheet.getRange(r, 38, 1, 2).setNumberFormat('0.0000');
+  // 662: um único caminho de formato (cópia da linha anterior +
+  // padrão + mapa AAVE_HISTORY_FORMATS), sem lista manual paralela.
   formatStandardRow_(sheet, r, APP.HEADERS.AAVE_HISTORY.length, AAVE_HISTORY_FORMATS);
   return r;
 }
@@ -8725,9 +8996,14 @@ function inserirDiasHistoricosFaltantes_(ss, ateIso, contribsOpt) {
   if (!linhas.length) return 0;
   var alvo = sheet.getLastRow() + 1;
   sheet.getRange(alvo, 1, linhas.length, 7).setValues(linhas);
+  // 662: linhas do backfill nascem no padrão (antes iam sem formato
+  // e a ordenação espalhava o desvio pela aba).
+  formatarBlocoNovo662_(sheet, alvo, linhas.length, 7, DAILY_FORMATS_662);
   bumpDiarioVersao_();
   var total = sheet.getLastRow() - 1;
   if (total > 1) sheet.getRange(2, 1, total, 7).sort([{ column: 1, ascending: true }]);
+  reaplicarZebra662_(sheet, 7);
+  recolorirPmDiario662_(sheet);
   return linhas.length;
 }
 
@@ -8801,13 +9077,9 @@ function recordDailySnapshot_() {
 }
 
 function formatDailyRow_(sheet, row) {
-  sheet.getRange(row, 1).setNumberFormat('dd/MM/yyyy');
-  sheet.getRange(row, 2, 1, 2).setNumberFormat('$#,##0.00');
-  sheet.getRange(row, 4).setNumberFormat('0.00000000');
-  sheet.getRange(row, 5, 1, 2).setNumberFormat('$#,##0.00');
-  sheet.getRange(row, 7).setNumberFormat('"R$" #,##0.0000');
-  sheet.getRange(row, 1, 1, 7).setFontFamily('Arial').setFontSize(9)
-    .setBorder(true, true, true, true, true, true, '#E5E7EB', SpreadsheetApp.BorderStyle.SOLID);
+  // 662: mesmo padrão das outras abas (antes: borda própria, sem
+  // zebra/alinhamento e dólar na coluna de reais).
+  formatarLinhaNova662_(sheet, row, 7, DAILY_FORMATS_662);
   var average = cleanNumber_(sheet.getRange(row, 5).getValue());
   var price = cleanNumber_(sheet.getRange(row, 6).getValue());
   sheet.getRange(row, 5).setBackground(price > average ? '#D1FAE5' : price < average ? '#FEE2E2' : '#FEF3C7');
@@ -9029,6 +9301,17 @@ function cotacaoDolarDoDia_(iso) {
 /** Câmbio de uma data com a DATA REAL do boletim usado.
  *  Fins de semana/feriados: último boletim PTAX/BCE até a data (approx=true
  *  quando o boletim é de dia anterior). Nunca usa o câmbio de hoje. */
+// 663: cotacao USDT/BRL ao vivo para referencia do formulario
+// (funciona em fim de semana). Apenas referencia/pre-preenchimento:
+// o registro fiscal continua PTAX/manual confirmado.
+function cotacaoUsdtBrl663() {
+  try {
+    var usdt = Number(COTACAO('USDT')) || 0;
+    var brl = Number(COTACAO('BRL')) || 0;
+    return (usdt > 0 && brl > 0) ? usdt / brl : 0;
+  } catch (e663u) { return 0; }
+}
+
 function cotacaoDolarDoDiaInfo_(iso, lado) {
   iso = String(iso).slice(0, 10);
   lado = lado === 'compra' ? 'compra' : 'venda';
@@ -9064,7 +9347,12 @@ function cotacaoDolarDoDiaInfo_(iso, lado) {
   // 237: fonte diferente de PTAX (BCE/spot/histórico) é PROVISÓRIA
   // em qualquer data — só a PTAX da data/lado confirma trade.
   var hojeIso235 = toIsoDate_(new Date());
-  var provisorio235 = !!fxDate && (fonte237 !== 'ptax' || (iso === hojeIso235 && fxDate !== iso));
+  // 663: sábado/domingo não têm boletim PTAX novo — o último dia
+  // útil é a PTAX confirmada da data (não é provisório). Dia útil
+  // antes da publicação continua provisório até o boletim sair.
+  var dow663 = new Date(iso + 'T12:00:00Z').getUTCDay();
+  var fimDeSemana663 = dow663 === 0 || dow663 === 6;
+  var provisorio235 = !!fxDate && (fonte237 !== 'ptax' || (iso === hojeIso235 && fxDate !== iso && !fimDeSemana663));
   var info = { fx: par ? Number(par[lado]) : 0, fxDate: fxDate, approx: !!fxDate && fxDate !== iso, provisorio: provisorio235, confirmado: !!fxDate && !provisorio235, fonte: fonte237, lado: lado, fxCompra: par ? Number(par.compra) : 0, fxVenda: par ? Number(par.venda) : 0 };
   // Só guarda se veio de fonte histórica real; nunca cacheia fallback
   // de hoje. Provisório cacheia só 5 min: cachear 6h escondia o
@@ -9541,17 +9829,13 @@ function preencherHistoricoDiario_(dryRun) {
       var alvo = sheet.getLastRow() + 1;
       sheet.getRange(alvo, 1, linhas.length, 7).setValues(linhas);
       bumpDiarioVersao_();
-      // formata o bloco inteiro de uma vez (rápido) e colore a coluna do PM
-      var rng = sheet.getRange(alvo, 1, linhas.length, 6);
-      rng.setFontFamily('Arial').setFontSize(9)
-        .setBorder(true, true, true, true, true, true, '#E5E7EB', SpreadsheetApp.BorderStyle.SOLID);
-      sheet.getRange(alvo, 1, linhas.length, 1).setNumberFormat('dd/MM/yyyy');
-      sheet.getRange(alvo, 2, linhas.length, 2).setNumberFormat('$#,##0.00');
-      sheet.getRange(alvo, 4, linhas.length, 1).setNumberFormat('0.00000000');
-      sheet.getRange(alvo, 5, linhas.length, 2).setNumberFormat('$#,##0.00');
+      // 662: bloco inteiro no padrão da aba (7 colunas, zebra e PM).
+      formatarBlocoNovo662_(sheet, alvo, linhas.length, 7, DAILY_FORMATS_662);
       // mantém a aba ordenada por data
       var total = sheet.getLastRow() - 1;
       if (total > 1) sheet.getRange(2, 1, total, 7).sort([{ column: 1, ascending: true }]);
+      reaplicarZebra662_(sheet, 7);
+      recolorirPmDiario662_(sheet);
       rebuildMonthlyHistory_(ss);
       SpreadsheetApp.flush();
     }
@@ -9606,6 +9890,8 @@ function rebuildHistories() {
     if (output.length) dailySheet.getRange(2, 1, output.length, 6).setValues(output);
     rebuildMonthlyHistory_(ss);
     formatSheets_(ss);
+    // 662: a zebra do padrão não apaga mais a cor semântica do PM.
+    recolorirPmDiario662_(dailySheet);
     SpreadsheetApp.flush();
     return { success: true, message: 'Históricos reconstruídos.', rows: output.length };
   } finally {
@@ -9635,6 +9921,8 @@ function rebuildMonthlyHistory_(ss, contributionsOpt) {
   var mensalCabecalhoOk = mensalLinhasAntes > 0 && String(monthlySheet.getRange(1, 1).getValue() || '').trim() !== '';
   if (!(mensalCabecalhoOk && rows.length === mensalLinhasAntes)) {
     applySheetStandard_(monthlySheet, Object.assign({}, MONTHLY_FORMAT, { somenteCorpo: mensalCabecalhoOk }));
+    // 662: corpo reescrito sai com o reforço completo do padrão.
+    reforcarCorpo662_(monthlySheet, 6);
   }
 }
 
@@ -9660,6 +9948,8 @@ function padronizarPlanilha() {
     rebuildMonthlyHistory_(ss);
     rebuildIrpfSheet_(ss);
     formatSheets_(ss);
+    // 662: padronização manual também iguala alturas e a cor do PM.
+    normalizarFormatos662_(ss, true);
     SpreadsheetApp.flush();
     return { success: true, message: 'Abas padronizadas: Aportes, IRPF, Histórico Diário, Mensal, Execuções, Aave Dívida e Aave Histórico.' };
   } finally {
@@ -9927,6 +10217,13 @@ function saveContribution_(payload, rowNumber) {
         if (cleanNumber_(fxRetry235.fx) > 0 && fxRetry235.provisorio !== true && String(fxRetry235.fonte || '') === 'ptax') {
           dolarDia = fxSalvamento_(cleanNumber_(fxRetry235.fx), 0, false);
           fxFonteFinal238 = 'ptax';
+        } else if (currency === 'BRL' && cleanNumber_(fxRetry235.fx) > 0) {
+          // 663: compra em BRL registra a última PTAX publicada como
+          // referência (provisória, trocada quando a PTAX sair) sem
+          // travar o cadastro — o custo fiscal é o valor em reais.
+          dolarDia = fxSalvamento_(cleanNumber_(fxRetry235.fx), 0, false);
+          fxProvisionalSave = true;
+          fxFonteFinal238 = String(fxRetry235.fonte || '') === 'ptax' ? 'ptax' : 'registrado';
         } else {
           throw new Error('Câmbio provisório da data ' + dataBr_(payload.date) + ': a PTAX confirmada ainda não foi obtida. Aguarde a confirmação ou informe o câmbio manualmente para salvar. Nada foi salvo.');
         }
@@ -9957,22 +10254,33 @@ function saveContribution_(payload, rowNumber) {
         var provHoje235 = fxFonteSave === 'history' || payload.fxProvisional === true || (String(payload.fxBulletin || '') !== '' && String(payload.fxBulletin) !== hojeIsoFx);
         if (provHoje235) {
           var fxRetryHoje235 = cotacaoDolarDoDiaInfo_(hojeIsoFx, ladoSave);
-          if (cleanNumber_(fxRetryHoje235.fx) > 0 && fxRetryHoje235.provisorio !== true && String(fxRetryHoje235.fxDate || '') === hojeIsoFx) {
+          // 663: confirmado inclui o último dia útil em fim de semana.
+          if (cleanNumber_(fxRetryHoje235.fx) > 0 && fxRetryHoje235.provisorio !== true && String(fxRetryHoje235.fonte || '') === 'ptax') {
             dolarDia = fxSalvamento_(cleanNumber_(fxRetryHoje235.fx), 0, false);
             fxProvisionalSave = false;
             fxFonteFinal238 = 'ptax';
+          } else if (currency === 'BRL' && cleanNumber_(fxRetryHoje235.fx) > 0) {
+            // 663: BRL grava com a última PTAX publicada como
+            // referência registrada (provisória) — sem travar.
+            dolarDia = fxSalvamento_(cleanNumber_(fxRetryHoje235.fx), 0, false);
+            fxProvisionalSave = true;
+            fxFonteFinal238 = String(fxRetryHoje235.fonte || '') === 'ptax' ? 'ptax' : 'registrado';
           } else {
-            throw new Error('Câmbio provisório: a PTAX de fechamento de hoje ainda não foi publicada. Aguarde a publicação ou informe o câmbio manualmente para salvar. Nada foi salvo.');
+            throw new Error('Câmbio provisório: a PTAX de fechamento de hoje ainda não foi publicada. Confirme o câmbio manualmente para salvar. Nada foi salvo.');
           }
         } else {
           // 237: confere a PTAX de hoje no servidor antes de gravar.
           var fxConfHoje238 = cotacaoDolarDoDiaInfo_(hojeIsoFx, ladoSave);
-          if (cleanNumber_(fxConfHoje238.fx) > 0 && fxConfHoje238.provisorio !== true && String(fxConfHoje238.fonte || '') === 'ptax' && String(fxConfHoje238.fxDate || '') === hojeIsoFx) {
+          if (cleanNumber_(fxConfHoje238.fx) > 0 && fxConfHoje238.provisorio !== true && String(fxConfHoje238.fonte || '') === 'ptax') {
             dolarDia = fxSalvamento_(cleanNumber_(fxConfHoje238.fx), 0, false);
             fxProvisionalSave = false;
             fxFonteFinal238 = 'ptax';
+          } else if (currency === 'BRL' && cleanNumber_(fxConfHoje238.fx) > 0) {
+            dolarDia = fxSalvamento_(cleanNumber_(fxConfHoje238.fx), 0, false);
+            fxProvisionalSave = true;
+            fxFonteFinal238 = String(fxConfHoje238.fonte || '') === 'ptax' ? 'ptax' : 'registrado';
           } else {
-            throw new Error('Câmbio provisório: a PTAX de fechamento de hoje ainda não foi publicada. Aguarde a publicação ou informe o câmbio manualmente para salvar. Nada foi salvo.');
+            throw new Error('Câmbio provisório: a PTAX de fechamento de hoje ainda não foi publicada. Confirme o câmbio manualmente para salvar. Nada foi salvo.');
           }
         }
       } else {
@@ -9980,10 +10288,12 @@ function saveContribution_(payload, rowNumber) {
         // decide o câmbio gravado (manual/salvo não pagam a busca).
         fxInfoSave = cotacaoDolarDoDiaInfo_(hojeIsoFx, ladoSave);
         // 235: sem o fechamento de hoje publicado, nada grava com o
-        // boletim anterior como se fosse final.
-        if (cleanNumber_(fxInfoSave.fx) > 0 && fxInfoSave.provisorio === true) {
-          throw new Error('Câmbio provisório: a PTAX de fechamento de hoje ainda não foi publicada. Aguarde a publicação ou informe o câmbio manualmente para salvar. Nada foi salvo.');
+        // boletim anterior como se fosse final (USD). 663: em BRL a
+        // última PTAX publicada entra como referência registrada.
+        if (cleanNumber_(fxInfoSave.fx) > 0 && fxInfoSave.provisorio === true && currency !== 'BRL') {
+          throw new Error('Câmbio provisório: a PTAX de fechamento de hoje ainda não foi publicada. Confirme o câmbio manualmente para salvar. Nada foi salvo.');
         }
+        if (currency === 'BRL' && fxInfoSave.provisorio === true) fxProvisionalSave = true;
         dolarDia = fxSalvamento_(cleanNumber_(fxInfoSave.fx), cleanNumber_(fxInfoSave.fx));
         fxProvisionalSave = false;
         fxFonteFinal238 = String(fxInfoSave.fonte || '') === 'ptax' ? 'ptax' : 'registrado';
@@ -10618,6 +10928,11 @@ function rebuildHistoriesFrom_(ss, fromIso, contribsOpt) {
   // com valores velhos (capital da compra excluída "ressurgia" no gráfico).
   var fxTrocadosRb = 0;
   try { fxTrocadosRb = preencherFxFaltantes_(ss) || 0; } catch (eFxFill) { console.warn('Preencher FX faltante: ' + eFxFill.message); }
+  // 660: reparo unico da coluna E das linhas antigas (formula
+  // quebrada da Moedas) — grava D x PTAX da data como valor.
+  try { repararCotacaoReal660_(ss); } catch (eRep660) { console.warn('Reparo 660: ' + eRep660.message); }
+  // 662: normalização única do formato das linhas existentes.
+  try { normalizarFormatos662_(ss); } catch (eNorm662) { console.warn('Normalização 662: ' + eNorm662.message); }
   // Perf (182): reaproveita as movimentações já lidas por quem chamou;
   // se o preenchimento de FX trocou alguma linha, relê para não
   // recalcular posição/mensal com câmbio velho.
@@ -11563,6 +11878,8 @@ function rebuildIrpfSheet_(ss) {
       widths: [96, 62, 118, 112, 122, 122, 112, 96, 104],
       somenteCorpo: irpfCabecalhoOk
     });
+    // 662: corpo reescrito sai com o reforço completo do padrão.
+    reforcarCorpo662_(sheet, FX_COLUMN);
   }
   try { props_().deleteProperty('IRPF_SHEET_DIRTY'); } catch (eDirtyOk) {}
   return { linhas: total };
@@ -13794,6 +14111,7 @@ function verificarUpgrade(force) {
         var ffC636 = faixaFalha636_(!!cached218.updateAvailable, cached218.latest);
         cached218.auto600Falha = ffC636.auto600Falha;
         cached218.auto655Historico = lerAuto600_().historico655 || [];
+        cached218.auto659Elegivel = (typeof elegivelAuto659_ === 'function') ? elegivelAuto659_(cached218.latest, !!cached218.updateAvailable) : false;
         cached218.faixaFalha636 = ffC636.faixaFalha636;
         if (a600c.hasRollback) { cached218.hasRollback = true; cached218.rollbackVersion = a600c.rollbackVersion; }
         var h495c = hostedUpgrade495_(manHit612, migHit612);
@@ -13873,6 +14191,7 @@ function verificarUpgrade(force) {
     autoRollback600: a600612.hasRollback,
     autoUpdate600: a600612.ultimo,
     auto655Historico: a600612.historico655 || [],
+    auto659Elegivel: (typeof elegivelAuto659_ === 'function') ? elegivelAuto659_(latest, compararVersoes_(latest, atual) > 0) : false,
     auto600Falha: faixaFalha636_(compararVersoes_(latest, atual) > 0, latest).auto600Falha,
     faixaFalha636: faixaFalha636_(compararVersoes_(latest, atual) > 0, latest).faixaFalha636,
     hostedAvailable: h495.hostedAvailable,
@@ -13891,6 +14210,10 @@ function verificarUpgrade(force) {
   };
   var a600f = lerAuto600_();
   if (a600f.hasRollback) { resultado218.hasRollback = true; resultado218.rollbackVersion = a600f.rollbackVersion; }
+  // 659 (rodada15): a versao anterior nunca e a servida —
+  // registro do atualizador apontando para a versao atual
+  // (redo) nao vira rotulo "anterior (vAtual)".
+  if (String(resultado218.rollbackVersion || '') === String(atual || '')) resultado218.rollbackVersion = a600f.hasRollback ? String(a600f.rollbackVersion || '') : '';
   // 577: resultado degradado nao entra no cache de 10 min — a
   // proxima abertura/manual tenta o GitHub de novo em vez de
   // repetir o outage cacheado.
@@ -14177,6 +14500,7 @@ function setAutoUpdate508(enabled) {
   if (enabled === true) {
     props.deleteProperty(AUTO_UPDATE_PROP_);
     props.deleteProperty(UPGRADE_ALERTS_PROP_);
+    limparSupressao659_(); // 659 (rodada20): religar a chavinha reativa tambem a versao desfeita
   } else {
     props.setProperty(AUTO_UPDATE_PROP_, '1');
     props.setProperty(UPGRADE_ALERTS_PROP_, '1');
@@ -14239,6 +14563,646 @@ function concluirTentativa655_(tent, ok, motivo) {
     props_().setProperty(AUTO655_LOG_PROP_, JSON.stringify(lista));
   } catch (eLog655) {}
   registrarAuto600_({ ok: tent.ok, de: tent.de, para: tent.para, quando: tent.quandoFim, motivo: tent.motivo, origem: tent.origem });
+  // 659: marca persistente de que a troca direta e impossivel
+  // neste projeto (projeto GCP padrao sem a Apps Script API).
+  // Com a marca, a tela aplica a versao nova ao abrir o
+  // dashboard. Sucesso por outra via (direta/atualizador em
+  // segundo plano) limpa a marca.
+  try {
+    if (!tent.ok && classeFalha659_(tent.motivo, tent.etapas) === 'api-desativada') props_().setProperty(AUTO659_DIRETA_PROP_, '1');
+    // 659 (rodada8): rollback pelo atualizador hospedado nao
+    // prova troca direta possivel — nao limpa a marca.
+    else if (tent.ok && String(tent.origem || '') !== 'abertura' && String(tent.origem || '') !== 'rollback') props_().deleteProperty(AUTO659_DIRETA_PROP_);
+  } catch (eMarca659) {}
+}
+
+var AUTO659_DIRETA_PROP_ = 'AUTO659_DIRETA_IMPOSSIVEL';
+var AUTO659_NONCE_PROP_ = 'AUTO659_NONCE';
+var AUTO659_RETORNO_PROP_ = 'AUTO659_RETORNO';
+var AUTO659_COOLDOWN_PROP_ = 'AUTO659_COOLDOWN';
+var AUTO659_DESFEITO_PROP_ = 'AUTO659_DESFEITO';
+var AUTO659_MANUAL_PENDENTE_PROP_ = 'AUTO659_MANUAL_PENDENTE';
+
+/**
+ * 659 (rodada20): versao desfeita pelo usuario nao volta
+ * sozinha. O Desfazer concluia a volta, mas o gatilho de
+ * 15 min (e a aplicacao ao abrir) reaplicava a mesma
+ * versao ~1 min depois — desfazer nao desfazia. A
+ * supressao e por versao: vale para a versao desfeita em
+ * todos os caminhos automaticos (intervalo, madrugada e
+ * abertura); uma versao mais nova nao e suprimida, e a
+ * subida manual ("Atualizar agora") ou religar a
+ * chavinha limpa a supressao.
+ */
+function versaoDesfeita659_(versao) {
+  try {
+    var d659 = JSON.parse(String(props_().getProperty(AUTO659_DESFEITO_PROP_) || 'null'));
+    return !!(d659 && String(d659.para || '') === String(versao || ''));
+  } catch (eDes659) { return false; }
+}
+
+function suprimirVersaoDesfeita659_(versao, pin) {
+  try {
+    if (!versao) return;
+    props_().setProperty(AUTO659_DESFEITO_PROP_, JSON.stringify({ para: String(versao), pin: Number(pin || 0), quando: new Date().toISOString() }));
+  } catch (eSup659) {}
+}
+
+function limparSupressao659_() {
+  try { props_().deleteProperty(AUTO659_DESFEITO_PROP_); } catch (eLim659) {}
+}
+
+/** 659: classe da falha (api-desativada quando o SERVICE_DISABLED aparece). */
+function classeFalha659_(motivo, etapas) {
+  var m = String(motivo || '');
+  if (m.indexOf('APPS_SCRIPT_API_DISABLED') >= 0 || m.indexOf('api-desativada') >= 0 || m.indexOf('SERVICE_DISABLED') >= 0) return 'api-desativada';
+  try {
+    (Array.isArray(etapas) ? etapas : []).forEach(function (e659) {
+      var t659 = String((e659 && (e659.detalhe || e659.classe || '')) || '');
+      if (t659.indexOf('SERVICE_DISABLED') >= 0 || t659.indexOf('api-desativada') >= 0) m = 'api-desativada';
+    });
+  } catch (eC659) {}
+  return m === 'api-desativada' ? 'api-desativada' : '';
+}
+
+/**
+ * 659: a tela deve aplicar a versao nova ao abrir? Sim quando a
+ * automatica esta ligada, o projeto ja migrou, ha versao nova e
+ * a troca direta ja se provou impossivel neste projeto (marca
+ * persistente ou ultima tentativa desta versao com
+ * SERVICE_DISABLED). Sem a marca, quem tem projeto GCP padrao
+ * associado continua subindo em segundo plano como antes.
+ */
+function elegivelAuto659_(latest, updateAvailable) {
+  try {
+    if (!updateAvailable || !latest) return false;
+    if (!autoUpdate508_()) return false;
+    if (!migrado562_().migrado) return false;
+    // 659 (rodada5): apos uma falha da aplicacao ao abrir, 60 min
+    // de espera para a mesma versao — a navegacao de topo nao
+    // pode virar um vai-e-volta a cada abertura.
+    try { var cd659 = JSON.parse(String(props_().getProperty(AUTO659_COOLDOWN_PROP_) || '{}')); if (String(cd659.para || '') === String(latest) && Number(cd659.ate || 0) > Date.now()) return false; } catch (eCd659) {}
+    // 659 (rodada20): versao que o usuario desfez nao volta
+    // sozinha ao abrir — so pelo toque manual ou numa
+    // versao mais nova.
+    if (versaoDesfeita659_(latest)) return false;
+    var hist = historicoAuto655_();
+    for (var i = 0; i < hist.length; i++) {
+      var t = hist[i];
+      if (String(t.para || '') === String(latest)) {
+        if (t.ok === true) return false;
+        if (classeFalha659_(String(t.motivo || ''), t.etapas) === 'api-desativada') return true;
+        break;
+      }
+    }
+    return props_().getProperty(AUTO659_DIRETA_PROP_) === '1';
+  } catch (eE659) { return false; }
+}
+
+function sha256Hex659_(txt) {
+  var dig = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(txt || ''), Utilities.Charset.UTF_8);
+  return dig.map(function (b) { var v = (b + 256) % 256; return (v < 16 ? '0' : '') + v.toString(16); }).join('');
+}
+
+function spreadsheetId659_() {
+  try { if (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.spreadsheetId) return String(SL_CTX.spreadsheetId); } catch (eS659) {}
+  try { var ss = SpreadsheetApp.getActiveSpreadsheet(); if (ss) return ss.getId(); } catch (eS659b) {}
+  return String(props_().getProperty('SPREADSHEET_ID') || '');
+}
+
+function deploymentId659_() {
+  try { if (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.deploymentId) return String(SL_CTX.deploymentId); } catch (eD659) {}
+  try { var m = String(ScriptApp.getService().getUrl() || '').match(/\/s\/([^\/]+)\/(exec|dev)/); if (m) return m[1]; } catch (eD659b) {}
+  return '';
+}
+
+/**
+ * 659: prepara a aplicacao automatica ao abrir. Gera um nonce de
+ * uso unico (10 min) e guarda o hash dele nas propriedades do
+ * proprio projeto; o atualizador (rodando como o usuario, no
+ * projeto do mantenedor) pede a conferencia a este dashboard
+ * (?auto659check=1) antes de trocar o pin. Sem o nonce,
+ * nenhuma pagina externa consegue disparar a troca. O hash
+ * fica nas propriedades — nao nos metadados da planilha —
+ * porque o atualizador nao tem escopo de planilhas e nao
+ * conseguiria le-los (prova viva 2026-12-20).
+ */
+/**
+ * 659 (rodada12): a URL de retorno e a URL de conteudo da
+ * propria pagina do dashboard (location.href, host
+ * *.googleusercontent.com), capturada pelo cliente e
+ * validada aqui e no atualizador. Navegar a moldura para
+ * ela equivale a recarregar o dashboard e serve a versao
+ * nova — sem passar pelo /exec do script.google.com, cuja
+ * navegacao na moldura interna o Google recusa
+ * ("refused to connect", rodada11). Sem URL de conteudo
+ * valida, o retorno cai para a URL /exec (comportamento
+ * antigo).
+ */
+function retornoConteudo659_(u) {
+  var s = String(u || '').split('#')[0];
+  if (s.indexOf('https://') !== 0) return '';
+  var host = s.slice(8).split('/')[0];
+  if (host !== 'googleusercontent.com' && host.slice(-22) !== '.googleusercontent.com') return '';
+  if (/[\s"'<>]/.test(s)) return '';
+  return s;
+}
+
+function prepararAuto659(intent659, retornoConteudo659) {
+  try {
+    var mig = migrado562_();
+    if (!mig.migrado) return { ok: false, motivo: 'classico' };
+    // 659 (rodada8): o rollback em projeto padrao tem o mesmo
+    // bloqueio da subida (a troca direta e o transporte por
+    // token falham com a API desativada no projeto padrao).
+    // O Desfazer usa o mesmo caminho de navegacao: nonce
+    // conferido no servidor, troca no atualizador, registro
+    // pela reconciliacao.
+    var rollback659 = String(intent659 || '') === 'rollback';
+    var man = null, latest = '', paraPin659p = 0;
+    if (rollback659) {
+      var prevRb659 = null;
+      try { prevRb659 = JSON.parse(String(props_().getProperty(AUTO600_PREV_PROP_) || 'null')); } catch (ePrevRb659) {}
+      if (!prevRb659 || !(Number(prevRb659.dePin) > 0) || !String(prevRb659.deVersao || '')) return { ok: false, motivo: 'sem-rollback' };
+      latest = String(prevRb659.deVersao);
+      paraPin659p = Number(prevRb659.dePin);
+    } else {
+      if (!autoUpdate508_()) return { ok: false, motivo: 'desligada' };
+      man = manifestoUpgrade495_(true);
+      latest = man ? String(man.version || '') : '';
+      if (!latest || compararVersoes_(latest, APP.VERSION) <= 0) return { ok: false, motivo: 'sem-versao-nova' };
+      if (!elegivelAuto659_(latest, true)) return { ok: false, motivo: 'nao-elegivel' };
+      paraPin659p = Number(man.libraryVersion || 0);
+    }
+    var ssid = spreadsheetId659_();
+    var sid = ScriptApp.getScriptId();
+    var dep = deploymentId659_();
+    if (!ssid || !sid || !dep || typeof UPGRADE_HOSTED_URL_ === 'undefined' || !UPGRADE_HOSTED_URL_) return { ok: false, motivo: 'sem-identidade' };
+    var nonce = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+    props_().setProperty(AUTO659_NONCE_PROP_, JSON.stringify({ h: sha256Hex659_(nonce), exp: Date.now() + 10 * 60 * 1000, sid: sid, para: latest }));
+    // 659 (rodada5/12): o dashboard confere o nonce
+    // (conferirAuto659 grava a confirmacao no atualizador) e
+    // navega a propria moldura para o atualizador (desenho
+    // das rodadas 8-11: a pagina carrega e a troca conclui).
+    // O marcador abaixo garante o registro da tentativa
+    // pela reconciliacao no servidor, sem depender da aba.
+    // 659 (rodada8): o marcador carrega de/dePin/paraPin e o
+    // hash do nonce para a reconciliacao no servidor
+    // registrar a tentativa sem depender do retorno da aba
+    // (na rodada8 a troca concluiu, a aba nao voltou e nada
+    // foi registrado).
+    props_().setProperty(AUTO659_RETORNO_PROP_, JSON.stringify({ para: latest, de: APP.VERSION, dePin: migrado562_().pin, paraPin: paraPin659p, intent: rollback659 ? 'rollback' : 'subida', h: sha256Hex659_(nonce), ts: Date.now(), exp: Date.now() + 60 * 60 * 1000 }));
+    var retorno659 = retornoConteudo659_(retornoConteudo659);
+    if (!retorno659) {
+      try { retorno659 = String(ScriptApp.getService().getUrl() || '').split('?')[0]; } catch (eRet659) {}
+    }
+    // 659 (rodada12): volta ao desenho de navegacao das
+    // rodadas 8-11 (a pagina do atualizador carrega na
+    // moldura e a troca conclui; o embutido da rodada11
+    // falhou na rodada12 — o iframe aninhado nao entrega o
+    // started de forma confiavel neste navegador). So a
+    // volta muda: o retorno e a URL de conteudo
+    // googleusercontent do dashboard (retornoConteudo659_),
+    // validada tambem no atualizador. Navegar a moldura
+    // para ela recarrega o dashboard ja na versao nova.
+    var url = String(UPGRADE_HOSTED_URL_) + '?mode=auto659&topo=1' + (rollback659 ? '&intent=rollback' : '') + '&scriptId=' + encodeURIComponent(sid) + '&deploymentId=' + encodeURIComponent(dep) + '&ssid=' + encodeURIComponent(ssid) + '&nonce=' + encodeURIComponent(nonce) + '&retorno=' + encodeURIComponent(retorno659);
+    var urlManual = String(UPGRADE_HOSTED_URL_) + '?scriptId=' + encodeURIComponent(sid) + '&deploymentId=' + encodeURIComponent(dep);
+    return { ok: true, de: APP.VERSION, para: latest, url: url, urlManual: urlManual, nonce: nonce };
+  } catch (eP659) { return { ok: false, motivo: detalhe655_(eP659) }; }
+}
+
+/**
+ * 659: confere e consome o nonce da aplicacao ao abrir (uso
+ * unico). Hash divergente nao consome (um nonce errado nao
+ * pode derrubar o pendente); hash certo consome mesmo
+ * expirado.
+ */
+function conferirNonceAuto659_(nonce, consumir) {
+  try {
+    var raw = props_().getProperty(AUTO659_NONCE_PROP_);
+    if (!raw) return { ok: false, motivo: 'nonce-ausente' };
+    var dados = JSON.parse(String(raw || '{}'));
+    if (!nonce || sha256Hex659_(String(nonce)) !== String(dados.h || '')) return { ok: false, motivo: 'nonce-divergente' };
+    if (!(Number(dados.exp || 0) > Date.now())) {
+      try { props_().deleteProperty(AUTO659_NONCE_PROP_); } catch (eDel659x) {}
+      return { ok: false, motivo: 'nonce-expirado' };
+    }
+    // 659 (rodada6): so consome depois que a confirmacao foi
+    // gravada no atualizador. Consumir antes deixava a
+    // tentativa morta se o POST da confirmacao falhasse ou
+    // se a navegacao nao acontecesse — sem caminho de volta.
+    if (consumir !== false) { try { props_().deleteProperty(AUTO659_NONCE_PROP_); } catch (eDel659) {} }
+    return { ok: true, para: String(dados.para || '') };
+  } catch (eN659) { return { ok: false, motivo: 'nonce-nao-conferiu' }; }
+}
+
+/**
+ * 659: pagina de conferencia do nonce (?auto659check=1),
+ * embutida pela pagina do atualizador. Confere e consome o
+ * nonce; se conferir, envia a confirmacao ao atualizador
+ * (implantacao por token, modo auto659confirm — so o hash
+ * fica guardado la) e avisa o resultado por postMessage.
+ * Sem a confirmacao, o atualizador nao troca nada.
+ */
+function intentMarcador659_() {
+  try { var m659i = JSON.parse(String(props_().getProperty(AUTO659_RETORNO_PROP_) || 'null')); return m659i && String(m659i.intent || '') === 'rollback' ? 'rollback' : 'subida'; } catch (eIM659) { return 'subida'; }
+}
+
+function dePinMarcador659_() {
+  try { var m659d = JSON.parse(String(props_().getProperty(AUTO659_RETORNO_PROP_) || 'null')); return Number((m659d && m659d.dePin) || 0); } catch (eDM659) { return 0; }
+}
+
+function confirmarAuto659_(nonce) {
+  var resultado = conferirNonceAuto659_(nonce, false);
+  if (resultado.ok) {
+    var confirmado = false;
+    try {
+      var urlTok = (typeof UPGRADE_TOKEN_URL_655 !== 'undefined') ? String(UPGRADE_TOKEN_URL_655 || '') : '';
+      // a guarda usa o prefixo (nao o token inteiro): o build
+      // substitui o token em todo o arquivo, inclusive dentro
+      // de literais — com o token inteiro aqui, a guarda
+      // passaria a comparar com a propria URL e nunca rodaria.
+      if (urlTok && urlTok.indexOf('__UPGRADE') !== 0) {
+        var resp = UrlFetchApp.fetch(urlTok + '?mode=auto659confirm', {
+          method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+          payload: JSON.stringify({ scriptId: ScriptApp.getScriptId(), deploymentId: deploymentId659_(), nonce: String(nonce || ''), intent: intentMarcador659_(), dePin: dePinMarcador659_() })
+        });
+        if (resp.getResponseCode() === 200) confirmado = JSON.parse(resp.getContentText()).ok === true;
+      }
+    } catch (eConf659) { confirmado = false; }
+    if (confirmado) {
+      try { props_().deleteProperty(AUTO659_NONCE_PROP_); } catch (eDel659c) {}
+    } else {
+      resultado = { ok: false, motivo: 'confirmacao-falhou' };
+    }
+  }
+  return resultado;
+}
+
+/**
+ * 659 (rodada3, prova viva 2026-12-20): conferencia chamada
+ * pelo proprio dashboard aberto (google.script.run), sem o
+ * iframe aninhado ?auto659check=1. Na rodada3 o sinal de
+ * carregamento do atualizador nao chegou na janela de 25 s
+ * (carregamento aninhado lento) e a conferencia por iframe
+ * aninhado e o elo mais fragil da cadeia; o dashboard ja
+ * esta autenticado e rodando, entao ele confere o nonce no
+ * servidor e entrega o resultado ao atualizador por
+ * postMessage. A pagina ?auto659check=1 continua existindo
+ * por compatibilidade.
+ */
+function conferirAuto659(nonce) {
+  try {
+    var r = confirmarAuto659_(String(nonce || ''));
+    return { ok: r.ok === true, motivo: String(r.motivo || '') };
+  } catch (eCA659) { return { ok: false, motivo: 'confirmacao-falhou' }; }
+}
+
+/**
+ * 659 (rodada13): conferencia do nonce para o transporte
+ * servidor-a-servidor. O atualizador chama
+ * ?auto659check=1&json=1 executando como este usuario;
+ * aqui o hash e conferido contra as propriedades do
+ * proprio projeto, o nonce e consumido (uso unico, 10
+ * min) e a resposta devolve scriptId, versao alvo,
+ * intencao e pin de origem do marcador — o atualizador
+ * so troca com esta resposta e com o scriptId igual ao
+ * do pedido. Hash divergente nao consome o nonce
+ * pendente.
+ */
+function conferirNonceSrv659_(nonce) {
+  try {
+    var raw = props_().getProperty(AUTO659_NONCE_PROP_);
+    if (!raw) return { ok: false, motivo: 'nonce-ausente' };
+    var dados = JSON.parse(String(raw || '{}'));
+    if (!nonce || sha256Hex659_(String(nonce)) !== String(dados.h || '')) return { ok: false, motivo: 'nonce-divergente' };
+    try { props_().deleteProperty(AUTO659_NONCE_PROP_); } catch (eDelSrv659) {}
+    if (!(Number(dados.exp || 0) > Date.now())) return { ok: false, motivo: 'nonce-expirado' };
+    var sid = ScriptApp.getScriptId();
+    if (String(dados.sid || '') !== sid) return { ok: false, motivo: 'nonce-divergente' };
+    return { ok: true, sid: sid, para: String(dados.para || ''), intent: intentMarcador659_(), dePin: dePinMarcador659_() };
+  } catch (eSrv659) { return { ok: false, motivo: 'nonce-nao-conferiu' }; }
+}
+
+/**
+ * 659 (rodada13): aplica a versao nova (ou desfaz)
+ * servidor-a-servidor, sem nenhuma navegacao do
+ * navegador. Prepara nonce + marcador, chama o
+ * atualizador hospedado (USER_ACCESSING) com o token
+ * OAuth deste usuario — ele executa no projeto do
+ * mantenedor, onde a Apps Script API esta ativa, e a
+ * troca usa a cota do mantenedor (o mesmo transporte do
+ * toque manual, iniciado pelo servidor). O atualizador
+ * confere o nonce por callback a este painel antes de
+ * trocar. A resposta pode demorar (a troca leva ~2-3
+ * min); se a chamada nao trouxer o resultado, o estado
+ * final e consultado no atualizador (auto659estado) e a
+ * tentativa e registrada aqui; sem estado final no
+ * prazo, o marcador fica para a reconciliacao na
+ * proxima abertura (nunca um registro prematuro).
+ */
+function aplicarAuto659(intent659, nonce659) {
+  exigirDonoWeb_();
+  var rollback659 = String(intent659 || '') === 'rollback';
+  var lock659 = LockService.getScriptLock();
+  if (!lock659.tryLock(10000)) return { ok: false, motivo: 'aplicacao-em-andamento', pendente: true };
+  try {
+    // 659 (rodada13): duas chamadas — preparar numa,
+    // aplicar na seguinte. No SLCore as escritas de
+    // propriedades so sao aplicadas pelo loader quando a
+    // chamada retorna (envelope); preparar e aplicar na
+    // mesma execucao deixava o callback do atualizador
+    // sem enxergar o nonce (nonce-ausente, prova viva
+    // 2026-12-20). Sem nonce, esta chamada so prepara e
+    // devolve o nonce; com nonce, aplica.
+    if (!nonce659) {
+      var prep0 = prepararAuto659(rollback659 ? 'rollback' : '');
+      if (!prep0 || prep0.ok !== true) return { ok: false, motivo: String((prep0 && prep0.motivo) || 'preparacao-falhou') };
+      return { ok: false, preparado: true, nonce: String(prep0.nonce || ''), para: String(prep0.para || '') };
+    }
+    var marcadorApl659 = null;
+    try { marcadorApl659 = JSON.parse(String(props_().getProperty(AUTO659_RETORNO_PROP_) || 'null')); } catch (eMarcApl659) {}
+    if (!marcadorApl659 || sha256Hex659_(String(nonce659)) !== String(marcadorApl659.h || '') || (String(marcadorApl659.intent || '') === 'rollback') !== rollback659) {
+      return { ok: false, motivo: 'nonce-divergente' };
+    }
+    var prep = { nonce: String(nonce659), para: String(marcadorApl659.para || '') };
+    var para = String(prep.para || '');
+    var h659 = sha256Hex659_(String(prep.nonce || ''));
+    var resultado = null;
+    try {
+      // O token deste usuario vai tambem no corpo: o
+      // atualizador o usa somente no callback de
+      // conferencia a este painel (o token do atualizador
+      // nao tem escopo userinfo e o painel MYSELF nao o
+      // aceita — prova viva 2026-12-20). Token nunca
+      // gravado nem registrado dos dois lados.
+      var tokenSrv659 = ScriptApp.getOAuthToken();
+      var resp = UrlFetchApp.fetch(String(UPGRADE_HOSTED_URL_) + '?mode=auto659srv', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { Authorization: 'Bearer ' + tokenSrv659 },
+        payload: JSON.stringify({ scriptId: ScriptApp.getScriptId(), deploymentId: deploymentId659_(), ssid: spreadsheetId659_(), nonce: String(prep.nonce || ''), intent: rollback659 ? 'rollback' : 'subida', token: tokenSrv659 })
+      });
+      var corpo = null;
+      try { corpo = JSON.parse(resp.getContentText()); } catch (eCorpo659) { corpo = null; }
+      if (resp.getResponseCode() === 200 && corpo && corpo.estado === 'concluido') resultado = { ok: corpo.ok === true, motivo: String(corpo.motivo || '') };
+      else if (resp.getResponseCode() === 200 && corpo && corpo.ok === false && corpo.estado !== 'iniciado') resultado = { ok: false, motivo: String(corpo.motivo || 'atualizador-recusou') };
+    } catch (eFetch659) { resultado = null; }
+    if (!resultado) {
+      var limite659 = Date.now() + 300000;
+      while (Date.now() < limite659) {
+        Utilities.sleep(10000);
+        var estado = consultarEstado659_(h659);
+        if (estado && estado.estado === 'concluido') { resultado = { ok: estado.ok === true, motivo: String(estado.motivo || '') }; break; }
+      }
+    }
+    if (!resultado) return { ok: false, motivo: 'sem-resposta-do-atualizador', pendente: true, para: para, h: h659 };
+    registrarAuto659(resultado.ok === true, String(resultado.motivo || ''), para);
+    return { ok: resultado.ok === true, motivo: String(resultado.motivo || ''), para: para, h: h659, registrado: true };
+  } finally { try { lock659.releaseLock(); } catch (eLock659) {} }
+}
+
+/**
+ * 659 (rodada14): HTML da versao servida para a troca de
+ * documento no lugar. A URL da moldura googleusercontent
+ * e de sessao unica — recarrega-la rende pagina branca
+ * (rodada14: troca e registro concluiam, a volta nao).
+ * Quando a sonda do cliente confirma que a versao
+ * servida mudou, o cliente busca este HTML (ja o da
+ * versao nova, pois a biblioteca servida e a do pin
+ * novo) e o escreve no documento atual, sem navegacao
+ * nem reload. execUrl alimenta a tela de reserva
+ * "Versao atualizada" (ancora target=_top) se a troca
+ * no lugar falhar. Somente o dono (exigirDonoWeb_).
+ */
+function htmlDashboard659() {
+  exigirDonoWeb_();
+  var execUrl = '';
+  try { var dep659 = deploymentId659_(); if (dep659) execUrl = 'https://script.google.com/macros/s/' + dep659 + '/exec'; } catch (eDep659) {}
+  if (!execUrl) { try { execUrl = String(ScriptApp.getService().getUrl() || '').split('?')[0]; } catch (eUrl659) {} }
+  var html = HtmlService.createHtmlOutputFromFile('Dashboard').getContent();
+  return { ok: true, versao: APP.VERSION, execUrl: execUrl, html: html };
+}
+
+function paginaCheckAuto659_(nonce, param) {
+  var resultado = confirmarAuto659_(nonce);
+  // 659 (rodada6): conferencia por navegacao de topo. Quando o
+  // dashboard nao conseguiu confirmar antes de navegar
+  // (timeout do cliente), o atualizador navega para ca; esta
+  // pagina confere e devolve a aba ao atualizador (voltar
+  // validado como URL /exec do Apps Script — sem redirect
+  // aberto), que tenta a troca com a confirmacao gravada.
+  var voltar659 = String((param && param.voltar) || '');
+  // 659 (rodada10): a regex antiga nunca casava com a URL
+  // canonica /macros/s/<id>/exec (exigia /s/ logo apos o
+  // dominio) — esta pagina caia sempre na variante
+  // postMessage. Aceita /macros/s/, /a/macros/<dominio>/s/
+  // e /s/, com query.
+  if (String((param && param.topo) || '') === '1' && /^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)?s\/[A-Za-z0-9_-]+\/(exec|dev)(\?[^#]*)?$/.test(voltar659)) {
+    // 659 (rodada8): volta pelo mecanismo provado
+    // (window.location.href na propria moldura) com link
+    // visivel de reserva — location.replace nao navegou.
+    // 659 (rodada9): link de reserva visivel desde o inicio
+    // — na rodada9 o retorno travou e o botao dependente de
+    // timer nao apareceu.
+    // 659 (rodada10): meta refresh de 8 s como terceira via
+    // (funciona mesmo sem JS).
+    var voltarHref659 = voltar659.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    var htmlTopo = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="refresh" content="8;url=' + voltarHref659 + '"><title>Confirmando</title></head><body><p>Confirmando a atualização…</p><p><a id="voltar659" href="' + voltarHref659 + '" target="_top" style="display:inline-block;padding:10px 18px;border:1px solid #888;border-radius:999px;color:inherit;text-decoration:none;font-size:13px">Continuar a atualização</a></p><script>'
+      + 'try{window.location.href=' + JSON.stringify(voltar659) + ';}catch(eV659){}'
+      + 'setTimeout(function(){try{window.top.location.href=' + JSON.stringify(voltar659) + ';}catch(eT659){}},4000);'
+      + '</' + 'script></body></html>';
+    return HtmlService.createHtmlOutput(htmlTopo).setTitle('Confirmando').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
+  var html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Confirmando</title></head><body><script>'
+    + 'try{var m={type:"sl-auto659-check",ok:' + (resultado.ok ? 'true' : 'false') + ',motivo:' + JSON.stringify(String(resultado.motivo || '')) + ',nonce:' + JSON.stringify(String(nonce || '')) + '};var alvos=[],w=window;for(var i=0;i<6;i++){try{if(!w.parent||w.parent===w)break;w=w.parent;if(alvos.indexOf(w)<0)alvos.push(w)}catch(eA){break}}try{if(window.top&&alvos.indexOf(window.top)<0)alvos.push(window.top)}catch(eT){}alvos.forEach(function(a){try{a.postMessage(m,"*")}catch(eP){}})}catch(eP2){}'
+    + '</' + 'script></body></html>';
+  return HtmlService.createHtmlOutput(html).setTitle('Confirmando').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+/**
+ * 659 (rodada8): consulta o estado final da troca no
+ * atualizador (implantacao por token, modo auto659estado).
+ * O marcador guarda o hash do nonce; o atualizador so
+ * responde o estado para o hash correspondente.
+ */
+function consultarEstado659_(h) {
+  try {
+    var urlTok = (typeof UPGRADE_TOKEN_URL_655 !== 'undefined') ? String(UPGRADE_TOKEN_URL_655 || '') : '';
+    if (!urlTok || urlTok.indexOf('__UPGRADE') === 0 || !h) return null;
+    var resp = UrlFetchApp.fetch(urlTok + '?mode=auto659estado', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ scriptId: ScriptApp.getScriptId(), deploymentId: deploymentId659_(), h: String(h || '') })
+    });
+    if (resp.getResponseCode() !== 200) return null;
+    var j = JSON.parse(resp.getContentText());
+    return j && typeof j === 'object' ? j : null;
+  } catch (eEst659) { return null; }
+}
+
+/**
+ * 659 (rodada8): registra a tentativa da aplicacao ao abrir
+ * no servidor, sem depender do retorno da aba. Roda em
+ * qualquer abertura (doGet) e no infoUpgrade: com o
+ * marcador presente, a versao servida e a fonte da verdade
+ * do sucesso; o estado final do atualizador decide a
+ * falha; "iniciado" recente aguarda. Idempotente: o
+ * marcador e consumido no registro e registrarAuto659
+ * recusa duplicar a mesma tentativa.
+ */
+function reconciliarAuto659_(param) {
+  try {
+    var raw = props_().getProperty(AUTO659_RETORNO_PROP_);
+    if (!raw) return;
+    var dados = JSON.parse(String(raw || '{}'));
+    var para = String(dados.para || '');
+    if (!para) { try { props_().deleteProperty(AUTO659_RETORNO_PROP_); } catch (eDel659r0) {} return; }
+    var idade = Date.now() - Number(dados.ts || 0);
+    if (compararVersoes_(APP.VERSION, para) === 0) {
+      registrarAuto659(true, '', para, String(dados.de || ''));
+      return;
+    }
+    var estado = consultarEstado659_(String(dados.h || ''));
+    if (estado && estado.estado === 'concluido') {
+      registrarAuto659(estado.ok === true, String(estado.motivo || ''), para, String(dados.de || ''));
+      return;
+    }
+    if (estado && estado.estado === 'iniciado' && idade < 10 * 60 * 1000) return;
+    if (idade < 15 * 60 * 1000) return;
+    var motivoParam = String((param && param.auto659motivo) || '').replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 80);
+    registrarAuto659(false, motivoParam || 'sem-resposta-do-atualizador', para, String(dados.de || ''));
+  } catch (eRec659) {}
+}
+
+/** 659 (rodada5/8): volta da navegacao de topo = reconciliacao. */
+function processarRetornoAuto659_(param) {
+  reconciliarAuto659_(param);
+}
+
+/**
+ * 659 (rodada8): a subida manual pelo atualizador hospedado
+ * (toque em "Atualizar agora") tambem entra no log. Na
+ * primeira leitura apos a troca, a versao servida difere da
+ * ultima registrada: registra a etapa (manual subindo,
+ * rollback descendo pela pagina do atualizador). A subida
+ * ao abrir ja foi registrada pela reconciliacao acima e
+ * nao duplica (a ultima registrada passa a ser ela).
+ */
+function reconciliarManual659_() {
+  try {
+    if (!migrado562_().migrado) return;
+    var ultRaw = props_().getProperty(AUTO600_ULTIMO_PROP_);
+    if (!ultRaw) return;
+    var ult = JSON.parse(String(ultRaw || '{}'));
+    var de = String(ult.para || '');
+    if (!de) return;
+    if (compararVersoes_(de, APP.VERSION) === 0) {
+      try { props_().deleteProperty(AUTO659_MANUAL_PENDENTE_PROP_); } catch (ePendLim659) {}
+      return;
+    }
+    var hist = historicoAuto655_();
+    if (hist.length && String(hist[0].para || '') === APP.VERSION) {
+      try { props_().deleteProperty(AUTO659_MANUAL_PENDENTE_PROP_); } catch (ePendLim659b) {}
+      return;
+    }
+    // 659 (rodada20): confirmacao em duas leituras. Logo
+    // apos uma troca, execucoes ainda podem servir a
+    // versao anterior (propagacao da implantacao) — a
+    // leitura unica registrava uma "volta-detectada"
+    // imediata apos a subida manual, e a leitura seguinte
+    // registrava a subida de novo. A primeira leitura
+    // divergente so grava a pendencia; o registro sai
+    // quando outra leitura, 90 s depois, confirma a
+    // mesma versao servida. Se a versao volta a ser a
+    // registrada, a pendencia some sem registrar nada.
+    var pend659 = null;
+    try { pend659 = JSON.parse(String(props_().getProperty(AUTO659_MANUAL_PENDENTE_PROP_) || 'null')); } catch (ePend659) {}
+    var agora659 = Date.now();
+    if (!pend659 || String(pend659.para || '') !== APP.VERSION || String(pend659.de || '') !== de) {
+      try { props_().setProperty(AUTO659_MANUAL_PENDENTE_PROP_, JSON.stringify({ de: de, para: APP.VERSION, desde: agora659 })); } catch (ePend659b) {}
+      return;
+    }
+    if (agora659 - Number(pend659.desde || 0) < 90000) return;
+    try { props_().deleteProperty(AUTO659_MANUAL_PENDENTE_PROP_); } catch (ePend659c) {}
+    var descendo = compararVersoes_(APP.VERSION, de) < 0;
+    // 659 (rodada18): descida com o Desfazer ainda armado = volta
+    // pelo atualizador (ação do usuário) e desarma; descida sem
+    // Desfazer armado não foi o usuário — registra como volta
+    // detectada, nunca como desfeito-pelo-usuario.
+    var desfazerArmado659 = false;
+    var prevMan659 = null;
+    try { prevMan659 = JSON.parse(String(props_().getProperty(AUTO600_PREV_PROP_) || 'null')); desfazerArmado659 = !!prevMan659; } catch (ePrevMan659) {}
+    var tent = iniciarTentativa655_(descendo ? 'rollback' : 'manual', de, APP.VERSION);
+    etapa655_(tent, descendo ? 'volta-atualizador' : 'troca-atualizador', true, descendo ? (desfazerArmado659 ? 'versão anterior restaurada pelo atualizador' : 'versão anterior voltou a ser servida sem Desfazer armado') : 'versão aplicada pelo atualizador (toque manual)');
+    concluirTentativa655_(tent, true, descendo ? (desfazerArmado659 ? 'desfeito-pelo-usuario' : 'volta-detectada') : 'via-atualizador-manual');
+    if (descendo) {
+      // 659 (rodada20): descida confirmada suprime a
+      // reaplicacao automatica da versao que saiu — do
+      // usuario ou detectada, ela nao volta sozinha.
+      suprimirVersaoDesfeita659_(de, Number((prevMan659 && prevMan659.paraPin) || 0));
+      if (desfazerArmado659) { try { props_().deleteProperty(AUTO600_PREV_PROP_); } catch (eDelPrevMan659) {} }
+    } else {
+      // Subida manual confirmada: o usuario quis a versao
+      // — a supressao de um desfazer anterior sai.
+      limparSupressao659_();
+    }
+  } catch (eMan659) {}
+}
+
+/** 659: registra o resultado da aplicacao ao abrir no log detalhado. */
+function registrarAuto659(ok, motivo, para, de) {
+  try {
+    var paraS = String(para || '');
+    // 659 (rodada8): idempotente — a mesma tentativa pode ser
+    // registrada pela reconciliacao, pelo retorno da aba e
+    // pelo cliente; so a primeira conta. Com o marcador
+    // presente, este registro e o da tentativa do marcador
+    // (e o consome); sem marcador, uma abertura recente para
+    // a mesma versao ja registrada nao duplica.
+    var marcador659 = null;
+    try { marcador659 = JSON.parse(String(props_().getProperty(AUTO659_RETORNO_PROP_) || 'null')); } catch (eMarc659) {}
+    if (!marcador659) {
+      try {
+        var hist659 = historicoAuto655_();
+        for (var i659 = 0; i659 < hist659.length; i659++) {
+          var t659 = hist659[i659];
+          if (String(t659.origem || '') === 'abertura' && String(t659.para || '') === paraS && (Date.now() - Date.parse(String(t659.quando || ''))) < 15 * 60 * 1000) {
+            return { ok: true, jaRegistrado: true };
+          }
+        }
+      } catch (eDup659) {}
+    }
+    try { props_().deleteProperty(AUTO659_RETORNO_PROP_); } catch (eDel659r) {}
+    var deS = String(de || (marcador659 && marcador659.de) || APP.VERSION);
+    var rollbackReg659 = !!(marcador659 && String(marcador659.intent || '') === 'rollback');
+    var tent = iniciarTentativa655_(rollbackReg659 ? 'rollback' : 'abertura', deS, paraS);
+    etapa655_(tent, rollbackReg659 ? 'volta-atualizador' : 'troca-atualizador', ok === true, ok === true ? (rollbackReg659 ? 'versão anterior restaurada pelo atualizador' : 'versão aplicada automaticamente ao abrir o dashboard') : String(motivo || 'auto659-falhou'));
+    concluirTentativa655_(tent, ok === true, ok === true ? (rollbackReg659 ? 'desfeito-pelo-usuario' : '') : String(motivo || 'auto659-falhou'));
+    if (ok === true) {
+      // 659 (rodada8): a subida ao abrir tambem arma o
+      // "Desfazer atualizacao" (600) — sem o AUTO600_PREV o
+      // botao nao desfazia uma subida feita pela abertura.
+      // O rollback concluido desarma (nada mais a desfazer).
+      try {
+        if (rollbackReg659) {
+          props_().deleteProperty(AUTO600_PREV_PROP_);
+          // 659 (rodada20): a versao desfeita fica suprimida
+          // nos caminhos automaticos — sem isso o gatilho de
+          // 15 min reaplicava a mesma versao ~1 min depois.
+          suprimirVersaoDesfeita659_(deS, Number((marcador659 && marcador659.dePin) || 0));
+        } else {
+          limparSupressao659_(); // subida aplicada: supressao antiga nao vale mais
+          var dePin659 = Number((marcador659 && marcador659.dePin) || 0);
+          var paraPin659 = Number((marcador659 && marcador659.paraPin) || 0) || migrado562_().pin;
+          if (dePin659 > 0 && paraPin659 > 0 && dePin659 !== paraPin659) {
+            props_().setProperty(AUTO600_PREV_PROP_, JSON.stringify({ dePin: dePin659, paraPin: paraPin659, deVersao: deS, paraVersao: paraS, quando: new Date().toISOString() }));
+          }
+        }
+      } catch (ePrev659) {}
+    } else {
+      try { props_().setProperty(AUTO659_COOLDOWN_PROP_, JSON.stringify({ para: paraS, ate: Date.now() + 60 * 60 * 1000 })); } catch (eCd659b) {}
+    }
+    return { ok: true };
+  } catch (eR659) { return { ok: false }; }
 }
 
 /** 655: historico de tentativas para a aba Atualizacoes. */
@@ -14308,10 +15272,13 @@ function lerAuto600_() {
         if (!etapas636.length && hist636.length) etapas636 = hist636[hist636.length - 1].etapas || [];
       } catch (eEtapas636) {}
       var simples636 = motivoSimples600_636_(String(out.ultimo.motivo || ''), etapas636);
+      // 659: classe da falha para a tela decidir a aplicacao ao abrir.
+      var classe659 = (typeof classeFalha659_ === 'function') ? classeFalha659_(String(out.ultimo.motivo || ''), etapas636) : '';
       out.falha = {
         quando: String(out.ultimo.quando || ''),
         de: String(out.ultimo.de || ''),
         para: String(out.ultimo.para || ''),
+        classe659: classe659,
         motivoSimples: simples636,
         assinatura: String(out.ultimo.para || '') + '|' + simples636 + '|' + String(out.ultimo.quando || '').slice(0, 10)
       };
@@ -14350,10 +15317,19 @@ function motivoSimples600_636_(motivo, etapas655) {
       if (classe655 === 'cota-negada' || texto655.indexOf('USER_PROJECT_DENIED') >= 0) cotaNegada655 = true;
     });
   } catch (eMotivo655) {}
-  if (apiDesativada655) return 'a Apps Script API está desativada neste projeto; ative em script.google.com/home/usersettings e toque em Atualizar agora';
+  // 659: o SERVICE_DISABLED nasce no projeto GCP padrao do
+  // script (um por script, oculto), onde a Apps Script API nunca
+  // e ativada — o interruptor de usersettings e uma permissao da
+  // conta, nao ativa a API nesse projeto. Mandar o usuario
+  // "ativar e tocar" nao resolvia: com o interruptor ligado, a
+  // versao nova e aplicada automaticamente ao abrir o dashboard
+  // (o atualizador embutido roda no projeto do mantenedor, onde
+  // a API esta ativa). O interruptor continua necessario uma
+  // unica vez, na instalacao.
+  if (apiDesativada655) return 'neste projeto o Google não permite a troca automática em segundo plano; com a Apps Script API ativada na sua conta (script.google.com/home/usersettings), a versão nova é aplicada automaticamente ao abrir o dashboard';
   if (m.indexOf('api-desativada-gcp-atualizador') >= 0) return 'o atualizador está com um ajuste pendente do mantenedor; toque em Atualizar agora para aplicar a versão nova';
-  if (apiDesativadaUpd655) return 'a Apps Script API está desativada neste projeto; ative em script.google.com/home/usersettings e toque em Atualizar agora';
-  if (m.indexOf('api-desativada') >= 0) return 'a Apps Script API está desativada neste projeto; ative em script.google.com/home/usersettings e toque em Atualizar agora';
+  if (apiDesativadaUpd655) return 'neste projeto o Google não permite a troca automática em segundo plano; com a Apps Script API ativada na sua conta (script.google.com/home/usersettings), a versão nova é aplicada automaticamente ao abrir o dashboard';
+  if (m.indexOf('api-desativada') >= 0) return 'neste projeto o Google não permite a troca automática em segundo plano; com a Apps Script API ativada na sua conta (script.google.com/home/usersettings), a versão nova é aplicada automaticamente ao abrir o dashboard';
   if (cotaNegada655) return 'o Google não liberou a cota de atualização automática neste projeto; toque em Atualizar agora para aplicar a versão nova';
   if (/404|NOT_FOUND|sem-implantacao|não localizei/i.test(m)) return 'não consegui localizar a publicação do dashboard';
   if (m.indexOf('backup-falhou') >= 0) return 'o backup de segurança antes da troca falhou';
@@ -14371,6 +15347,9 @@ function motivoSimples600_636_(motivo, etapas655) {
   if (/insufficient|PERMISSION_DENIED|sem-permissao|permissão/i.test(m)) return 'falta uma permissão do Google neste projeto; toque em Atualizar agora para autorizar';
   if (/token-invalido|sem-token|token-expirado/i.test(m)) return 'a autorização da atualização automática expirou; toque em Atualizar agora uma vez';
   if (m.indexOf('sem-rollback') >= 0) return 'não consegui desfazer a troca; toque em Atualizar agora para concluir';
+  // 659 (rodada18): projeto no limite de 200 versões do Google —
+  // a subida precisa de uma versão nova e o Google não cria.
+  if (m.indexOf('limite-versoes') >= 0) return 'seu projeto atingiu o limite de 200 versões do Google; apague versões antigas no editor (Histórico do projeto → Excluir versões em lote) e a atualização volta a subir sozinha';
   return 'a atualização automática não concluiu';
 }
 
@@ -14572,6 +15551,7 @@ function conferirSaude600_(scriptId, pinEsperado, versaoEsperada) {
   // antiga desistia em ~34s e revertia atualizacoes boas.
   var esperas = [0, 5, 10, 15, 20, 30, 45];
   var pinOkDesde636 = 0;
+  var servidaDivergente659 = false;
   for (var i = 0; i < esperas.length; i++) {
     if (esperas[i]) { try { Utilities.sleep(esperas[i] * 1000); } catch (eS600) {} }
     try {
@@ -14591,14 +15571,45 @@ function conferirSaude600_(scriptId, pinEsperado, versaoEsperada) {
         var resp = UrlFetchApp.fetch(url + '?satoshiVersion=1&t=' + Date.now(), { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'Cache-Control': 'no-cache' } });
         var j = JSON.parse(resp.getContentText());
         if (j && j.ok && String(j.version || '') === String(versaoEsperada)) return true;
+        // 659 (rodada18): sonda conclusiva servindo OUTRA versao
+        // (implantacao versionada nao reapontada) nao e sonda
+        // inconclusiva — o pin do HEAD nao prova o servido.
+        if (j && j.ok && j.version && String(j.version) !== String(versaoEsperada)) servidaDivergente659 = true;
       } catch (eV636) {}
       // Pin gravado e estavel ha 30s+ com a sonda de versao
       // inconclusiva: o conteudo servido e a fonte da verdade.
-      if (Date.now() - pinOkDesde636 >= 30000) return true;
+      // Com sonda conclusiva divergente, espera a janela toda.
+      if (!servidaDivergente659 && Date.now() - pinOkDesde636 >= 30000) return true;
     } catch (eC600) {
       if (erroApiDesativada636_(eC600)) return conferirSaudeViaVersao636_(versaoEsperada);
     }
   }
+  // 659 (rodada19): sonda ainda na versão antiga depois da janela
+  // pode ser só propagação da implantação versionada. A prova é a
+  // implantação: se ela aponta para uma versão cujo conteúdo tem
+  // o pin esperado, o servido converge — aprovar. Implantação
+  // presa na versão antiga (troca fantasma da rodada18) reprova.
+  try {
+    var depId659 = '';
+    try { depId659 = String(props_().getProperty(SL_DEPLOYMENT_PROP_636) || ''); } catch (eD659) {}
+    if (depId659) {
+      var esperasI659 = [0, 5, 10, 15, 20, 30];
+      for (var iI659 = 0; iI659 < esperasI659.length; iI659++) {
+        if (esperasI659[iI659]) { try { Utilities.sleep(esperasI659[iI659] * 1000); } catch (eS659) {} }
+        try {
+          var dep659 = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/deployments/' + encodeURIComponent(depId659));
+          var vn659 = Number(((dep659 && dep659.deploymentConfig) || {}).versionNumber || 0);
+          if (!(vn659 > 0)) continue;
+          var cont659 = scriptApi_('GET', 'projects/' + encodeURIComponent(scriptId) + '/content?versionNumber=' + vn659);
+          var pinDep659 = 0;
+          ((cont659 && cont659.files) || []).forEach(function (f) {
+            if (f.name === 'appsscript') { try { var man659 = JSON.parse(f.source); ((man659.dependencies && man659.dependencies.libraries) || []).forEach(function (l) { if (l.userSymbol === 'SLCore') pinDep659 = Number(l.version || 0); }); } catch (eM659) {} }
+          });
+          if (pinDep659 === pinEsperado) return true;
+        } catch (eR659) {}
+      }
+    }
+  } catch (eI659) {}
   return false;
 }
 
@@ -14699,6 +15710,10 @@ function verificarAtualizacao640() {
     if (compararVersoes_(String(man640.version), APP.VERSION) <= 0) return atualizarLoader653_(m640, man640);
     var pinAlvo640 = Number(man640.libraryVersion || 0);
     if (!pinAlvo640 || pinAlvo640 <= m640.pin) return atualizarLoader653_(m640, man640);
+    // 659 (rodada20): o intervalo nao reaplica a versao que
+    // o usuario desfez — era ele quem anulava o Desfazer
+    // ~1 min depois da volta.
+    if (versaoDesfeita659_(String(man640.version))) return { ok: false, motivo: 'desfeito-pelo-usuario' };
     try {
       var ult640 = lerAuto600_().ultimo;
       if (ult640 && ult640.ok === false && String(ult640.para || '') === String(man640.version)) {
@@ -14773,6 +15788,9 @@ function executarAtualizacaoAutomatica640_(origem640) {
     if (compararVersoes_(String(man.version), APP.VERSION) <= 0) return { ok: true, motivo: 'atualizado' };
     var pinAlvo = Number(man.libraryVersion || 0);
     if (!pinAlvo || pinAlvo <= m562.pin) return { ok: true, motivo: 'atualizado' };
+    // 659 (rodada20): nenhum caminho automatico (intervalo
+    // ou madrugada) reaplica a versao desfeita pelo usuario.
+    if (versaoDesfeita659_(String(man.version))) return { ok: false, motivo: 'desfeito-pelo-usuario' };
     tent655 = iniciarTentativa655_(origem640, APP.VERSION, String(man.version));
     TENTATIVAS_API655_ = [];
     etapa655_(tent655, 'manifesto', true, 'versao nova ' + String(man.version) + ' (pin ' + pinAlvo + ')');
@@ -14865,6 +15883,7 @@ function executarAtualizacaoAutomatica640_(origem640) {
     }
     try {
       props_().setProperty(AUTO600_PREV_PROP_, JSON.stringify({ dePin: m562.pin, paraPin: pinAlvo, deVersao: APP.VERSION, paraVersao: String(man.version), versaoImplantacaoAnterior: troca ? troca.versaoAnterior : 0, quando: new Date().toISOString() }));
+      limparSupressao659_(); // 659 (rodada20): versao nova aplicada — supressao antiga nao vale mais
       props_().deleteProperty('UPGRADE_SNOOZE_UNTIL'); props_().deleteProperty('UPGRADE_SNOOZE_VERSION'); props_().deleteProperty('UPGRADE_SNOOZE_PIN');
       props_().deleteProperty('sl_auto_falha_adiada_636');
     } catch (eP600) {}
@@ -14874,22 +15893,66 @@ function executarAtualizacaoAutomatica640_(origem640) {
   } finally { try { lock.releaseLock(); } catch (eF600) {} }
 }
 
-function desfazerAutoUpdate600() {
+function desfazerAutoUpdate600(retornoConteudo659) {
   exigirDonoWeb_();
   var prevRaw = props_().getProperty(AUTO600_PREV_PROP_);
   if (!prevRaw) throw new Error('Não há atualização automática para desfazer.');
   var prev = JSON.parse(prevRaw);
   var scriptId = (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.scriptId) ? String(SL_CTX.scriptId) : ScriptApp.getScriptId();
   if (!scriptId) throw new Error('Não localizei esta implantação.');
+  // 659 (rodada8): o rollback entra no log detalhado como
+  // tentativa propria — subida, volta e nova subida ficam
+  // registradas em sequencia.
+  var tentRb659 = iniciarTentativa655_('rollback', String(prev.paraVersao || ''), String(prev.deVersao || ''));
   try {
-    trocarPin600_(scriptId, '', Number(prev.dePin));
-  } catch (eDir637) {
-    // 655: qualquer falha direta tenta o atualizador.
-    trocarViaAtualizador637_(scriptId, Number(prev.paraPin || 0), true);
+    try {
+      trocarPin600_(scriptId, '', Number(prev.dePin));
+      etapa655_(tentRb659, 'volta-direta', true, 'versão anterior restaurada pela troca direta');
+    } catch (eDir637) {
+      // 655: qualquer falha direta tenta o atualizador.
+      trocarViaAtualizador637_(scriptId, Number(prev.paraPin || 0), true);
+      etapa655_(tentRb659, 'volta-atualizador', true, 'versão anterior restaurada pelo atualizador');
+    }
+    if (!conferirSaude600_(scriptId, Number(prev.dePin), String(prev.deVersao || ''))) throw new Error('A volta para a versão anterior não foi confirmada; tente de novo em instantes.');
+  } catch (eRb659) {
+    // 659 (rodada8): em projeto padrao a volta direta e o
+    // transporte por token esbarram na API desativada do
+    // projeto padrao — o mesmo bloqueio da subida. O
+    // Desfazer entrega a volta ao caminho de navegacao
+    // (atualizador com nonce conferido no servidor); o
+    // registro sai pela reconciliacao, como na subida.
+    var diretaImpossivelRb659 = false;
+    try { diretaImpossivelRb659 = props_().getProperty(AUTO659_DIRETA_PROP_) === '1' || classeFalha659_(detalhe655_(eRb659), tentRb659.etapas) === 'api-desativada'; } catch (eDirRb659) {}
+    if (diretaImpossivelRb659) {
+      // 659 (rodada13): a volta sai servidor-a-servidor,
+      // sem navegacao do navegador. Esta chamada so
+      // prepara (nonce + marcador); a tela chama
+      // aplicarAuto659('rollback', nonce) na sequencia —
+      // no SLCore as propriedades so persistem quando a
+      // chamada retorna, e o callback do atualizador
+      // precisa enxergar o nonce gravado. O registro da
+      // tentativa sai do registrarAuto659 dentro da
+      // aplicacao (origem rollback, consome o marcador e
+      // desarma o Desfazer); tentRb659 nao e concluida
+      // aqui para nao duplicar o registro.
+      var prepRb659 = prepararAuto659('rollback');
+      if (prepRb659 && prepRb659.ok === true && prepRb659.nonce) {
+        etapa655_(tentRb659, 'volta-srv', true, 'volta entregue a aplicacao servidor-a-servidor (projeto padrão)');
+        return { ok: false, srv659: true, nonce: String(prepRb659.nonce), versao: String(prev.deVersao || '') };
+      }
+      etapa655_(tentRb659, 'volta', false, String((prepRb659 && prepRb659.motivo) || 'rollback-falhou'));
+      concluirTentativa655_(tentRb659, false, 'rollback-falhou: ' + String((prepRb659 && prepRb659.motivo) || 'rollback-falhou'));
+      throw new Error('Não foi possível desfazer agora. Sua versão atual continua funcionando; tente de novo em instantes.');
+    }
+    etapa655_(tentRb659, 'volta', false, detalhe655_(eRb659));
+    concluirTentativa655_(tentRb659, false, 'rollback-falhou: ' + detalhe655_(eRb659));
+    throw eRb659;
   }
-  if (!conferirSaude600_(scriptId, Number(prev.dePin), String(prev.deVersao || ''))) throw new Error('A volta para a versão anterior não foi confirmada; tente de novo em instantes.');
   try { props_().deleteProperty(AUTO600_PREV_PROP_); } catch (eD600) {}
-  registrarAuto600_({ ok: true, de: String(prev.paraVersao || ''), para: String(prev.deVersao || ''), quando: new Date().toISOString(), motivo: 'desfeito-pelo-usuario' });
+  // 659 (rodada20): desfazer suprime a reaplicacao automatica
+  // da mesma versao (intervalo, madrugada e abertura).
+  suprimirVersaoDesfeita659_(String(prev.paraVersao || ''), Number(prev.paraPin || 0));
+  concluirTentativa655_(tentRb659, true, 'desfeito-pelo-usuario');
   return { ok: true, versao: String(prev.deVersao || '') };
 }
 
@@ -16377,6 +17440,8 @@ function restaurarBackup_(dia, fileId) {
   // 6) reaplica formato e reconstrói os históricos
   var formatoOk = false, rebuildOk = false;
   try { formatSheets_(ss); formatoOk = true; } catch (eFmt) { console.warn('Restore: formato falhou: ' + eFmt.message); }
+  // 662: restore deixa todas as linhas no padrão (alturas e PM).
+  try { normalizarFormatos662_(ss, true); } catch (eNormRestore) { console.warn('Restore: normalização 662 falhou: ' + eNormRestore.message); }
   try { rebuildHistoriesUnlocked_(ss); rebuildOk = true; } catch (eRebuild) { console.warn('Restore: rebuild falhou: ' + eRebuild.message); }
 
   if (!formatoOk || !rebuildOk) {
@@ -16798,6 +17863,8 @@ function benchGravarJanela_(sh, janela, iniIso, fimIso) {
   var linhaInicial = idxInicio + 2;
   sh.getRange(linhaInicial, 1, linhas.length, 6).setValues(linhas);
   sh.getRange(linhaInicial, 1, linhas.length, 1).setNumberFormat('@');
+  // 662: bloco gravado no padrão visual da aba.
+  formatarBlocoNovo662_(sh, linhaInicial, linhas.length, 9, [{ col: 1, fmt: '@' }]);
   // 658 (bateria): limpa linhas antigas além do bloco gravado — sem
   // isso a cauda anterior sobrevivia como duplicatas a cada coleta.
   var fimGravado = linhaInicial + linhas.length - 1;
@@ -16834,6 +17901,8 @@ function benchGravarIpcaJanela_(sh, ipcaJanela) {
   var linhas = meses.map(function (ym) { return [ym, bloco[ym] === null || bloco[ym] === undefined ? '' : bloco[ym]]; });
   sh.getRange(idxInicio + 2, 8, linhas.length, 1).setNumberFormat('@');
   sh.getRange(idxInicio + 2, 8, linhas.length, 2).setValues(linhas);
+  // 662: bloco gravado no padrão visual da aba.
+  formatarBlocoNovo662_(sh, idxInicio + 2, linhas.length, 9, [{ col: 1, fmt: '@' }, { col: 8, fmt: '@' }]);
   var fimGravadoIpca = idxInicio + 2 + linhas.length - 1;
   if (lastRow > fimGravadoIpca) sh.getRange(fimGravadoIpca + 1, 8, lastRow - fimGravadoIpca, 2).clearContent();
   return { gravadas: linhas.length, novas: novas };

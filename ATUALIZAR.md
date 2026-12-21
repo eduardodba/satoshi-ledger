@@ -39,14 +39,27 @@ Duas telas podem aparecer:
   clique em **Permitir**. É o aviso padrão do Google para aplicativos que
   ainda estão passando pelo processo de verificação dele.
 - **"Acesso bloqueado: o app Satoshi Ledger não concluiu o processo de
-  verificação do Google — Erro 403: access_denied"**: enquanto a
-  verificação do Google não sai, o acesso ao atualizador é liberado
-  e-mail por e-mail pelo mantenedor do projeto. Se você viu essa tela,
-  o seu e-mail ainda não foi liberado: fale com o mantenedor informando
-  o e-mail da conta Google que você usa no dashboard. Depois da
-  liberação, tente atualizar de novo — a tela passa a ser a de "app não
-  verificado" acima. Seus dados não são afetados por esse bloqueio: a
-  atualização simplesmente não começa.
+  verificação do Google — Erro 403: access_denied"**: o aplicativo do
+  atualizador já está publicado e a autorização é aberta a qualquer
+  conta do Google — não é preciso pedir liberação do seu e-mail ao
+  mantenedor. Se essa tela aparecer, o mais comum é a autorização ter
+  sido cancelada ou aberta em outra conta: feche a janela, confirme
+  que o dashboard está aberto na conta dona da cópia e tente atualizar
+  de novo — a tela passa a ser a de "app não verificado" acima. Seus
+  dados não são afetados: a atualização simplesmente não começa.
+
+Com a chavinha **Atualização automática** ligada (na mesma aba), cada versão
+nova é aplicada sozinha — em segundo plano ou, no mais tardar, ao abrir o
+dashboard. Em projetos novos, o Google não permite a troca em segundo plano;
+nesses casos você verá "Aplicando a versão nova…" por alguns segundos ao abrir
+o dashboard, e ele recarrega já atualizado, sem nenhum toque.
+
+> **Você está na 4.6.44 ou numa versão SLCore anterior?** A aplicação ao
+> abrir o dashboard chegou na 4.6.45, então a sua versão atual ainda não
+> consegue subir sozinha em projetos novos. Faça um último toque em
+> **Atualizar agora** (passo 3 acima) para chegar à 4.6.45. Daí em diante,
+> com a chavinha ligada, as versões novas sobem sozinhas ao abrir o
+> dashboard. Confira a sua versão no rodapé ou em **Sobre**.
 
 Se a aba disser que você já está atualizado, nada a fazer. O caminho manual
 abaixo continua válido como alternativa e como reserva. Detalhes de
@@ -145,7 +158,7 @@ servindo o código antigo — é o erro mais comum de “atualizei e não mudou 
 | Pediu autorização de novo | escopo novo (Drive/Apps Script) | aceitar e recarregar |
 | Backup não abre | aba do 4.5.0 corrigida na 4.5.1+ | atualizar e recarregar |
 | Quero voltar atrás | — | restaure a cópia da planilha ou um backup do zip |
-| "Acesso bloqueado… Erro 403: access_denied" ao atualizar | seu e-mail ainda não foi liberado pelo mantenedor (verificação do Google pendente) | peça a liberação do seu e-mail ao mantenedor e tente de novo |
+| "Acesso bloqueado… Erro 403: access_denied" ao atualizar | autorização cancelada ou aberta em outra conta (o app já está publicado; não há liberação por e-mail) | feche a janela, abra o dashboard na conta dona da cópia e tente de novo |
 | "Falha ao gravar o projeto (código 403)" na migração | API do Google Apps Script desligada na sua conta | ligue em <https://script.google.com/home/usersettings>, aguarde um minuto e tente de novo |
 
 > **Não** é necessário ativar a Apps Script API para a atualização manual.
