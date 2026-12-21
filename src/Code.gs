@@ -115,7 +115,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.45',
+  VERSION: '4.6.46',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -15093,14 +15093,22 @@ function reconciliarManual659_() {
     var ultRaw = props_().getProperty(AUTO600_ULTIMO_PROP_);
     if (!ultRaw) return;
     var ult = JSON.parse(String(ultRaw || '{}'));
-    var de = String(ult.para || '');
+    // 669: a ultima tentativa pode ter FALHADO mirando a
+    // versao que o toque manual acabou de aplicar — nesse
+    // caso a versao registrada continua sendo a de origem
+    // (ult.de), nao o alvo que nunca chegou (ult.para).
+    // Sem isso a subida manual nunca entrava no log.
+    var de = ult.ok === true ? String(ult.para || '') : String(ult.de || '');
     if (!de) return;
     if (compararVersoes_(de, APP.VERSION) === 0) {
       try { props_().deleteProperty(AUTO659_MANUAL_PENDENTE_PROP_); } catch (ePendLim659) {}
       return;
     }
     var hist = historicoAuto655_();
-    if (hist.length && String(hist[0].para || '') === APP.VERSION) {
+    // 669: so bloqueia quando a ultima tentativa para esta
+    // versao CONCLUIU — uma tentativa falhada com o mesmo
+    // alvo nao pode esconder a subida manual posterior.
+    if (hist.length && hist[0].ok === true && String(hist[0].para || '') === APP.VERSION) {
       try { props_().deleteProperty(AUTO659_MANUAL_PENDENTE_PROP_); } catch (ePendLim659b) {}
       return;
     }

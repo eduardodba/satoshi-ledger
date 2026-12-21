@@ -1,3 +1,7 @@
+## 4.6.46 — O registro de atualizações conta a história certa
+
+- Correção: quando uma tentativa automática de atualização falhava e você concluía a subida tocando em "Atualizar agora", o registro de atualizações continuava mostrando só a falha — a subida manual não era registrada. Agora ela entra no histórico normalmente, e a última tentativa exibida passa a ser a que realmente aconteceu.
+
 ## 4.6.45 — A atualização automática agora alcança todos os projetos
 
 - Correção importante: em projetos criados pelo modelo de instalação (e em qualquer projeto novo), a atualização automática não concluía em segundo plano — o Google não permite a troca de versão em segundo plano nesses projetos, e a versão ficava parada mesmo com a chavinha ligada e a Apps Script API ativada na conta. Agora, nesses projetos, a versão nova é aplicada automaticamente ao abrir o dashboard, sem nenhum toque: você abre, vê "Aplicando a versão nova…" por alguns segundos e o dashboard recarrega já atualizado, com backup de segurança e volta automática se algo falhar.

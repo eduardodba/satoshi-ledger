@@ -1,7 +1,7 @@
 {
   "libraryHash": "<recalcular>",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 52,
+  "libraryVersion": 53,
   "loaderFingerprint": "555e41b5fcf2835760517f9205d6fbf38e6cff502c5e8f8b755b38bcc1f4d409",
   "loaderFingerprintsAnteriores": [
     "8025dfde11502367f42ff0d49f6384d4584a7d7e13491469a480d0fd84572805",
@@ -11,5 +11,5 @@
   ],
   "notes": "Correção importante: em projetos criados pelo modelo de instalação, a atualização automática não concluía em segundo plano — o Google não permite a troca de versão em segundo plano nesses projetos. Agora a versão nova é aplicada automaticamente ao abrir o dashboard, sem nenhum toque, com backup de segurança e volta automática se algo falhar.",
   "publishedAt": "",
-  "version": "4.6.45"
+  "version": "4.6.46"
 }
