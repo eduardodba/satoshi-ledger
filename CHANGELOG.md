@@ -1,3 +1,8 @@
+## 4.6.48 — Comparativo de índices rápido já na primeira vez
+
+- Correção: na primeira vez em que o gráfico de comparação com CDI, Ibovespa, IPCA, IFIX e S&P 500 é preparado — por exemplo, logo depois de instalar ou de atualizar —, ele agora fica pronto em poucos minutos. Em alguns painéis, essa primeira preparação podia levar quase uma hora.
+- Nada muda nos valores: o comparativo continua mostrando os mesmos números, e depois da primeira vez ele já abre pronto, preparado em segundo plano como antes.
+
 ## 4.6.47 — Atualização manual, com um toque
 
 - A atualização automática foi removida: nada troca de versão sozinho. Quando houver uma versão nova, o dashboard avisa na faixa do topo e em Configurações → Atualizações — é só tocar em "Atualizar agora".

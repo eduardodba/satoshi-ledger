@@ -115,7 +115,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.47',
+  VERSION: '4.6.48',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -846,17 +846,52 @@ function formatarLinhaNova662_(sheet, row, cols, formats) {
   }
 }
 
-/** Formata um bloco de linhas recém-gravadas a partir da primeira. */
+/** Formata um bloco de linhas recém-gravadas a partir da primeira.
+ * 673: em bloco (uma chamada por atributo para o intervalo inteiro),
+ * nunca linha a linha — a versão por linha custava ~220ms/linha no
+ * painel de projeto padrão (259 linhas ≈ 56s por gravação; a coleta
+ * de um lote do benchmark grava o bloco 2x, o passo passava do teto
+ * da plataforma e a preparação primeira-vez levava ~46 min em 5
+ * lotes). Resultado visual idêntico: formato do modelo copiado para
+ * o bloco, padrão SHEET_STD reforçado, zebra por paridade e formatos
+ * de número por coluna. */
 function formatarBlocoNovo662_(sheet, primeiraLinha, qtdLinhas, cols, formats) {
   if (!sheet || !primeiraLinha || primeiraLinha < 2 || !(qtdLinhas > 0)) return;
   var modelo = primeiraLinha - 1;
+  var bloco = sheet.getRange(primeiraLinha, 1, qtdLinhas, cols);
+  var copiou = false;
+  if (modelo >= 2) {
+    try {
+      sheet.getRange(modelo, 1, 1, cols).copyTo(bloco, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+      copiou = true;
+    } catch (eCopia673) {}
+    try { sheet.setRowHeights(primeiraLinha, qtdLinhas, sheet.getRowHeight(modelo)); } catch (eAltura673) {}
+  }
+  try {
+    bloco.setFontFamily(SHEET_STD.font)
+      .setFontSize(SHEET_STD.bodySize)
+      .setFontWeight('normal')
+      .setFontStyle('normal')
+      .setFontLine('none')
+      .setFontColor('#000000')
+      .setVerticalAlignment('middle')
+      .setHorizontalAlignment('left')
+      .setWrap(false)
+      .setBorder(true, true, true, true, true, true, SHEET_STD.border, SpreadsheetApp.BorderStyle.SOLID);
+  } catch (ePadrao673) { /* teste/mock sem API visual */ }
+  var zebra = [];
   for (var i = 0; i < qtdLinhas; i++) {
     var row = primeiraLinha + i;
-    var copiou = modelo >= 2 && copiarFormatoLinha662_(sheet, modelo, row, cols);
-    aplicarPadraoLinha662_(sheet, row, cols, formats);
-    if (!copiou && row > 2) {
-      try { sheet.setRowHeight(row, sheet.getRowHeight(2)); } catch (eAltura3) {}
-    }
+    var linha = [];
+    for (var c = 0; c < cols; c++) linha.push(row % 2 === 0 ? SHEET_STD.bandA : SHEET_STD.bandB);
+    zebra.push(linha);
+  }
+  try { bloco.setBackgrounds(zebra); } catch (eZebra673) {}
+  (formats || []).forEach(function (f) {
+    if (f.col <= cols) { try { sheet.getRange(primeiraLinha, f.col, qtdLinhas, 1).setNumberFormat(f.fmt); } catch (eFmtNum673) {} }
+  });
+  if (!copiou && primeiraLinha > 2) {
+    try { sheet.setRowHeights(primeiraLinha, qtdLinhas, sheet.getRowHeight(2)); } catch (eAltura3673) {}
   }
 }
 
