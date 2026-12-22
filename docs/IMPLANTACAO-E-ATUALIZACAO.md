@@ -67,20 +67,10 @@ O fluxo, passo a passo:
 4. O botão **Desfazer** continua disponível para voltar à versão anterior
    quando você quiser.
 
-Há dois jeitos de disparar esse fluxo, controlados pelo interruptor
-**Atualização automática** em **Configurações → Atualizações**:
-
-- **Ligado:** quando há versão nova aprovada, o dashboard se atualiza
-  sozinho — em segundo plano ou, no mais tardar, ao abrir o dashboard —
-  com backup, troca de pin, conferência e volta automática se algo
-  falhar, sem você precisar clicar em nada. (Em projetos novos, o
-  Google não permite a troca em segundo plano; nesses casos a versão
-  nova é aplicada ao abrir o dashboard, com o aviso "Aplicando a
-  versão nova…" por alguns segundos. A aplicação ao abrir chegou na
-  4.6.45: quem ainda está numa versão anterior precisa de um último
-  toque em **Atualizar agora** — veja "um último toque" abaixo.)
-- **Desligado:** nada atualiza sozinho. Quando houver versão nova, abra
-  **Configurações → Atualizações** e clique em **Atualizar agora**.
+Esse fluxo é disparado por você, com um toque: quando houver uma versão
+nova, o dashboard avisa na faixa do topo e em
+**Configurações → Atualizações** — toque em **Atualizar agora**. Nada
+troca de versão sozinho.
 
 ## Usuário novo (do zero)
 
@@ -98,10 +88,10 @@ O caminho recomendado é **pelo modelo** — o passo a passo completo está em
    Autorize o acesso marcando todas as caixas de permissão.
 4. Ative a **Google Apps Script API** em
    **script.google.com/home/usersettings** — sem ela, o atualizador não
-   consegue acessar o seu projeto e a atualização automática não funciona.
+   consegue acessar o seu projeto e a atualização não conclui.
 5. Abra a URL da implantação (a primeira abertura leva até uns 30 segundos)
    e, em **Configurações → Atualizações**, toque em **Atualizar agora** para
-   migrar ao modelo automático (SLCore), mantendo o mesmo link e os dados.
+   migrar ao modelo SLCore, mantendo o mesmo link e os dados.
 6. Pronto: para conferir que está restrito, abra **Configurações →
    Segurança**: Dashboard e Planilha devem mostrar **Somente eu / Restrito**.
 
@@ -117,9 +107,8 @@ reinstalar nada:
 > nova aberta, volte aqui e siga os passos abaixo para migrar.
 
 1. Abra o dashboard e vá em **Configurações → Atualizações**.
-2. Ligue o interruptor **Atualização automática** e clique em
-   **Migrar para o SLCore** (na mesma versão, o texto deixa claro que é
-   migração, não uma atualização nova).
+2. Toque em **Atualizar agora** (na mesma versão, o texto deixa claro
+   que é migração, não uma atualização nova).
 3. **Ative a API do Google Apps Script na sua conta** (uma única vez). O
    Google deixa essa API desligada por padrão, e a migração precisa dela
    para gravar a nova versão no seu projeto:
@@ -142,7 +131,7 @@ reinstalar nada:
 
 ### A tela de autorização do Google
 
-Na primeira atualização automática (ou na migração), o Google pede a sua
+Na primeira atualização (ou na migração), o Google pede a sua
 autorização para o **SL Atualizador** — o aplicativo que troca a versão
 do Satoshi Ledger no **seu** projeto, rodando como você. Ele só faz isso:
 lê o seu projeto, troca a versão da biblioteca, confere o resultado e
@@ -169,27 +158,14 @@ Se algo falhar no meio, o atualizador volta sozinho à versão anterior e
 explica a causa. Depois de uma atualização, o botão **Desfazer** volta ao
 modelo anterior.
 
-## Você já está no SLCore, mas numa versão anterior à 4.6.45 — um último toque
+## Como as versões novas chegam
 
-A aplicação automática **ao abrir o dashboard** chegou na versão 4.6.45.
-Quem está numa versão SLCore anterior (4.6.44 ou mais antiga) ainda não
-tem esse caminho: em projetos novos, a troca em segundo plano não
-conclui, e a versão pode ficar parada mesmo com a chavinha ligada.
-
-É um toque só, uma única vez:
-
-1. Confira a sua versão no rodapé do dashboard ou em **Sobre**. Se for
-   4.6.44 ou anterior, siga os passos abaixo.
-2. Abra **Configurações → Atualizações** e toque em **Atualizar agora**.
-   O atualizador faz backup, troca a versão e confere o resultado, sem
-   tocar nos seus dados nem mudar o endereço do dashboard.
-3. Recarregue o dashboard e confira no rodapé que a versão nova entrou.
-
-Da 4.6.45 em diante, com a chavinha **Atualização automática** ligada,
-cada versão nova é aplicada sozinha — em segundo plano ou, no mais
-tardar, ao abrir o dashboard — sem nenhum toque. Se a chavinha estiver
-desligada, nada sobe sozinho: toque em **Atualizar agora** quando
-quiser atualizar.
+A atualização é **manual**: nada troca de versão sozinho. Quando uma
+versão nova sair, o dashboard avisa na faixa do topo e em
+**Configurações → Atualizações**. Toque em **Atualizar agora** quando
+quiser subir — o atualizador faz backup de segurança antes da troca,
+confere o resultado, volta à versão anterior se algo falhar e deixa o
+**Desfazer** disponível. Confira a sua versão no rodapé ou em **Sobre**.
 
 ## Conferir o código que está rodando
 

@@ -1,7 +1,7 @@
 # Roteiro de testes completo — Satoshi Ledger
 
 **Atualizado em:** 16/12/2026
-**Versão alvo:** 4.6.46
+**Versão alvo:** 4.6.47
 **Fonte:** `TESTES.md` e `docs/roteiro-testes-*.md` do repositório https://github.com/eduardodba/satoshi-ledger.
 **Uso:** roteiro de execução em ambiente de teste, somente com dados fictícios. Este arquivo é o roteiro; ele não afirma que os testes foram executados.
 **Foco:** problemas de lógica — valor errado ou duplicado, validação faltando, resultado seriamente errado, filtro quebrado — e layout quebrado/invasão de campo no PC e no celular. Miudeza e performance só entram quando travarem o uso ou distorcerem resultado.
@@ -613,6 +613,9 @@ Executar também a matriz rápida de `docs/roteiro-testes-design.md` e `docs/rot
 | R-4.6.44-01 | P0 | Gráfico pronto ao abrir (658) | Dashboard atualizado com histórico longo (anos de aportes), cache do dia gerado na rotina diária | Abrir a Performance mostra o gráfico de comparação em milissegundos, sem espera de geração |
 | R-4.6.44-02 | P0 | Movimento novo recalcula na hora (658) | Registrar/editar/excluir um aporte e abrir a Performance | O gráfico reflete o movimento imediatamente (nunca valor velho) |
 | R-4.6.44-03 | P0 | Primeira vez em segundo plano (658) | Projeto sem a aba Benchmarks (primeiro uso) | A tela mostra o progresso da preparação em segundo plano, o restante do dashboard funciona, e o gráfico aparece sozinho ao concluir |
+| R-4.6.47-01 | P0 | Atualização manual, sem chavinha | Abrir Configurações → Atualizações e Automações num painel migrado com versão nova disponível | Não há chavinha de atualização automática nem card de madrugada; a faixa do topo avisa a versão nova e o botão Atualizar agora sobe com backup, conferência e Desfazer |
+| R-4.6.47-02 | P0 | Nada sobe sozinho | Deixar um painel em versão anterior aberto e fechado por mais de 15 minutos e durante a madrugada | A versão não muda sozinha; gatilhos legados de verificação/madrugada são removidos ao disparar ou ao abrir |
+| R-4.6.47-03 | P0 | Loader completo após o toque (671) | Painel de projeto padrão do Google com loader de geração anterior; tocar em Atualizar agora e depois abrir a Performance pela primeira vez | O loader regravado tem todos os stubs (benchmark incluso), Sobre confere com o manifesto e o gráfico de comparação gera na primeira vez |
 | R-4.6.40-01 | P1 | Configurações reformuladas no celular | Abrir Configurações → Automações e Notificações no celular (360/390/412px) | Abas alinhadas, títulos inteiros sem corte, cards compactos e sem rolagem horizontal |
 | R-4.6.40-02 | P1 | Lápis e play nas automações | No celular, tocar no lápis e no play de uma automação | O lápis abre o editor de agenda e o play executa agora; alvos de pelo menos 44px |
 | R-4.6.40-03 | P1 | Selo simples de falha | No celular, abrir Automações com uma automação em nova tentativa e outra com falha esgotada | O card mostra só o selo "Tentando de novo" ou "Com problema", sem caixa de texto nem contagem; os detalhes estão em Ver histórico |

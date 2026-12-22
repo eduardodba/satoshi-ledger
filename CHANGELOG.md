@@ -1,3 +1,9 @@
+## 4.6.47 — Atualização manual, com um toque
+
+- A atualização automática foi removida: nada troca de versão sozinho. Quando houver uma versão nova, o dashboard avisa na faixa do topo e em Configurações → Atualizações — é só tocar em "Atualizar agora".
+- A subida continua com backup de segurança antes da troca, conferência depois e o botão para voltar à versão anterior se algo der errado. Seus dados na planilha não são apagados.
+- Correção: a troca de versão pelo botão agora regrava o carregador completo do painel. Em alguns painéis, a atualização deixava o carregador incompleto e o gráfico de comparação nunca terminava de preparar na primeira vez.
+
 ## 4.6.46 — O registro de atualizações conta a história certa
 
 - Correção: quando uma tentativa automática de atualização falhava e você concluía a subida tocando em "Atualizar agora", o registro de atualizações continuava mostrando só a falha — a subida manual não era registrada. Agora ela entra no histórico normalmente, e a última tentativa exibida passa a ser a que realmente aconteceu.

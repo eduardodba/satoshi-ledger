@@ -115,7 +115,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.46',
+  VERSION: '4.6.47',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -14472,7 +14472,14 @@ var AUTO_UPDATE_PROP_ = 'AUTO_UPDATE_DISABLED';
 
 /** 508: atualização automática ligada? (preferência persistida) */
 function autoUpdate508_() {
-  try { return props_().getProperty(AUTO_UPDATE_PROP_) !== '1'; } catch (e) { return true; }
+  // 672: atualizacao automatica removida (decisao do Eduardo,
+  // 2026-12-21). Nenhum caminho automatico roda: sem verificacao
+  // de 15 min, sem madrugada, sem aplicar ao abrir. A atualizacao
+  // e manual, pelo botao "Atualizar agora" (backup, troca,
+  // conferencia e Desfazer continuam). Retornar false aqui apaga
+  // os gatilhos legados em garantirGatilhoNoturno600_ e fecha
+  // todos os caminhos automaticos que consultam esta funcao.
+  return false;
 }
 
 /**
@@ -14495,20 +14502,17 @@ function garantirGatilhoThrottled612_() {
   } catch (eGT612) {}
 }
 function setAutoUpdate508(enabled) {
+  // 672: a chavinha foi removida da tela; qualquer chamada legada
+  // apenas confirma o estado manual e limpa os gatilhos. Os
+  // alertas de versao nova continuam ligados (faixa no topo).
   exigirDonoWeb_();
   var props = props_();
-  if (enabled === true) {
-    props.deleteProperty(AUTO_UPDATE_PROP_);
-    props.deleteProperty(UPGRADE_ALERTS_PROP_);
-    limparSupressao659_(); // 659 (rodada20): religar a chavinha reativa tambem a versao desfeita
-  } else {
-    props.setProperty(AUTO_UPDATE_PROP_, '1');
-    props.setProperty(UPGRADE_ALERTS_PROP_, '1');
-  }
+  props.setProperty(AUTO_UPDATE_PROP_, '1');
+  props.deleteProperty(UPGRADE_ALERTS_PROP_);
   try { CacheService.getScriptCache().remove(chaveCache597_('upgrade_check_218_' + APP.VERSION)); } catch (eC508) {}
   try { CacheService.getScriptCache().remove(chaveCache597_('gatilho600_check612')); } catch (eC612) {}
   garantirGatilhoNoturno600_();
-  return { ok: true, ativo: enabled === true, alertasAtivos: enabled === true };
+  return { ok: true, ativo: false, alertasAtivos: true };
 }
 
 /** 600: atualização automática de verdade — de madrugada, sem clique.
@@ -15697,6 +15701,8 @@ function trocarViaAtualizador637_(scriptId, dePin, rollback637) {
 }
 
 function atualizarAutomaticoNoturno600() {
+  // 672: idem — o gatilho da madrugada se apaga ao disparar.
+  if (!autoUpdate508_()) { garantirGatilhoNoturno600_(); return { ok: false, motivo: 'manual' }; }
   return executarAtualizacaoAutomatica640_('madrugada');
 }
 
@@ -15710,7 +15716,8 @@ function atualizarAutomaticoNoturno600() {
  */
 function verificarAtualizacao640() {
   try {
-    if (!autoUpdate508_()) return { ok: false, motivo: 'desligado' };
+    // 672: gatilho legado se apaga ao disparar (atualizacao manual).
+    if (!autoUpdate508_()) { garantirGatilhoNoturno600_(); return { ok: false, motivo: 'manual' }; }
     var m640 = migrado562_();
     if (!m640.migrado) return { ok: false, motivo: 'classico' };
     var man640 = manifestoUpgrade495_();

@@ -1,6 +1,6 @@
 # Instalar o Satoshi Ledger pelo modelo (3 passos)
 
-O Satoshi Ledger roda na **sua** conta do Google: a planilha e o programa ficam no seu Drive, sem compartilhar nada com ninguém. A instalação é feita uma única vez e leva poucos minutos. Depois dela, as versões novas sobem sozinhas.
+O Satoshi Ledger roda na **sua** conta do Google: a planilha e o programa ficam no seu Drive, sem compartilhar nada com ninguém. A instalação é feita uma única vez e leva poucos minutos. Depois dela, as versões novas chegam com um toque em **Atualizar agora**, quando o dashboard avisar.
 
 ## Antes de começar — confira a conta
 
@@ -28,15 +28,15 @@ Se você tem mais de uma conta do Google aberta no navegador, confira o avatar n
 1. Abra **script.google.com/home/usersettings** (na mesma conta). Se um aviso cobrir a tela, feche-o (botão de fechar ou tecla Esc).
 2. Ative a opção **Google Apps Script API**.
 
-Essa chave permite que o atualizador acesse o seu projeto para aplicar as versões novas. Sem ela, o painel abre, mas não se atualiza sozinho.
+Essa chave permite que o atualizador acesse o seu projeto para aplicar as versões novas quando você tocar em **Atualizar agora**. Sem ela, o painel abre, mas a atualização não conclui.
 
 ## Pronto: abrir e migrar
 
 1. Abra o link do seu painel (o endereço /exec do passo 2). **A primeira abertura leva até uns 30 segundos**, com telas de carregamento — é normal, aguarde.
-2. Vá em **Configurações → Atualizações** e toque em **Atualizar agora**. O atualizador pode pedir uma autorização própria (mesmo caminho: continuar e marcar todas as caixas). Essa etapa troca o modelo clássico pelo modelo automático (SLCore) e já deixa o painel na versão mais recente, mantendo o mesmo link e os mesmos dados. É um toque único: ele só existe nesta primeira vez.
+2. Vá em **Configurações → Atualizações** e toque em **Atualizar agora**. O atualizador pode pedir uma autorização própria (mesmo caminho: continuar e marcar todas as caixas). Essa etapa troca o modelo clássico pelo modelo SLCore e já deixa o painel na versão mais recente, mantendo o mesmo link e os mesmos dados.
 3. Quando terminar, recarregue o painel e confira a versão no rodapé: ela deve ser a mais recente.
 
-A partir daí, com a chavinha de atualização automática ligada, cada versão nova é aplicada sozinha — em segundo plano ou, no mais tardar, ao abrir o dashboard — com backup e volta automática se algo der errado. Em projetos novos, o Google não permite a troca em segundo plano; nesses casos você verá "Aplicando a versão nova…" por alguns segundos ao abrir o dashboard, e ele recarrega já atualizado, sem nenhum toque.
+A partir daí, a atualização é manual, com um toque: quando houver uma versão nova, o dashboard avisa na faixa do topo e em **Configurações → Atualizações** — toque em **Atualizar agora** e a subida acontece com backup de segurança, conferência e volta à versão anterior se algo der errado. Nada troca de versão sozinho.
 
 ## Problemas comuns
 
@@ -47,7 +47,7 @@ A partir daí, com a chavinha de atualização automática ligada, cada versão 
 - **Tela branca ao abrir** — aguarde ~30 s e recarregue. Se continuar, confira se a implantação ficou com acesso **Somente eu** e se você está na mesma conta do Google que fez a cópia.
 - **"Não foi possível confirmar se seu dashboard está restrito"** — confira em **Configurações → Segurança**. Se a implantação ficou "Somente eu" e a planilha está restrita, está tudo certo; a confirmação pode levar um pouco na primeira vez.
 - **Esqueci de marcar uma caixa de permissão** — abra o link do painel de novo: o Google pede a autorização outra vez. Marque todas.
-- **Atualizei, mas a versão no rodapé continua antiga (4.6.44 ou anterior)** — toque em **Atualizar agora** mais uma vez em **Configurações → Atualizações**. A aplicação automática ao abrir o painel chegou na 4.6.45; esse toque é o último passo manual. Depois dele, as versões novas sobem sozinhas ao abrir o painel.
+- **Atualizei, mas a versão no rodapé continua antiga** — recarregue o painel. Se continuar antiga, toque em **Atualizar agora** em **Configurações → Atualizações** e confira o resultado na aba; o link "mostrar log detalhado" explica qualquer tentativa que não concluiu.
 
 ---
 

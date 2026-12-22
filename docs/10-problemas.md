@@ -57,7 +57,7 @@
 | **"O Google ainda não verificou este app"** na autorização | aviso padrão para aplicativos em verificação | **Avançado → Acessar Satoshi Ledger** → escolha sua conta → **Permitir** |
 | **"Falha ao gravar o projeto (código 403). Nada foi reapontado."** na migração para o SLCore | a **API do Google Apps Script** está desligada na sua conta (o Google deixa desligada por padrão) | abra <https://script.google.com/home/usersettings>, ligue **API do Google Apps Script**, aguarde um minuto e clique em **Migrar para o SLCore** de novo |
 | Ativei a API, mas continua 403 | a tela certa é a de **configurações da conta** (`script.google.com/home/usersettings`), não a "Configurações do projeto" do editor; ou a ativação ainda não propagou | confira o link, aguarde alguns minutos e tente de novo; persistindo, anote a mensagem completa e peça ajuda |
-| A atualização automática não concluiu | o dashboard mostra o motivo em linguagem simples na faixa do topo e em **Configurações → Atualizações** | leia o motivo; em geral é só tocar em **Atualizar agora**; se o motivo falar de autorização, refaça a autorização do atualizador |
+| Toquei em Atualizar agora e não concluiu | o dashboard mostra o motivo em linguagem simples em **Configurações → Atualizações** (link "mostrar log detalhado") | leia o motivo e tente de novo; se falar de autorização, refaça a autorização do atualizador; a atualização é manual, nada sobe sozinho |
 
 ## APIs
 

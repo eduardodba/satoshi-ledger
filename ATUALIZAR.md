@@ -6,10 +6,12 @@ Histórico, IRPF, Caixa, Moedas e Propriedades do script) **não são tocados**.
 
 ---
 
-## Caminho principal: atualização automática (SLCore)
+## Caminho principal: atualização manual com um toque (SLCore)
 
-Desde a linha 4.6, o caminho recomendado é o automático, dentro do próprio
-dashboard — sem colar código:
+Desde a linha 4.6, o caminho recomendado é pelo próprio dashboard, sem
+colar código. A atualização é **manual**: nada troca de versão sozinho —
+quando houver uma versão nova, o dashboard avisa e você toca em
+**Atualizar agora**:
 
 1. Abra o dashboard e vá em **Configurações → Atualizações**.
 2. A aba mostra a versão instalada e, no modelo SLCore, o número da biblioteca
@@ -25,7 +27,7 @@ dashboard — sem colar código:
 
 ### A tela de autorização do Google
 
-Na primeira atualização automática (ou na migração), o Google pede a sua
+Na primeira atualização (ou na migração), o Google pede a sua
 autorização para o **SL Atualizador** — o aplicativo que troca a versão
 do Satoshi Ledger no **seu** projeto, rodando como você. Ele só faz isso:
 lê o seu projeto, troca a versão da biblioteca, confere o resultado e
@@ -48,18 +50,11 @@ Duas telas podem aparecer:
   de novo — a tela passa a ser a de "app não verificado" acima. Seus
   dados não são afetados: a atualização simplesmente não começa.
 
-Com a chavinha **Atualização automática** ligada (na mesma aba), cada versão
-nova é aplicada sozinha — em segundo plano ou, no mais tardar, ao abrir o
-dashboard. Em projetos novos, o Google não permite a troca em segundo plano;
-nesses casos você verá "Aplicando a versão nova…" por alguns segundos ao abrir
-o dashboard, e ele recarrega já atualizado, sem nenhum toque.
-
-> **Você está na 4.6.44 ou numa versão SLCore anterior?** A aplicação ao
-> abrir o dashboard chegou na 4.6.45, então a sua versão atual ainda não
-> consegue subir sozinha em projetos novos. Faça um último toque em
-> **Atualizar agora** (passo 3 acima) para chegar à 4.6.45. Daí em diante,
-> com a chavinha ligada, as versões novas sobem sozinhas ao abrir o
-> dashboard. Confira a sua versão no rodapé ou em **Sobre**.
+> **Como você fica sabendo de uma versão nova:** o dashboard avisa na
+> faixa do topo e em **Configurações → Atualizações**. Toque em
+> **Atualizar agora** quando quiser subir — a troca faz backup de
+> segurança antes, confere o resultado e deixa o **Desfazer** disponível.
+> Confira a sua versão no rodapé ou em **Sobre**.
 
 Se a aba disser que você já está atualizado, nada a fazer. O caminho manual
 abaixo continua válido como alternativa e como reserva. Detalhes de

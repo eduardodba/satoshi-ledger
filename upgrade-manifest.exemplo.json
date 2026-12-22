@@ -1,15 +1,16 @@
 {
   "libraryHash": "<recalcular>",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 53,
-  "loaderFingerprint": "555e41b5fcf2835760517f9205d6fbf38e6cff502c5e8f8b755b38bcc1f4d409",
+  "libraryVersion": 54,
+  "loaderFingerprint": "e38dc3d71965e58d0ba938b33b6a970a0f350ed197b5066ba19c9854802fb02a",
   "loaderFingerprintsAnteriores": [
+    "555e41b5fcf2835760517f9205d6fbf38e6cff502c5e8f8b755b38bcc1f4d409",
     "8025dfde11502367f42ff0d49f6384d4584a7d7e13491469a480d0fd84572805",
     "ce98fca93a688686ee4e0cb46cd311b0aaf9d0396a89cb3a87aa8420691fc7a6",
     "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
     "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc"
   ],
-  "notes": "Correção importante: em projetos criados pelo modelo de instalação, a atualização automática não concluía em segundo plano — o Google não permite a troca de versão em segundo plano nesses projetos. Agora a versão nova é aplicada automaticamente ao abrir o dashboard, sem nenhum toque, com backup de segurança e volta automática se algo falhar.",
+  "notes": "A atualização agora é manual, com um toque: quando houver uma versão nova, o dashboard avisa na faixa do topo e em Configurações → Atualizações — toque em \"Atualizar agora\". Nada troca de versão sozinho. A subida continua com backup de segurança, conferência e volta à versão anterior se algo der errado.",
   "publishedAt": "",
-  "version": "4.6.46"
+  "version": "4.6.47"
 }

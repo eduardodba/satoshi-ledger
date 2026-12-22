@@ -97,8 +97,8 @@ chave de API paga ou conhecimento em programação.
 | Cópia da planilha modelo | link do modelo | **FAZER UMA CÓPIA** (abas e programa vêm junto) |
 | Implantação do web app | Apps Script → Implantar | **CRIAR** (já vem pré-configurada) |
 | Autorização | telas do Google | **PERMITIR** (marcar todas as caixas) |
-| Chave do Apps Script | script.google.com/home/usersettings | **ATIVAR** (para a atualização automática) |
-| Migração para o automático | dashboard → Configurações → Atualizações | **ATUALIZAR AGORA** (uma vez) |
+| Chave do Apps Script | script.google.com/home/usersettings | **ATIVAR** (para a migração e a atualização) |
+| Migração para o modelo SLCore | dashboard → Configurações → Atualizações | **ATUALIZAR AGORA** (uma vez) |
 | Gatilhos | criados na instalação | automático |
 
 **No caminho manual** (alternativa), você cria as 4 abas com cabeçalhos, cola os
@@ -128,7 +128,7 @@ Cada documento abaixo repete esses apontamentos no ponto exato, com o bloco
 
 O Satoshi Ledger roda na **sua** conta do Google: a planilha e o programa ficam
 no seu Drive, sem compartilhar nada com ninguém. A instalação é feita uma única
-vez e leva poucos minutos. Depois dela, as versões novas sobem sozinhas.
+vez e leva poucos minutos. Depois dela, as versões novas chegam com um toque em **Atualizar agora**, quando o dashboard avisar.
 
 > Se você tem mais de uma conta do Google aberta no navegador, confira o avatar
 > no canto superior direito: a cópia precisa nascer na conta que vai usar o
@@ -156,20 +156,19 @@ vez e leva poucos minutos. Depois dela, as versões novas sobem sozinhas.
 1. Abra **script.google.com/home/usersettings** (na mesma conta). Se um aviso cobrir a tela, feche-o.
 2. Ative a opção **Google Apps Script API**.
 
-Sem essa chave, o painel abre, mas não se atualiza sozinho.
+Sem essa chave, o painel abre, mas a atualização pelo botão não conclui.
 
 ### Pronto: abrir e migrar
 
 1. Abra o link do seu painel. **A primeira abertura leva até uns 30 segundos** — é normal, aguarde.
-2. Vá em **Configurações → Atualizações** e toque em **Atualizar agora**. O atualizador pode pedir uma autorização própria (mesmo caminho: continuar e marcar todas as caixas). Essa etapa troca o modelo clássico pelo modelo automático (SLCore), mantendo o mesmo link e os mesmos dados.
+2. Vá em **Configurações → Atualizações** e toque em **Atualizar agora**. O atualizador pode pedir uma autorização própria (mesmo caminho: continuar e marcar todas as caixas). Essa etapa troca o modelo clássico pelo modelo SLCore, mantendo o mesmo link e os mesmos dados.
 3. Quando terminar, recarregue o painel.
 
-A partir daí, com a atualização automática ligada, cada versão nova é aplicada
-sozinha — em segundo plano ou, no mais tardar, ao abrir o dashboard — com
-backup e volta automática se algo der errado. Em projetos novos, o Google não
-permite a troca em segundo plano; nesses casos você verá "Aplicando a versão
-nova…" por alguns segundos ao abrir o dashboard, e ele recarrega já
-atualizado, sem nenhum toque. O
+A partir daí, a atualização é manual, com um toque: quando houver uma
+versão nova, o dashboard avisa na faixa do topo e em
+**Configurações → Atualizações** — toque em **Atualizar agora** e a subida
+acontece com backup de segurança, conferência e volta à versão anterior se
+algo der errado. Nada troca de versão sozinho. O
 código que roda no seu painel é o deste repositório — a seção de auditoria
 mostra como conferir.
 
@@ -273,9 +272,9 @@ Fuso horário** para o seu (ex.: `America/Sao_Paulo`).
 
 📖 [`docs/03-apps-script.md`](docs/03-apps-script.md)
 
-Depois de instalar, ligue a atualização automática em
-**Configurações → Atualizações** (ou migre para o SLCore, se você veio do
-modelo clássico). Na primeira vez, o Google pede duas coisas: a
+Depois de instalar, migre para o SLCore em
+**Configurações → Atualizações**, se você veio do modelo clássico — um toque
+em **Atualizar agora**. Na primeira vez, o Google pede duas coisas: a
 autorização do atualizador e, na migração, a **API do Google Apps Script**
 ligada na sua conta. O passo a passo, incluindo as telas de aviso do
 Google, está em
@@ -456,7 +455,7 @@ Exemplo: `4.5.0` → `4.5.1` (correção) → `4.5.2` (acabamento).
 Vale para **qualquer versão**, da mais antiga à penúltima: atualizar é trocar o
 código — seus dados não são tocados.
 
-**Caminho principal — atualização automática (modelo SLCore):** abra
+**Caminho principal — atualização manual com um toque (modelo SLCore):** abra
 **Configurações → Atualizações** no dashboard. Se houver versão nova, o botão
 **Atualizar agora** faz a troca com backup de segurança, conferência e
 **Desfazer** disponível ao final — você só autoriza uma vez, dentro do próprio
@@ -466,15 +465,14 @@ endereço do dashboard. O modelo SLCore usa uma biblioteca central numerada
 (o "pin") mantida pelo projeto; o seu projeto guarda só um carregador pequeno,
 e a atualização troca o número da biblioteca.
 
-**Está na 4.6.44 ou numa versão SLCore anterior?** A aplicação automática
-ao abrir o dashboard chegou na 4.6.45: faça um último toque em
-**Atualizar agora** para chegar a ela. Da 4.6.45 em diante, com a
-chavinha de atualização automática ligada, cada versão nova é aplicada
-sozinha — em segundo plano ou, no mais tardar, ao abrir o dashboard —
-sem nenhum toque.
+**Como as versões novas chegam:** a atualização é manual. Quando uma
+versão nova sair, o dashboard avisa na faixa do topo e em
+**Configurações → Atualizações**; toque em **Atualizar agora** para subir,
+com backup de segurança e **Desfazer** disponível. Nada troca de versão
+sozinho.
 
 **Caminho alternativo — manual:** continua valendo para qualquer versão e é o
-reserva se algo impedir o automático. Use o guia **[ATUALIZAR.md](ATUALIZAR.md)**
+reserva se algo impedir a atualização pelo dashboard. Use o guia **[ATUALIZAR.md](ATUALIZAR.md)**
 e, para os detalhes de implantação, migração e recuperação,
 **[docs/IMPLANTACAO-E-ATUALIZACAO.md](docs/IMPLANTACAO-E-ATUALIZACAO.md)**.
 
