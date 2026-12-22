@@ -1,7 +1,7 @@
 {
-  "libraryHash": "1afb0ee9ac67c0bdc3314fff329893daebc24e3007595dd6fec4653a635bb6d3",
+  "libraryHash": "5be223712767b3949499b2ff5c7c452c32661c8d5af22fd55996db329466f50d",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 54,
+  "libraryVersion": 55,
   "loaderFingerprint": "e38dc3d71965e58d0ba938b33b6a970a0f350ed197b5066ba19c9854802fb02a",
   "loaderFingerprintsAnteriores": [
     "555e41b5fcf2835760517f9205d6fbf38e6cff502c5e8f8b755b38bcc1f4d409",
@@ -10,7 +10,7 @@
     "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
     "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc"
   ],
-  "notes": "A atualização automática foi removida: nada troca de versão sozinho. Quando houver uma versão nova, o dashboard avisa na faixa do topo e em Configurações → Atualizações — é só tocar em \"Atualizar agora\".",
-  "publishedAt": "2026-12-21",
-  "version": "4.6.47"
+  "notes": "Correção: na primeira vez em que o gráfico de comparação com CDI, Ibovespa, IPCA, IFIX e S&P 500 é preparado — por exemplo, logo depois de instalar ou de atualizar —, ele agora fica pronto em poucos minutos. Em alguns painéis, essa primeira preparação podia levar quase uma hora.",
+  "publishedAt": "2026-12-22",
+  "version": "4.6.48"
 }
