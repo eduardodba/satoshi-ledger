@@ -115,7 +115,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.48',
+  VERSION: '4.6.49',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -377,7 +377,12 @@ function getSpreadsheet_() {
   if (SPREADSHEET_OBJ_CACHE_) return SPREADSHEET_OBJ_CACHE_;
   var props = props_();
   // Web app/menu tem planilha ativa: usa ela e guarda o ID para os gatilhos.
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  // 674: sem o escopo de planilhas na autorizacao, getActiveSpreadsheet
+  // lanca o erro cru do Google e derrubava a carga inteira. Captura,
+  // tenta o ID guardado e, se tambem falhar, explica a reautorizacao.
+  var ss = null, erroPerm674 = null;
+  try { ss = SpreadsheetApp.getActiveSpreadsheet(); }
+  catch (e674) { erroPerm674 = e674; }
   if (ss) {
     var idAtiva = ss.getId();
     if (SPREADSHEET_ID_CACHE_ !== idAtiva) {
@@ -397,6 +402,7 @@ function getSpreadsheet_() {
     try { SPREADSHEET_OBJ_CACHE_ = SpreadsheetApp.openById(id); return SPREADSHEET_OBJ_CACHE_; }
     catch (e) { console.warn('Planilha salva não abriu: ' + e.message); }
   }
+  if (erroPerm674) throw new Error('O Google está sem permissão para o dashboard acessar sua planilha. Para reautorizar: abra a planilha, menu Extensões → Apps Script, clique em Executar, depois em Revisar permissões e Permitir (na conta dona do dashboard). Depois recarregue esta página. Seus dados estão intactos.');
   throw new Error('Planilha não encontrada. Abra o dashboard uma vez para registrar a planilha.');
 }
 
@@ -14110,6 +14116,11 @@ function adiarFaixaCompartilhamento633(assinatura) {
   props_().setProperty('sl_share_adiada_633', JSON.stringify({ until: Date.parse(ate), assinatura: ass }));
   return { ok: true, adiadaAte: ate, assinatura: ass };
 }
+// 674: infoUpgrade/adiarUpgrade tinham stub no loader e chamada no
+// Dashboard, mas nao existiam no SLCore (__call lancava "Funcao nao
+// encontrada na biblioteca"). Delegam para as funcoes vigentes.
+function infoUpgrade() { return verificarUpgrade(false); }
+function adiarUpgrade(versao) { return adiarFaixaUpgrade633(versao); }
 function verificarUpgrade(force) {
   exigirDonoWeb_();
   persistirDeployment636_(); // 636: id real da implantacao para a madrugada

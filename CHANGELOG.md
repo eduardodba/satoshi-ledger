@@ -1,3 +1,8 @@
+## 4.6.49 — Menu da planilha e permissões corrigidos
+
+- Correção: os itens "Padronizar abas" e "Enviar relatório mensal por email" do menu da planilha voltam a funcionar — eles chamavam funções que não estavam no carregador do painel e o Google respondia "Função de script não encontrada". A revisão conferiu todas as funções do programa (menu, automações e botões do dashboard): nenhuma outra estava faltando.
+- Correção: se a permissão de acesso à planilha se perder, o dashboard agora explica como reautorizar em vez de mostrar o erro cru do Google, e a atualização passa a restaurar todas as permissões necessárias no projeto.
+
 ## 4.6.48 — Comparativo de índices rápido já na primeira vez
 
 - Correção: na primeira vez em que o gráfico de comparação com CDI, Ibovespa, IPCA, IFIX e S&P 500 é preparado — por exemplo, logo depois de instalar ou de atualizar —, ele agora fica pronto em poucos minutos. Em alguns painéis, essa primeira preparação podia levar quase uma hora.
