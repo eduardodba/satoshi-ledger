@@ -1,16 +1,17 @@
 {
-  "libraryHash": "5be223712767b3949499b2ff5c7c452c32661c8d5af22fd55996db329466f50d",
+  "libraryHash": "4dcb04914082d86706516c586c985630cd5d639301e1c148dbf0b801cb0245d9",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 55,
-  "loaderFingerprint": "e38dc3d71965e58d0ba938b33b6a970a0f350ed197b5066ba19c9854802fb02a",
+  "libraryVersion": 56,
+  "loaderFingerprint": "3bc3849eadee0e9b6a4de816a6d4dcdb4b642413f57221102e5806922488c342",
   "loaderFingerprintsAnteriores": [
+    "e38dc3d71965e58d0ba938b33b6a970a0f350ed197b5066ba19c9854802fb02a",
     "555e41b5fcf2835760517f9205d6fbf38e6cff502c5e8f8b755b38bcc1f4d409",
     "8025dfde11502367f42ff0d49f6384d4584a7d7e13491469a480d0fd84572805",
     "ce98fca93a688686ee4e0cb46cd311b0aaf9d0396a89cb3a87aa8420691fc7a6",
     "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
     "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc"
   ],
-  "notes": "Correção: na primeira vez em que o gráfico de comparação com CDI, Ibovespa, IPCA, IFIX e S&P 500 é preparado — por exemplo, logo depois de instalar ou de atualizar —, ele agora fica pronto em poucos minutos. Em alguns painéis, essa primeira preparação podia levar quase uma hora.",
-  "publishedAt": "2026-12-22",
-  "version": "4.6.48"
+  "notes": "Correção: os itens \"Padronizar abas\" e \"Enviar relatório mensal por email\" do menu da planilha voltam a funcionar — eles chamavam funções que não estavam no carregador do painel e o Google respondia \"Função de script não encontrada\". A revisão conferiu todas as funções do programa (menu, automações e botões do dashboard): nenhuma outra estava faltando.",
+  "publishedAt": "2026-12-23",
+  "version": "4.6.49"
 }
