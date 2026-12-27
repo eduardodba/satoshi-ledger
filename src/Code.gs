@@ -115,7 +115,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.49',
+  VERSION: '4.6.50',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -137,7 +137,7 @@ var APP = Object.freeze({
   },
   CACHE: {
     MARKET: 'btc_market_v2',
-    ONCHAIN: 'btc_onchain_v2',
+    ONCHAIN: 'btc_onchain_v3',
     HALVING: 'btc_halving_v1',
     AUTO_STATUS: 'automation_status_v1',
     MARKET_SECONDS: 300,
@@ -8537,24 +8537,86 @@ function getOnChainSnapshot_(market) {
   var result = createEmptyOnChainSnapshot_();
   result.updatedAt = new Date().toISOString();
 
-  // BGeometrics (bitcoin-data.com): API pública, sem chave.
-  // Limite do plano gratuito: 10 requisições/hora e atraso de até 7 dias.
-  // Fazemos 4 chamadas e guardamos por 6h; se falhar, reaproveita a última leitura.
+  // Fontes on-chain D-1 (676), validadas por 8 dias contra a BGeometrics
+  // e sites de referência (diferenças < 1%): Coin Metrics community para
+  // realized price/MVRV e Kote Charts para LTH/STH. A BGeometrics (plano
+  // gratuito com 7 dias de atraso) vira só reserva, campo a campo.
+  // Guardamos por 6h; se tudo falhar, reaproveita a última leitura boa.
   var props = props_();
+  var fonteNovaOk = false;
   try {
-    var rp = bgMetric_('realized-price', 'realizedPrice');
-    var sth = bgMetric_('sth-realized-price', 'sthRealizedPrice');
-    var lth = bgMetric_('lth-realized-price', 'lthRealizedPrice');
-    var mv = bgMetric_('mvrv', 'mvrv');
-    if (!rp && !sth && !lth) throw new Error('sem dados (limite de requisições?)');
-    if (rp) { result.realizedPrice = rp.value; result.asOf = rp.date; }
-    if (sth) result.sthRealizedPrice = sth.value;
-    if (lth) result.lthRealizedPrice = lth.value;
-    if (mv) result.mvrv = mv.value;
-    result.sources.push('BGeometrics');
+    var cm = coinMetricsOnChain_();
+    if (cm) {
+      result.realizedPrice = cm.realizedPrice;
+      result.mvrv = cm.mvrv;
+      result.asOf = cm.date;
+      result.sources.push('Coin Metrics');
+      fonteNovaOk = true;
+    }
+  } catch (cmError) {
+    console.warn('Coin Metrics indisponível: ' + cmError.message);
+  }
+  try {
+    var kote = koteOnChain_();
+    if (kote) {
+      if (kote.lthRealizedPrice) result.lthRealizedPrice = kote.lthRealizedPrice;
+      if (kote.sthRealizedPrice) result.sthRealizedPrice = kote.sthRealizedPrice;
+      // RP direto da Kote: cruzamento do RP da Coin Metrics; se a Coin
+      // Metrics falhou, ele assume como realized price (também D-1).
+      if (kote.realizedPrice && result.realizedPrice) {
+        var difRp = Math.abs(kote.realizedPrice / result.realizedPrice - 1) * 100;
+        if (difRp > 2) console.warn('RP Coin Metrics x Kote Charts divergem ' + difRp.toFixed(2) + '%');
+      } else if (kote.realizedPrice) {
+        result.realizedPrice = kote.realizedPrice;
+        result.asOf = kote.rpDate || kote.date;
+      }
+      if (!result.asOf) result.asOf = kote.date;
+      result.sources.push('Kote Charts');
+      fonteNovaOk = true;
+    }
+  } catch (koteError) {
+    console.warn('Kote Charts indisponível: ' + koteError.message);
+  }
+  if (!result.realizedPrice || !result.sthRealizedPrice || !result.lthRealizedPrice || !result.mvrv) {
+    try {
+      var bgUsou = false;
+      if (!result.realizedPrice) {
+        var rpBg = bgMetric_('realized-price', 'realizedPrice');
+        if (rpBg) { result.realizedPrice = rpBg.value; if (!result.asOf) result.asOf = rpBg.date; bgUsou = true; }
+      }
+      if (!result.sthRealizedPrice) {
+        var sthBg = bgMetric_('sth-realized-price', 'sthRealizedPrice');
+        if (sthBg) { result.sthRealizedPrice = sthBg.value; bgUsou = true; }
+      }
+      if (!result.lthRealizedPrice) {
+        var lthBg = bgMetric_('lth-realized-price', 'lthRealizedPrice');
+        if (lthBg) { result.lthRealizedPrice = lthBg.value; bgUsou = true; }
+      }
+      if (!result.mvrv) {
+        var mvBg = bgMetric_('mvrv', 'mvrv');
+        if (mvBg) { result.mvrv = mvBg.value; bgUsou = true; }
+      }
+      if (bgUsou) { result.sources.push('BGeometrics'); fonteNovaOk = true; }
+    } catch (bgError) {
+      console.warn('BGeometrics indisponível: ' + bgError.message);
+    }
+  }
+  if (fonteNovaOk && result.realizedPrice) {
+    // Campo que nenhuma fonte trouxe agora herda a última leitura boa,
+    // sem sobrescrever valor fresco.
+    var ultimaParcial = props.getProperty('ONCHAIN_LAST');
+    if (ultimaParcial && (!result.sthRealizedPrice || !result.lthRealizedPrice || !result.mvrv)) {
+      try {
+        var parcial = JSON.parse(ultimaParcial);
+        var herdou = false;
+        if (!result.sthRealizedPrice && parcial.sthRealizedPrice) { result.sthRealizedPrice = parcial.sthRealizedPrice; herdou = true; }
+        if (!result.lthRealizedPrice && parcial.lthRealizedPrice) { result.lthRealizedPrice = parcial.lthRealizedPrice; herdou = true; }
+        if (!result.mvrv && parcial.mvrv) { result.mvrv = parcial.mvrv; herdou = true; }
+        if (herdou) result.sources.push('cache');
+      } catch (eParcial) {}
+    }
     props.setProperty('ONCHAIN_LAST', JSON.stringify(result));
-  } catch (bgError) {
-    console.warn('BGeometrics indisponível: ' + bgError.message);
+  } else {
     var ultima = props.getProperty('ONCHAIN_LAST');
     if (ultima) {
       try { result = JSON.parse(ultima); result.sources.push('cache'); } catch (e2) {}
@@ -8586,6 +8648,102 @@ function getOnChainSnapshot_(market) {
   if (result.realizedPrice && !result.mvrv) result.mvrv = market.btcUsd / result.realizedPrice;
   cache.put(APP.CACHE.ONCHAIN, JSON.stringify(result), APP.CACHE.ONCHAIN_SECONDS);
   return result;
+}
+
+/** Janela curta (UTC) para as fontes D-1: só o último dia fechado importa. */
+function janelaOnChain676_() {
+  var fim = new Date();
+  var inicio = new Date(fim.getTime() - 10 * 86400000);
+  return { de: inicio.toISOString().slice(0, 10), ate: fim.toISOString().slice(0, 10) };
+}
+
+/**
+ * Coin Metrics community (sem chave): realized price derivado de
+ * PriceUSD / CapMVRVCur e MVRV direto, no último dia fechado (D-1).
+ * Linha do dia corrente sem MVRV é ignorada. Devolve null sem dado.
+ */
+function coinMetricsOnChain_() {
+  var j = janelaOnChain676_();
+  var url = 'https://community-api.coinmetrics.io/v4/timeseries/asset-metrics'
+    + '?assets=btc&metrics=PriceUSD,CapMVRVCur&frequency=1d'
+    + '&start_time=' + j.de + '&end_time=' + j.ate + '&page_size=20';
+  var json = fetchJson_(url);
+  var rows = (json && json.data) || [];
+  for (var i = rows.length - 1; i >= 0; i--) {
+    var preco = cleanNumber_(rows[i] && rows[i].PriceUSD);
+    var mvrv = cleanNumber_(rows[i] && rows[i].CapMVRVCur);
+    if (preco > 0 && mvrv > 0) {
+      return {
+        realizedPrice: preco / mvrv,
+        mvrv: mvrv,
+        date: String(rows[i].time || '').slice(0, 10) || null
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Kote Charts pelo MCP público (sem chave): get_chart devolve a série
+ * diária fechada em result.structuredContent.series (linhas {t, ...}).
+ * O asOf do topo é o dia corrente; a data do dado é o t da última linha.
+ */
+function koteSerie676_(chartId) {
+  var j = janelaOnChain676_();
+  var payload = {
+    jsonrpc: '2.0', id: 1, method: 'tools/call',
+    params: {
+      name: 'get_chart',
+      arguments: { id: chartId, from: j.de, to: j.ate, granularity: 'day', maxPoints: 20 }
+    }
+  };
+  // O MCP responde 406 sem o Accept de streaming (provado em teste).
+  var json = fetchJson_('https://kotecharts.com/api/v1/mcp', {
+    method: 'post', contentType: 'application/json', payload: JSON.stringify(payload),
+    headers: { 'Accept': 'application/json, text/event-stream' }
+  });
+  if (!json || json.error || !json.result || json.result.isError) {
+    throw new Error('Kote Charts sem resposta válida para ' + chartId);
+  }
+  var sc = json.result.structuredContent;
+  if (!sc && json.result.content && json.result.content[0] && json.result.content[0].text) {
+    sc = JSON.parse(json.result.content[0].text);
+  }
+  return (sc && sc.series) || [];
+}
+
+/**
+ * Kote Charts: LTH/STH realized price = preço do dia / MVRV da coorte
+ * (gráfico sth-lth-mvrv, MVRV de coorte suavizado em 7 dias, como na
+ * validação) e realized price direto (gráfico realized-price) para
+ * cruzamento/reserva. Devolve null sem nenhum dado aproveitável.
+ */
+function koteOnChain_() {
+  var saida = { lthRealizedPrice: null, sthRealizedPrice: null, realizedPrice: null, date: null, rpDate: null };
+  var coortes = koteSerie676_('sth-lth-mvrv');
+  for (var i = coortes.length - 1; i >= 0; i--) {
+    var usd = cleanNumber_(coortes[i] && coortes[i].usd);
+    var lthMvrv = cleanNumber_(coortes[i] && coortes[i].lthMvrv);
+    var sthMvrv = cleanNumber_(coortes[i] && coortes[i].sthMvrv);
+    if (usd > 0 && lthMvrv > 0 && sthMvrv > 0) {
+      saida.lthRealizedPrice = usd / lthMvrv;
+      saida.sthRealizedPrice = usd / sthMvrv;
+      saida.date = String(coortes[i].t || '').slice(0, 10) || null;
+      break;
+    }
+  }
+  var rpSerie = koteSerie676_('realized-price');
+  for (var k = rpSerie.length - 1; k >= 0; k--) {
+    var rpDireto = cleanNumber_(rpSerie[k] && rpSerie[k].realizedPriceUsd);
+    if (rpDireto > 0) {
+      saida.realizedPrice = rpDireto;
+      saida.rpDate = String(rpSerie[k].t || '').slice(0, 10) || null;
+      break;
+    }
+  }
+  if (!saida.lthRealizedPrice && !saida.sthRealizedPrice && !saida.realizedPrice) return null;
+  if (!saida.date) saida.date = saida.rpDate;
+  return saida;
 }
 
 /** Lê uma métrica da BGeometrics. Devolve { value, date } ou null. */
@@ -10939,7 +11097,25 @@ function rebuildHistoriesUnlocked_(ss) {
     var fx = cleanNumber_(row[6]) > 0 ? cleanNumber_(row[6]) : (date === toIsoDate_(new Date()) ? getExchangeRate_() : (cotacaoDolarDoDiaExata_(date) || (oldUsd > 0 && oldBrl > 0 ? oldBrl / oldUsd : 0)));
     var price = cleanNumber_(row[5]);
     var state = calculatePosition_(contributions.filter(function (c) { return c.date <= date; }), price);
-    output.push([serialMeioDia_(date), state.marketValueUsd, fx > 0 ? state.marketValueUsd * fx : oldBrl, state.quantityBtc, state.averagePrice, price, fx || row[6] || '']);
+    var novoUsd677 = state.marketValueUsd;
+    var novoBrl677 = fx > 0 ? state.marketValueUsd * fx : oldBrl;
+    // 677: linha que ja fecha dentro do arredondamento fica como
+    // esta (serial e valores exatos). O rebuild pos-restore
+    // reescrevia milhares de celulas do Diario so para arredondar
+    // valores legados nao arredondados (8.506 celulas, dif. maxima
+    // 0,03 na bateria 4.6.50) — restore nao pode mudar o que ja
+    // estava certo; divergencia real (>1 centavo) continua corrigida.
+    var tolBrl677 = 0.005 * Math.max(1, fx || 0) + 0.005;
+    if (Math.abs(oldUsd - novoUsd677) <= 0.005 && Math.abs(oldBrl - novoBrl677) <= tolBrl677 &&
+        Math.abs(cleanNumber_(row[3]) - state.quantityBtc) <= 1e-8 &&
+        Math.abs(cleanNumber_(row[4]) - state.averagePrice) <= 0.005) {
+      // Valores exatos; data no serial do meio-dia (mesma forma das
+      // linhas recalculadas — misturar Date/serial na escrita do
+      // rebuild embaralhou o Diario na prova viva 677).
+      output.push([serialMeioDia_(date), row[1], row[2], row[3], row[4], row[5], row[6]]);
+      return;
+    }
+    output.push([serialMeioDia_(date), novoUsd677, novoBrl677, state.quantityBtc, state.averagePrice, price, fx || row[6] || '']);
   });
   output.sort(function (a, b) { return a[0] - b[0]; });
   dailySheet.getRange(2, 1, dailySheet.getLastRow() - 1, 7).clearContent();
@@ -13435,7 +13611,11 @@ function zipDoDia_(ss) {
     createdAt: new Date().toISOString(),
     sheets: Object.keys(dados),
     modelo581: codigo581.referencia ? 'slcore' : 'classico',
-    pin581: codigo581.referencia ? codigo581.referencia.pin : 0
+    pin581: codigo581.referencia ? codigo581.referencia.pin : 0,
+    // 677: fuso da planilha no backup — o restore preserva o serial
+    // das datas mesmo se o fuso da planilha mudar depois.
+    tzPlanilha677: ss.getSpreadsheetTimeZone(),
+    tzScript677: Session.getScriptTimeZone()
   }), 'application/json', 'backup-meta.json'));
   // XLSX é opcional e a conversão do Drive pode demorar; o restore usa dados.json.
   var xlsx = null;
@@ -13582,12 +13762,20 @@ function validarConteudoBackup_(blob) {
   // vale íntegra: modelo slcore, versão = meta, pin > 0, libraryId
   // válido e hashes, quando presentes, em SHA-256.
   var refOk581 = false;
+  // 679: a referencia e reprodutibilidade, nao o restore (que usa
+  // dados.json) — a falta dela nunca pode derrubar o backup dos
+  // dados. Em painel de projeto padrao (Apps Script API desativada,
+  // cota negada) e sem a tag da versao ainda publicada, libraryId/
+  // hash/loader vinham vazios e TODO backup reprovava "codigo
+  // incompleto" (medido na bateria 4.6.50, painel de teste). Campo
+  // vazio = indisponivel na hora do backup, nao corrupcao: aceita
+  // referencia slcore com versao = meta e pin inteiro > 0; campo
+  // presente continua exigindo formato valido.
   if (referencia581 && referencia581.modelo === 'slcore' && meta && referencia581.version === meta.version &&
       Number(referencia581.pin) > 0 && Math.floor(Number(referencia581.pin)) === Number(referencia581.pin) &&
-      /^[A-Za-z0-9_-]{20,}$/.test(String(referencia581.libraryId || '')) &&
+      (!referencia581.libraryId || /^[A-Za-z0-9_-]{20,}$/.test(String(referencia581.libraryId))) &&
       (!referencia581.libraryHash || /^[0-9a-f]{64}$/.test(String(referencia581.libraryHash))) &&
-      (!referencia581.loaderFingerprint || /^[0-9a-f]{64}$/.test(String(referencia581.loaderFingerprint))) &&
-      loader581.some(function (n) { return /appsscript\.json$/i.test(n); })) refOk581 = true;
+      (!referencia581.loaderFingerprint || /^[0-9a-f]{64}$/.test(String(referencia581.loaderFingerprint)))) refOk581 = true;
   if (!codigoOk && !refOk581) return { ok: false, erro: 'código incompleto (faltam arquivos obrigatórios)' };
   return { ok: true, dados: dados, meta: meta, codigo: codigo, codigoModo581: codigoOk ? 'completo' : 'slcore-referencia', xlsx: xlsx ? xlsx.getName() : '' };
 }
@@ -14035,6 +14223,7 @@ function parseRollback612_(texto) {
     return {
       hasRollback: !!j230.hasRollback,
       rollbackVersion: String(j230.rollbackVersion || ''),
+      rollbackPin: Number(j230.rollbackPin || 0),
       updaterUrl: urlUpd599, ok612: true
     };
 }
@@ -15141,15 +15330,34 @@ function reconciliarManual659_() {
   try {
     if (!migrado562_().migrado) return;
     var ultRaw = props_().getProperty(AUTO600_ULTIMO_PROP_);
-    if (!ultRaw) return;
-    var ult = JSON.parse(String(ultRaw || '{}'));
-    // 669: a ultima tentativa pode ter FALHADO mirando a
-    // versao que o toque manual acabou de aplicar — nesse
-    // caso a versao registrada continua sendo a de origem
-    // (ult.de), nao o alvo que nunca chegou (ult.para).
-    // Sem isso a subida manual nunca entrava no log.
-    var de = ult.ok === true ? String(ult.para || '') : String(ult.de || '');
-    if (!de) return;
+    var de = '';
+    var dePin678 = 0;
+    if (ultRaw) {
+      var ult = JSON.parse(String(ultRaw || '{}'));
+      // 669: a ultima tentativa pode ter FALHADO mirando a
+      // versao que o toque manual acabou de aplicar — nesse
+      // caso a versao registrada continua sendo a de origem
+      // (ult.de), nao o alvo que nunca chegou (ult.para).
+      // Sem isso a subida manual nunca entrava no log.
+      de = ult.ok === true ? String(ult.para || '') : String(ult.de || '');
+      dePin678 = Number(ult.dePin || 0);
+    }
+    if (!de || compararVersoes_(de, APP.VERSION) === 0) {
+      // 678: sem registro anterior (atualizacao manual desde a
+      // 4.6.47; a automacao que gravava AUTO600_ULTIMO saiu) a
+      // subida manual nao entrava no log e o Desfazer nao armava
+      // — log vazio e botao ausente apos subir (ressalvas 4.6.48/
+      // 4.6.49). A fonte passa a ser o rollbackInfo do atualizador:
+      // versao/pin anteriores registrados na troca. Sem rollback
+      // anterior diferente, nada a registrar (instalacao nova).
+      var rb678 = null;
+      try { rb678 = rollbackUpgrade230_(false); } catch (eRb678) {}
+      if (rb678 && rb678.hasRollback && rb678.rollbackVersion &&
+          compararVersoes_(String(rb678.rollbackVersion), APP.VERSION) < 0) {
+        de = String(rb678.rollbackVersion);
+        dePin678 = Number(rb678.rollbackPin || 0);
+      } else if (!de) return;
+    }
     if (compararVersoes_(de, APP.VERSION) === 0) {
       try { props_().deleteProperty(AUTO659_MANUAL_PENDENTE_PROP_); } catch (ePendLim659) {}
       return;
@@ -15172,6 +15380,22 @@ function reconciliarManual659_() {
     // quando outra leitura, 90 s depois, confirma a
     // mesma versao servida. Se a versao volta a ser a
     // registrada, a pendencia some sem registrar nada.
+    // 678: subida manual detectada arma o Desfazer (AUTO600_PREV)
+    // ja na primeira leitura — o botao nao espera a confirmacao
+    // de 90 s do log. lerAuto600_ so anuncia com paraPin = pin
+    // servido, entao leitura de propagacao nao arma botao falso.
+    if (compararVersoes_(APP.VERSION, de) > 0) {
+      try {
+        if (!dePin678) {
+          var rbArm678 = rollbackUpgrade230_(false);
+          if (rbArm678 && rbArm678.hasRollback && String(rbArm678.rollbackVersion || '') === de) dePin678 = Number(rbArm678.rollbackPin || 0);
+        }
+        var pinAtual678 = migrado562_().pin;
+        if (dePin678 > 0 && pinAtual678 > 0 && dePin678 !== pinAtual678) {
+          props_().setProperty(AUTO600_PREV_PROP_, JSON.stringify({ dePin: dePin678, paraPin: pinAtual678, deVersao: de, paraVersao: APP.VERSION, quando: new Date().toISOString() }));
+        }
+      } catch (eArm678) {}
+    }
     var pend659 = null;
     try { pend659 = JSON.parse(String(props_().getProperty(AUTO659_MANUAL_PENDENTE_PROP_) || 'null')); } catch (ePend659) {}
     var agora659 = Date.now();
@@ -16952,24 +17176,25 @@ function abrirBackup() {
 var RESTORE_ABAS = Object.freeze(['Aportes', 'Histórico Diário', 'Histórico Mensal', 'Moedas', 'IRPF', 'Aave Histórico', 'Aave Dívida', 'Execuções']);
 
 /**
- * 644: prepara uma data do backup para regravar na planilha.
- * O backup guarda o instante em ISO UTC ("2026-12-07T03:00:00.000Z",
- * vindo do JSON.stringify do Date de getValues). A conversão do
- * Apps Script é assimétrica (provado em 2026-12-17 e remedido em
- * 2026-12-20 na bateria 658, planilha America/Los_Angeles):
- * setValues grava o serial da hora de parede do fuso da planilha,
- * mas getValues devolve o serial como instante UTC — gravar 19:00Z
- * relê 11:00Z, e o serial 45671.4583 (11:00) relê 11:00Z. Sem
- * compensação cada restore desloca os instantes em -offset do fuso
- * da planilha, acumulando até atravessar o dia civil (defeito
- * fiscal). A compensação pelo offset (644) faz o serial gravado ser
- * a hora UTC do instante do backup; a releitura devolve o instante
- * exato, idempotente em qualquer fuso, com milissegundos. Vale
- * para backups antigos (ISO UTC no dados.json) e para o rollback
- * (Date vindo de dadosDaPlanilha_). Células que não são data ISO
- * passam intactas.
+ * 677: prepara uma data do backup para regravar na planilha.
+ * Medido ao vivo em 2026-12-26 (projeto classico de teste, matriz
+ * fuso do script x fuso da planilha em SP/LA/Tokyo/UTC): a conversao
+ * Date<->serial do Apps Script e SIMETRICA e usa so o fuso da
+ * PLANILHA — setValues(Date X) grava o serial da hora de parede de X
+ * no fuso da planilha e getValues devolve o instante exato X, com
+ * milissegundos, em qualquer combinacao (o fuso do script nao entra).
+ * A compensacao 644/658 supunha assimetria (serial relido como UTC) e
+ * deslocava cada restore em -offset do fuso da planilha (+3h em
+ * Sao_Paulo, cumulativo ate atravessar o dia civil — defeito fiscal
+ * reproduzido na bateria 4.6.50, painel pin56). Sem compensacao o
+ * roundtrip backup(ISO UTC)->restore->backup e exato e idempotente.
+ * Unica excecao: se o fuso da planilha mudou desde o backup (meta
+ * tzPlanilha677), compensa para o SERIAL gravado ser o mesmo do
+ * backup (mesma hora de parede civil), nao o mesmo instante.
+ * Backups antigos sem meta: assume o fuso atual (sem compensacao).
+ * Celulas que nao sao data ISO passam intactas.
  */
-function reidratarData_(v, tzPlanilha) {
+function reidratarData_(v, tzPlanilha, tzOrigem677) {
   if (v === null || v === undefined) return v;
   var d = null;
   if (Object.prototype.toString.call(v) === '[object Date]') {
@@ -16980,23 +17205,14 @@ function reidratarData_(v, tzPlanilha) {
     d = new Date(str);
     if (isNaN(d.getTime())) return v;
   }
-  // 644 (restaurado na bateria 658): a conversão Date↔serial do Apps
-  // Script é assimétrica — setValues grava o serial da hora de parede
-  // do fuso da PLANILHA, mas getValues devolve o serial como instante
-  // UTC (medido ao vivo em 2026-12-20, planilha America/Los_Angeles:
-  // gravar 19:00Z e reler devolve 11:00Z; serial 45671.4583 relê
-  // 11:00Z). Sem compensação, cada restore desloca os instantes em
-  // -offset do fuso da planilha (-8h em Los Angeles), acumulando até
-  // atravessar o dia civil — defeito fiscal. Compensar pelo offset
-  // faz o serial gravado ser a hora UTC do instante do backup, e a
-  // releitura devolve o instante exato (idempotente em qualquer
-  // fuso, com milissegundos preservados).
-  var tz = tzPlanilha || Session.getScriptTimeZone();
-  var alvo = d.getTime();
-  var corrigido = new Date(alvo - offset644_(d, tz));
-  var paredeCorrigida = paredeUtc644_(corrigido, tz);
-  if (paredeCorrigida !== alvo) {
-    corrigido = new Date(corrigido.getTime() + (alvo - paredeCorrigida));
+  if (!tzOrigem677 || !tzPlanilha || tzOrigem677 === tzPlanilha) return d;
+  // 677: fuso da planilha mudou desde o backup — mira o mesmo serial:
+  // hora de parede do instante no fuso de origem, gravada no fuso atual.
+  var alvoParede = paredeUtc644_(d, tzOrigem677);
+  var corrigido = new Date(alvoParede - offset644_(new Date(alvoParede), tzPlanilha));
+  var paredeCorrigida = paredeUtc644_(corrigido, tzPlanilha);
+  if (paredeCorrigida !== alvoParede) {
+    corrigido = new Date(corrigido.getTime() + (alvoParede - paredeCorrigida));
   }
   return corrigido;
 }
@@ -17025,7 +17241,7 @@ function arquivoBackupValido_(arquivo, pasta) {
 }
 
 /** Aplica as abas do backup (whitelist). Usado no restore e no rollback. */
-function aplicarRestoreAbas_(ss, dados) {
+function aplicarRestoreAbas_(ss, dados, tzOrigem677) {
   var restauradas = [], ignoradas = [];
   Object.keys(dados || {}).forEach(function (nomeAba) {
     if (RESTORE_ABAS.indexOf(nomeAba) < 0) { ignoradas.push(nomeAba); return; }
@@ -17046,7 +17262,7 @@ function aplicarRestoreAbas_(ss, dados) {
     aba.getRange(1, 1, linhas, colunas).setValues(valores.map(function (l) {
       var linha = l.slice();
       while (linha.length < colunas) linha.push('');
-      return linha.map(function (celula) { return reidratarData_(celula, tzPlanilha644); });
+      return linha.map(function (celula) { return reidratarData_(celula, tzPlanilha644, tzOrigem677); });
     }));
     restauradas.push(nomeAba);
   });
@@ -17444,11 +17660,12 @@ function restaurarBackup_(dia, fileId) {
     return { ok: false, mensagem: 'Não consegui abrir o zip: ' + e.message };
   }
 
-  var dados = null, props = null, propsErro = '';
+  var dados = null, props = null, propsErro = '', meta677 = null;
   arquivos.forEach(function (b) {
     var n = b.getName();
     if (n === 'dados.json') { try { dados = JSON.parse(b.getDataAsString()); } catch (eDados) { propsErro = 'dados.json ilegível'; } }
     if (n === 'propriedades.json') { try { props = JSON.parse(b.getDataAsString()); } catch (eProps) { propsErro = 'propriedades.json ilegível'; } }
+    if (n === 'backup-meta.json') { try { meta677 = JSON.parse(b.getDataAsString()); } catch (eMeta677) {} }
   });
   if (!dados) return { ok: false, mensagem: 'O zip não tem dados.json.' };
   if (propsErro) return { ok: false, mensagem: 'Backup inválido: ' + propsErro + '. Nada foi alterado.' };
@@ -17480,7 +17697,7 @@ function restaurarBackup_(dia, fileId) {
   };
   var restauradas = [], ignoradas = [], propsAplicadas = 0;
   try {
-    var aplicado = aplicarRestoreAbas_(ss, dados);
+    var aplicado = aplicarRestoreAbas_(ss, dados, meta677 && meta677.tzPlanilha677);
     bumpDiarioVersao_();
     restauradas = aplicado.restauradas;
     ignoradas = aplicado.ignoradas;

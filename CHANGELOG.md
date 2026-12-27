@@ -1,3 +1,10 @@
+## 4.6.50 — Bases de custo agora com dado de ontem, não de uma semana atrás
+
+- Os indicadores on-chain da régua de bases de custo (realized price, LTH, STH e MVRV) agora vêm de fontes atualizadas até ontem: antes, a fonte antiga entregava o dado com uma semana de atraso no plano gratuito.
+- Nada muda no seu uso e nenhum número seu é alterado: é só a referência de mercado que ficou atual. Se uma fonte nova falhar, o dashboard usa a outra e, em último caso, a fonte antiga ou a última leitura boa — a régua nunca fica vazia por causa disso.
+- Correção: restaurar um backup agora devolve as datas e os horários exatamente como estavam. Antes, cada restauração podia deslocar os horários registrados em algumas horas, e restaurar de novo deslocava mais um pouco. Restaurar também não muda mais os valores do histórico diário que já estavam certos, e fazer backup não falha mais em painéis onde o Google não deixa ler o código do programa.
+- Correção: depois de atualizar tocando em "Atualizar agora", o botão para voltar à versão anterior volta a aparecer e a atualização entra no registro da aba Atualizações. Antes, em alguns painéis, o botão não aparecia e o registro ficava vazio.
+
 ## 4.6.49 — Menu da planilha e permissões corrigidos
 
 - Correção: os itens "Padronizar abas" e "Enviar relatório mensal por email" do menu da planilha voltam a funcionar — eles chamavam funções que não estavam no carregador do painel e o Google respondia "Função de script não encontrada". A revisão conferiu todas as funções do programa (menu, automações e botões do dashboard): nenhuma outra estava faltando.

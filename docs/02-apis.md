@@ -13,7 +13,9 @@ que precisa de um token que *você* cria (veja [`06-telegram.md`](06-telegram.md
 | Aave | APY, dívida e health factor do empréstimo | não | cache do app |
 | mempool.space | altura do bloco, taxas, hashrate | não | generoso |
 | blockchain.info | altura do bloco (fallback) | não | generoso |
-| bitcoin-data.com | realized price, STH, LTH, MVRV | não | moderado (cache de 6 h) |
+| Coin Metrics (community) | realized price e MVRV (D-1) | não | cache de 6 h |
+| Kote Charts | LTH e STH realized price (D-1) | não | cache de 6 h |
+| bitcoin-data.com | realized price, STH, LTH, MVRV (reserva, 7 dias de atraso) | não | moderado (cache de 6 h) |
 | Telegram | enviar alertas | **sim** (token do seu bot) | ~30 msg/s |
 
 ## Onde está no código
@@ -74,7 +76,23 @@ data estimada    = agora + (blocos restantes × minutos por bloco)
 O app mede o **ritmo real** de blocos desde o último halving (bloco 840.000) em
 vez de assumir 10 minutos — por isso a data pode variar alguns dias.
 
-## On-chain (bitcoin-data.com)
+## On-chain (Coin Metrics + Kote Charts, com bitcoin-data.com de reserva)
+
+Desde a 4.6.50 os indicadores vêm de fontes com dado até ontem (D-1),
+validadas por 8 dias contra a fonte antiga e sites de referência
+(diferenças abaixo de 1%):
+
+```
+GET https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=PriceUSD,CapMVRVCur&frequency=1d
+→ realized price = PriceUSD ÷ CapMVRVCur; MVRV = CapMVRVCur (último dia fechado)
+
+POST https://kotecharts.com/api/v1/mcp   (MCP público, sem chave)
+→ get_chart sth-lth-mvrv: LTH/STH realized price = preço do dia ÷ MVRV da coorte
+→ get_chart realized-price: realized price direto (cruzamento/reserva)
+```
+
+A bitcoin-data.com (BGeometrics), cujo plano gratuito entrega o dado com
+7 dias de atraso, virou só reserva campo a campo:
 
 ```
 GET https://bitcoin-data.com/v1/realized-price/last
@@ -83,9 +101,10 @@ GET https://bitcoin-data.com/v1/lth-realized-price/last
 GET https://bitcoin-data.com/v1/mvrv/last
 ```
 
-Esses valores aparecem na régua “Onde o preço está nas bases de custo”. Se a API
-não responder, a régua mostra só o seu preço médio, o PM de 200 semanas e o spot
-— o dashboard continua funcionando.
+Esses valores aparecem na régua “Onde o preço está nas bases de custo”. Se
+nenhuma fonte responder, vale a última leitura boa guardada; sem ela, a
+régua mostra só o seu preço médio, o PM de 200 semanas e o spot — o
+dashboard continua funcionando.
 
 ## E se eu quiser trocar a fonte de preço?
 
