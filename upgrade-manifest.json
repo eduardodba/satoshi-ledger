@@ -1,7 +1,7 @@
 {
-  "libraryHash": "4dcb04914082d86706516c586c985630cd5d639301e1c148dbf0b801cb0245d9",
+  "libraryHash": "c4d8b4d3b981ade84942e78ef18933249b6bf857510c3875c4746f96757e7b22",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 56,
+  "libraryVersion": 57,
   "loaderFingerprint": "3bc3849eadee0e9b6a4de816a6d4dcdb4b642413f57221102e5806922488c342",
   "loaderFingerprintsAnteriores": [
     "e38dc3d71965e58d0ba938b33b6a970a0f350ed197b5066ba19c9854802fb02a",
@@ -11,7 +11,7 @@
     "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
     "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc"
   ],
-  "notes": "Correção: os itens \"Padronizar abas\" e \"Enviar relatório mensal por email\" do menu da planilha voltam a funcionar — eles chamavam funções que não estavam no carregador do painel e o Google respondia \"Função de script não encontrada\". A revisão conferiu todas as funções do programa (menu, automações e botões do dashboard): nenhuma outra estava faltando.",
-  "publishedAt": "2026-12-23",
-  "version": "4.6.49"
+  "notes": "Os indicadores on-chain da régua de bases de custo (realized price, LTH, STH e MVRV) agora vêm de fontes atualizadas até ontem: antes, a fonte antiga entregava o dado com uma semana de atraso no plano gratuito.",
+  "publishedAt": "2026-12-27",
+  "version": "4.6.50"
 }
