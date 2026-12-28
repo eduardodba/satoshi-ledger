@@ -63,7 +63,10 @@ function repararCotacaoReal660_(ss) {
 }
 
 /** 660: entrada publica do reparo (mesma funcao do caminho automatico). */
-function repararCotacaoReal660() { return repararCotacaoReal660_(null); }
+function repararCotacaoReal660() {
+  exigirDono_();
+  return repararCotacaoReal660_(null);
+}
 
 function preencherFxFaltantes_(ss) {
   var sheet = ss.getSheetByName(APP.SHEETS.CONTRIBUTIONS);
@@ -115,7 +118,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.50',
+  VERSION: '4.6.51',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -330,36 +333,92 @@ function emailDaSessao_() {
   try { return String(Session.getActiveUser().getEmail() || '').trim().toLowerCase(); } catch (e) { return ''; }
 }
 
+/** 681: e-mail do dono da planilha no Drive ('' se ilegível). */
+function emailDonoPlanilha681_(forcar685) {
+  try {
+    var id = '';
+    try { if (typeof SL_CTX !== 'undefined' && SL_CTX && SL_CTX.spreadsheetId) id = String(SL_CTX.spreadsheetId); } catch (eCtx) {}
+    if (!id) { try { id = String(props_().getProperty(APP.PROPERTIES.SPREADSHEET_ID) || ''); } catch (eProp) {} }
+    if (!id) { try { var ss = SpreadsheetApp.getActiveSpreadsheet(); if (ss) id = ss.getId(); } catch (eSs) {} }
+    if (!id) return '';
+    // 685: cache curto do dono (a guarda web roda em toda chamada
+    // da pagina; DriveApp a cada uma pesaria na abertura). So o
+    // resultado positivo e cacheado e as guardas releem forcado
+    // antes de bloquear alguem — troca de dono nao tranca o novo
+    // dono nem mantem o antigo alem da releitura.
+    var chaveDono685 = 'dono_planilha_685_' + id;
+    if (!forcar685) {
+      try {
+        var donoCache685 = CacheService.getScriptCache().get(chaveDono685);
+        if (donoCache685) return String(donoCache685);
+      } catch (eCacheDono685) {}
+    }
+    var dono = DriveApp.getFileById(id).getOwner();
+    var emailDono685 = dono ? String(dono.getEmail() || '').trim().toLowerCase() : '';
+    if (emailDono685) {
+      try { CacheService.getScriptCache().put(chaveDono685, emailDono685, 600); } catch (eCacheDono685b) {}
+    }
+    return emailDono685;
+  } catch (e) { return ''; }
+}
+
 /**
- * Guarda de acesso: bloqueia quem não é o dono da conta.
+ * Guarda de acesso: bloqueia quem não é o dono da planilha.
  * Não bloqueia quando não há usuário na sessão (gatilhos do Apps Script).
+ * 681: no menu de uma planilha compartilhada o executor é o próprio
+ * editor/leitor que clicou — comparar só com o executor deixava
+ * qualquer pessoa com acesso rodar backup, rebuild, padronização e
+ * alertas. A comparação que vale é com o dono da planilha no Drive
+ * (ou o EMAIL_DESTINO configurado). Dono ilegível no Drive cai para
+ * o executor, para não quebrar o dono por erro de leitura.
  */
 function exigirDono_() {
-  var props = props_();
-  var dono = String(props.getProperty('EMAIL_DESTINO') || '').trim().toLowerCase();
-  var executor = '';
-  try { executor = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase(); } catch (e) {}
   var quem = emailDaSessao_();
   if (!quem) return true;                       // gatilho/sem sessão: não bloqueia
-  if (!dono && !executor) return true;          // nada configurado: não bloqueia
-  if (quem === dono || quem === executor) return true;
+  var destino = String(props_().getProperty('EMAIL_DESTINO') || '').trim().toLowerCase();
+  if (destino && quem === destino) return true;
+  var dono = emailDonoPlanilha681_();
+  if (dono && quem !== dono) dono = emailDonoPlanilha681_(true); // 685: releitura antes de bloquear (cache)
+  if (dono) {
+    if (quem === dono) return true;
+    throw new Error('Acesso restrito ao dono da planilha.');
+  }
+  var executor = '';
+  try { executor = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase(); } catch (e) {}
+  if (!destino && !executor) return true;       // nada configurado: não bloqueia
+  if (quem === executor) return true;
   throw new Error('Acesso restrito.');
 }
 
 /**
  * Guarda para funções chamadas pela página do web app: exige uma sessão Google
- * ativa e confere se é o dono. Diferente de exigirDono_(), que precisa ser
+ * ativa e confere se é o dono da planilha (685: mesma comparação do
+ * exigirDono_()). Diferente de exigirDono_(), que precisa ser
  * permissivo para os gatilhos automáticos (que rodam sem usuário ativo).
  */
 function exigirDonoWeb_() {
   var quem = emailDaSessao_();
   if (!quem) throw new Error('Acesso restrito.');
   var props = props_();
-  var dono = String(props.getProperty('EMAIL_DESTINO') || '').trim().toLowerCase();
+  var destino = String(props.getProperty('EMAIL_DESTINO') || '').trim().toLowerCase();
+  if (destino && quem === destino) return true;
+  // 685: mesma comparacao do exigirDono_ (681) — o dono da
+  // planilha no Drive. Antes, quem era o executor passava mesmo
+  // sem ser o dono (ex.: implantacao compartilhada/ampla em que o
+  // visitante e o proprio executor, ou planilha de terceiro com o
+  // dashboard implantado pelo editor). Dono ilegivel no Drive
+  // (grant incompleto 674, painel de projeto padrao/GCP default)
+  // cai para o executor, para nao quebrar o dono legitimo.
+  var dono = emailDonoPlanilha681_();
+  if (dono && quem !== dono) dono = emailDonoPlanilha681_(true); // 685: releitura antes de bloquear (cache)
+  if (dono) {
+    if (quem === dono) return true;
+    throw new Error('Acesso restrito ao dono da planilha.');
+  }
   var executor = '';
   try { executor = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase(); } catch (e) {}
-  if (!dono && !executor) throw new Error('Acesso restrito: configure o e-mail do dono.');
-  if (quem === dono || quem === executor) return true;
+  if (!destino && !executor) throw new Error('Acesso restrito: configure o e-mail do dono.');
+  if (quem === executor) return true;
   throw new Error('Acesso restrito.');
 }
 
@@ -415,28 +474,19 @@ function doGet(e) {
     return ContentService.createTextOutput('SATOSHI_LEDGER_PROBE_OK')
       .setMimeType(ContentService.MimeType.TEXT);
   }
-  // 659: conferencia do nonce da aplicacao ao abrir. A pagina
-  // do atualizador embute este endereco com o nonce; aqui, nas
-  // propriedades do proprio projeto, o hash e conferido e
-  // consumido (uso unico) e a confirmacao e enviada ao
-  // atualizador, que so troca com ela. O atualizador nao tem
-  // escopo de planilhas nem consegue chamar este /exec com o
-  // token dele (401) — por isso a conferencia mora aqui, onde
-  // a sessao do navegador do usuario ja esta autenticada
-  // (provas vivas 2026-12-20).
+  // 659/688: conferencia do nonce servidor-a-servidor. O
+  // atualizador (executando como este usuario, no projeto do
+  // mantenedor) chama ?auto659check=1&json=1 com o nonce; aqui
+  // o hash e conferido e consumido e a resposta JSON carrega
+  // intencao e pin de origem do marcador. A pagina de
+  // conferencia por navegacao (sem json=1, legado pre-4.6.47)
+  // foi removida no 688: recusa explicita, sem consumir o
+  // nonce nem confirmar nada ao atualizador.
   if (e && e.parameter && String(e.parameter.auto659check || '') === '1') {
-    // 659 (rodada13): conferencia servidor-a-servidor. O
-    // atualizador (executando como este usuario, no projeto
-    // do mantenedor) chama este endereco com json=1 e o
-    // nonce; aqui o hash e conferido e consumido e a
-    // resposta JSON carrega intencao e pin de origem do
-    // marcador. Sem navegacao do navegador em nenhuma
-    // etapa (rodadas 8-12: a troca concluia, mas a volta
-    // por navegacao rendia pagina branca).
     if (String(e.parameter.json || '') === '1') {
       return ContentService.createTextOutput(JSON.stringify(conferirNonceSrv659_(String(e.parameter.nonce || '')))).setMimeType(ContentService.MimeType.JSON);
     }
-    return paginaCheckAuto659_(String(e.parameter.nonce || ''), e.parameter);
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, motivo: 'modo-legado-removido' })).setMimeType(ContentService.MimeType.JSON);
   }
   exigirDonoWeb_();
   // 659 (rodada5/8): registra a tentativa da aplicacao ao
@@ -554,6 +604,7 @@ function enviarAviso_(canais, textoTelegram, emailOpts, contexto) {
 // no máximo uma vez por dia e quando piora em relação ao último aviso (ou se o
 // último foi há mais de 7 dias).
 function sendAaveLoanAlert() {
+  exigirDono_();
   return executarJob_('aave', 'Alerta de risco Aave', sendAaveLoanAlert_);
 }
 
@@ -2242,7 +2293,7 @@ function saveAaveLoan_(payload) {
         if (btc > 0) { var trioSup209 = trioAave209_(btc, btc * price, price); usd = trioSup209.usd; price = trioSup209.price; }
       }
       if (source === 'supply' && !(price > 0)) throw new Error('Lote ' + (index + 1) + ': PM do investidor não encontrado para o saldo existente.');
-      var investor = canonicalInvestor_(String((item && item.investor) || payload.investor || ''), readContributions_(ss).map(function (c) { return c.investor; }).concat(lots.map(function (x) { return x.investor; })));
+      var investor = canonicalInvestor_(sanitizeText_(String((item && item.investor) || payload.investor || ''), 50), readContributions_(ss).map(function (c) { return c.investor; }).concat(lots.map(function (x) { return x.investor; })));
       var pairId = source === 'supply' ? pairIdSupply_({ id: lotId, supplyPairId: item && item.supplyPairId }) : '';
       var createdAt = String((item && item.createdAt) || '');
       if (!createdAt) {
@@ -2277,7 +2328,7 @@ function saveAaveLoan_(payload) {
   var borrowedUsd = payloadNumber_(payload.borrowedUsd, 'Principal emprestado', true);
   if (borrowedUsd < 0 || borrowedUsd > AAVE_LIMITS.MAX_USD) throw new Error('Total emprestado inválido.');
 
-  var investor = canonicalInvestor_(String(payload.investor || (lots[0] && lots[0].investor) || ''), lots.map(function (x) { return x.investor; })) || 'Principal';
+  var investor = canonicalInvestor_(sanitizeText_(String(payload.investor || (lots[0] && lots[0].investor) || ''), 50), lots.map(function (x) { return x.investor; })) || 'Principal';
   var openedAt = String(payload.openedAt || '').slice(0, 10);
   if (openedAt && !aaveDataPassada_(openedAt)) throw new Error('Data de abertura inválida ou futura.');
   var rateSource = payload.rateSource === 'aave' ? 'aave' : (rate > 0 ? 'manual' : '');
@@ -3942,6 +3993,7 @@ function getAaveUsdtRate_() {
 
 /** Trigger horária: acumula juros pela taxa pública USDT/USD e grava a coleta. */
 function accrualAaveDebt() {
+  exigirDono_();
   var propsAccrual = props_();
   if (propsAccrual.getProperty('AAVE_SETTLEMENT_PENDING') || propsAccrual.getProperty('AAVE_PARTIAL_PENDING')) return { skipped: true, message: 'Liquidação Aave pendente; accrual não executado.' };
   var primeiro = getAaveLoan_();
@@ -4534,6 +4586,10 @@ function retryAposExecucao648_(jobId, status) {
 // ser handler nem ser chamada pelo loader.
 function retryJob648() { return retryJob648_(); }
 function retryJob648_() {
+  // 685: handler de gatilho (sem sessao ativa passa no
+  // exigirDono_); editor/leitor compartilhado chamando pelo
+  // menu/script.run nao dispara retry de backup/alerta alheio.
+  exigirDono_();
   var estado = retryEstado648_();
   var agora = Date.now();
   var devidas = Object.keys(estado).filter(function (k) {
@@ -7392,6 +7448,7 @@ function aquecimentoDesligado_() {
   try { return props_().getProperty('DASH_WARM_OFF') === '1'; } catch (e) { return false; }
 }
 function aquecerDashboard(manual) {
+  exigirDono_();
   var manual = manual === true;
   // 184: execucao manual ("Executar agora") aquece uma vez mesmo com o
   // gatilho desligado, sem religar o agendamento; a agendada respeita o
@@ -7727,6 +7784,11 @@ function getLastKnownFx_() {
 
 /** Trigger de 15 em 15 min: mantém o cache do halving fresco para a janela do DCA. */
 function aquecerHalving(manual) {
+  // 685: gatilho de 15 min (sem sessao) e dono passam; editor
+  // compartilhado nao forca aquecimento/log. Chamadores internos
+  // ja rodam como dono/gatilho (runAutomationNow, reinstalarGatilhos,
+  // getDashboardData_, garantirTriggerHalving_).
+  exigirDono_();
   // 614 (auditoria de handlers): mesmo padrao do monitor — o
   // gatilho de 15 min passa o objeto de evento; sem normalizar,
   // `manual` truthy furava o throttle do log de execucao (registrava
@@ -7776,6 +7838,10 @@ function aquecerHalving(manual) {
  * e o alerta semanal chamam esta função para atualizar.
  */
 function getHalvingData(force) {
+  // 685: leitura com rede/cache/props — dono e gatilho passam
+  // (aquecerHalving, alerta DCA, refreshHalvingPlan ja guardado);
+  // editor compartilhado nao forca busca nem grava cache/props.
+  exigirDono_();
   var cache = CacheService.getScriptCache();
   var cachedBackup = force ? cache.get(APP.CACHE.HALVING) : null;
   if (!force) {
@@ -8505,6 +8571,7 @@ function round2_(v) {
 }
 
 function getOnChainData() {
+  exigirDonoWeb_();
   return getOnChainSnapshot_(getMarketSnapshot_());
 }
 
@@ -9216,6 +9283,7 @@ function preencherBuracosDiarios_(ss, limite) {
 }
 
 function recordDailySnapshot() {
+  exigirDono_();
   return executarJob_('snapshot', 'Histórico diário', recordDailySnapshot_);
 }
 
@@ -9307,6 +9375,7 @@ function backupDailyHistory_(ss) {
 
 /** Endpoint de menu: gera backup da aba Diário e só então reconstrói os históricos. */
 function backupAndRebuildHistories() {
+  exigirDono_();
   var ss = getSpreadsheet_();
   garantirAportesParaHistorico_(ss);
   var backupName = backupDailyHistory_(ss);
@@ -9504,6 +9573,7 @@ function cotacaoDolarDoDia_(iso) {
 // (funciona em fim de semana). Apenas referencia/pre-preenchimento:
 // o registro fiscal continua PTAX/manual confirmado.
 function cotacaoUsdtBrl663() {
+  exigirDonoWeb_();
   try {
     var usdt = Number(COTACAO('USDT')) || 0;
     var brl = Number(COTACAO('BRL')) || 0;
@@ -9682,6 +9752,7 @@ function ensureDolarColumn_(ss) {
  * Use pelo menu: ₿ Satoshi Ledger → Preencher cotação do dólar.
  */
 function preencherDolarAportes() {
+  exigirDono_();
   var res = preencherDolarAportes_(false);
   try { getSpreadsheet_().toast(res.message, 'Satoshi Ledger', 8); } catch (e) {}
   return res;
@@ -9689,6 +9760,7 @@ function preencherDolarAportes() {
 
 /** Versão de teste: simula sem gravar. */
 function testarPreenchimentoDolar() {
+  exigirDono_();
   var r = preencherDolarAportes_(true);
   Logger.log(JSON.stringify({ preenchidos: r.preenchidos, primeira: r.primeira, ultima: r.ultima, exemplo: r.exemplo, message: r.message }, null, 2));
   return r;
@@ -9912,6 +9984,7 @@ function buscarFechamentosCache_(inicioIso, fimIso) {
  * Use pelo menu: ₿ Satoshi Ledger → Carregar histórico de preços (1º uso).
  */
 function preencherHistoricoDiario() {
+  exigirDono_();
   var resultado = preencherHistoricoDiario_(false);
   try {
     getSpreadsheet_().toast(resultado.message, 'Satoshi Ledger', 8);
@@ -9921,6 +9994,7 @@ function preencherHistoricoDiario() {
 
 /** Versão de teste: calcula tudo e NÃO escreve na planilha. */
 function testarPreenchimentoHistorico() {
+  exigirDono_();
   var r = preencherHistoricoDiario_(true);
   Logger.log(JSON.stringify({ adicionados: r.adicionados, primeiraData: r.primeiraData, ultimaData: r.ultimaData, exemplo: r.exemplo, fonte: r.fonte, message: r.message }, null, 2));
   return r;
@@ -10057,6 +10131,7 @@ function preencherHistoricoDiario_(dryRun) {
 }
 
 function rebuildHistories() {
+  exigirDono_();
   var ss = getSpreadsheet_();
   garantirAportesParaHistorico_(ss);
   var dailySheet = ss.getSheetByName(APP.SHEETS.DAILY);
@@ -10140,6 +10215,7 @@ var MONTHLY_FORMAT = {
 
 /** Padroniza todas as abas de uma vez (formato + IRPF espelhando Aportes). */
 function padronizarPlanilha() {
+  exigirDono_();
   var ss = getSpreadsheet_();
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -11343,6 +11419,12 @@ function validateContributionPayload_(payload) {
   var amount = numDigitado573_(payload.amount, 'Valor');
   if (!(price > 0)) throw new Error('A cotação deve ser maior que zero.');
   if (!(amount > 0)) throw new Error('O valor deve ser maior que zero.');
+  // 681: tetos FÍSICOS, não regra de negócio (avisos de sanidade para
+  // valores incomuns já existem no salvamento): quantidade acima de
+  // todo o Bitcoin existente ou números em faixa impossível são erro
+  // de digitação/parse, nunca uso legítimo.
+  if (price > 1e12 || amount > 1e12) throw new Error('Cotação ou valor fora de qualquer faixa possível. Confira os números — nada foi salvo.');
+  if (amount / price > 21000000) throw new Error('Quantidade acima de todo o Bitcoin existente (21 milhões). Confira cotação e valor — nada foi salvo.');
   var currency = String(payload.currency || 'USD').toUpperCase();
   if (['USD', 'BRL'].indexOf(currency) === -1) throw new Error('Moeda inválida.');
   var type = String(payload.type || 'buy').toLowerCase();
@@ -12077,7 +12159,10 @@ function rebuildIrpfSheet_(ss) {
   var cabecalho = APP.HEADERS.CONTRIBUTIONS.slice(0, FX_COLUMN - 1).concat([FX_HEADER]);
   sheet.getRange(1, 1, 1, FX_COLUMN).setValues([cabecalho]);
   if (total > 0) {
-    sheet.getRange(2, 1, total, FX_COLUMN).setValues(linhas);
+    // 681: investidor/data vindos de propriedades (restore) nunca viram fórmula.
+    sheet.getRange(2, 1, total, FX_COLUMN).setValues(linhas.map(function (l) {
+      return l.map(function (c) { return escaparCelulaRestore681_(c); });
+    }));
   }
   // Perf (182): mesmo nº de linhas com cabeçalho ok = formatos e
   // zebra já estão nas células (clearContents não os apaga).
@@ -12102,10 +12187,32 @@ function rebuildIrpfSheet_(ss) {
   return { linhas: total };
 }
 
+/** 681: id fiscal só com charset seguro (ele é interpolado na tela).
+ *  Id fora do padrão (ex.: vindo de propriedades de um restore) é
+ *  reescrito de forma determinística, sem perder a unicidade. */
+function idFiscalSeguro681_(id, indice) {
+  var s = String(id || '').trim();
+  if (/^[A-Za-z0-9_-]{1,64}$/.test(s)) return s;
+  var limpo = s.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48);
+  return (limpo || 'x') + '-' + (Number(indice) || 0);
+}
+
 function lerIrpfExtra_() {
   var raw = props_().getProperty('IRPF_EXTRA');
   if (!raw) return [];
-  try { var arr = JSON.parse(raw); return Array.isArray(arr) ? arr : []; } catch (e) { return []; }
+  try {
+    var arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    var vistos = {};
+    arr.forEach(function (x, i) {
+      if (!x || typeof x !== 'object') return;
+      var id = idFiscalSeguro681_(x.id, i);
+      while (vistos[id]) id = id + '-' + i;
+      vistos[id] = true;
+      x.id = id;
+    });
+    return arr;
+  } catch (e) { return []; }
 }
 function salvarIrpfExtra_(arr) {
   props_().setProperty('IRPF_EXTRA', JSON.stringify(arr || []));
@@ -12256,6 +12363,7 @@ function saveIrpfExtra_(payload) {
     } catch (ePend) {}
   }
   var id = String(payload.id || '').trim() || idPendente;
+  if (id && idFiscalSeguro681_(id, 0) !== id) throw new Error('Identificador fiscal inválido. Recarregue a página e tente novamente.');
   var item = {
     id: id || ('x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
     date: data,
@@ -12609,6 +12717,7 @@ function dcaWeeklyMessage_(plan, market, pos) {
  * Usa o halving AO VIVO (altura real do bloco) para a decisão de período.
  */
 function sendWeeklyDcaAlert() {
+  exigirDono_();
   return executarJob_('dca', 'Alerta de DCA', sendWeeklyDcaAlert_);
 }
 
@@ -12692,6 +12801,7 @@ function sendWeeklyDcaAlert_(forcarTeste) {
 
 /** Resumo semanal (domingo à noite) — Telegram. Respeita o interruptor do tipo. */
 function sendWeeklySummary() {
+  exigirDono_();
   return executarJob_('weekly', 'Resumo semanal', sendWeeklySummary_);
 }
 
@@ -12887,6 +12997,7 @@ function normalizarCanaisEntregues_(inner, res) {
  * tipo e registra entregue/falhou por canal na aba Execuções.
  */
 function sendNotificationTest(tipo) {
+  exigirDono_();
   var t = String(tipo || '').toLowerCase();
   var res;
   try {
@@ -12985,6 +13096,7 @@ function sendDcaTestAlert() {
 // -----------------------------------------------------------------------------
 
 function sendMonthlyReportIfNeeded() {
+  exigirDono_();
   return executarJob_('monthly', 'Relatório mensal', sendMonthlyReportIfNeeded_);
 }
 
@@ -13054,6 +13166,7 @@ function sendMonthlyReportIfNeeded_() {
  * Mantém o mesmo nome para não quebrar o gatilho e o menu existentes.
  */
 function sendMonthlyReport(mes, canaisOverride) {
+  exigirDono_();
   var alvo = mes || Utilities.formatDate(new Date(), getTimeZone_(), 'yyyy-MM');
   try {
     var envio = enviarEmailRelatorioMensal(alvo, false, canaisOverride);
@@ -13314,6 +13427,33 @@ function sanitizeText_(value, maxLength) {
 
 function escapeHtml_(value) {
   return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/**
+ * 685: JSON embutido em <script> de HTML gerado no servidor.
+ * JSON.stringify sozinho nao escapa '<': um valor refletido com
+ * '</script><script>...' fecha o bloco e injeta script na origem
+ * do dashboard (XSS refletido via parametro). Escapar <, >, & e
+ * U+2028/U+2029 como \uXXXX mantem o valor identico ao ler no JS
+ * e impossibilita fechar a tag. Usar em TODO JSON interpolado em
+ * HTML (nunca JSON.stringify cru nesse contexto).
+ */
+function jsonHtml685_(valor) {
+  return JSON.stringify(valor === undefined ? null : valor)
+    .replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+}
+
+/** 685: id de script/implantacao/planilha no formato do Google ('' se fora). */
+function idSeguro685_(valor) {
+  var s = String(valor || '');
+  return /^[A-Za-z0-9_-]{10,128}$/.test(s) ? s : '';
+}
+
+/** 685: nonce 659 no formato emitido pelo prepararAuto659 ('' se fora). */
+function nonceSeguro685_(valor) {
+  var s = String(valor || '');
+  return /^[A-Za-z0-9_-]{32,256}$/.test(s) ? s : '';
 }
 
 function formatMoney_(value, currency) {
@@ -13637,6 +13777,7 @@ function validarPropriedadesBackup_(p) {
   for (var i = 0; i < chaves.length; i++) {
     var k = chaves[i], v = p[k];
     if (typeof v !== 'string') return { ok: false, erro: 'propriedades.json com valor não textual em ' + k };
+    if (v.length > 100000) return { ok: false, erro: 'propriedades.json com valor gigante em ' + k + ' (limite de tamanho do restore)' };
     if (PROPS_BACKUP_PERMITIDAS.indexOf(k) < 0) return { ok: false, erro: 'propriedades.json com chave desconhecida: ' + k };
     achadas++;
     if (jsonKeys.indexOf(k) >= 0 && v !== '') {
@@ -13669,6 +13810,9 @@ function validarPropriedadesBackup_(p) {
 function validarConteudoBackup_(blob) {
   var arquivos;
   try { arquivos = Utilities.unzip(blob); } catch (e) { return { ok: false, erro: 'zip corrompido: ' + e.message }; }
+  // 681: limites de tamanho (zip/dados gigantes nunca são backup legítimo:
+  // histórico diário de décadas tem dezenas de milhares de linhas).
+  if (arquivos.length > 200) return { ok: false, erro: 'zip com arquivos demais (limite de tamanho do restore)' };
   var dados = null, meta = null, props = null, xlsx = null, codigo = [], referencia581 = null, loader581 = [];
   arquivos.forEach(function (b) {
     var n = String(b.getName() || '');
@@ -13703,6 +13847,24 @@ function validarConteudoBackup_(blob) {
     }
   });
   if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return { ok: false, erro: 'dados.json com formato inválido' };
+  var abas681 = Object.keys(dados);
+  if (abas681.length > 50) return { ok: false, erro: 'dados.json com abas demais (limite de tamanho do restore)' };
+  var celulas681 = 0;
+  for (var a681 = 0; a681 < abas681.length; a681++) {
+    var arr681 = dados[abas681[a681]];
+    if (!Array.isArray(arr681)) continue;
+    if (arr681.length > 200000) return { ok: false, erro: 'aba ' + abas681[a681] + ' com linhas demais (limite de tamanho do restore)' };
+    for (var l681 = 0; l681 < arr681.length; l681++) {
+      var linha681 = arr681[l681];
+      if (!Array.isArray(linha681)) continue;
+      if (linha681.length > 200) return { ok: false, erro: 'aba ' + abas681[a681] + ' com colunas demais (limite de tamanho do restore)' };
+      celulas681 += linha681.length;
+      if (celulas681 > 2000000) return { ok: false, erro: 'dados.json com células demais (limite de tamanho do restore)' };
+      for (var c681 = 0; c681 < linha681.length; c681++) {
+        if (typeof linha681[c681] === 'string' && linha681[c681].length > 50000) return { ok: false, erro: 'célula gigante em ' + abas681[a681] + ' (limite de tamanho do restore)' };
+      }
+    }
+  }
   // Backups antigos não tinham backup-meta.json; aceita desde que todo o resto valide.
   if (meta && meta.app !== 'satoshi-ledger') return { ok: false, erro: 'backup-meta.json de outro app' };
   var obrigatorias = ['Aportes', 'Histórico Diário', 'Histórico Mensal', 'Moedas'];
@@ -13805,6 +13967,7 @@ function limparBackupsAntigos_(pasta) {
 
 /** Backup completo: um zip por dia. */
 function backupDiario() {
+  exigirDono_();
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try { return executarJob_('backup', 'Backup diário', backupDiario_); } finally { lock.releaseLock(); }
@@ -13862,10 +14025,11 @@ function backupDiario_() {
 }
 
 function abrirPastaBackup() {
+  exigirDono_();
   var url = pastaBackup_().getUrl();
   var html = HtmlService.createHtmlOutput(
     '<div style="font-family:system-ui;padding:24px">' +
-    '<a href="' + url + '" target="_blank" style="font-size:16px">Abrir a pasta Backup</a>' +
+    '<a href="' + escapeHtml_(url) + '" target="_blank" style="font-size:16px">Abrir a pasta Backup</a>' +
     '</div>').setWidth(360).setHeight(110);
   SpreadsheetApp.getUi().showModalDialog(html, 'Backup');
 }
@@ -14061,7 +14225,7 @@ function limparLinhaChangelog_(s) {
  * Retorna no máximo `limite` entradas, da mais recente para a mais antiga.
  */
 function parseChangelogNovidades_(md, limite) {
-  var max = Math.max(1, Math.min(30, parseInt(limite, 10) || 10)); // 652: teto 30 (a 4.6.21 precisa continuar visivel no historico)
+  var max = Math.max(1, Math.min(31, parseInt(limite, 10) || 10)); // 652: teto 31 (a 4.6.21 precisa continuar visivel no historico; +1 na 4.6.51)
   var entradas = [];
   var atual = null;
   var linhas = String(md || '').split(/\r?\n/);
@@ -14460,12 +14624,28 @@ function verificarUpgrade(force) {
 /** 495: migração standalone -> loader+biblioteca pelo atualizador hospedado. */
 var UPGRADE_HOSTED_URL_ = 'https://script.google.com/macros/s/AKfycbwblD1zvO68WxEz-QjV7A20F9ltPe8QyLVdPEkKPiAC51pzZrUddwM_DDpZZRNr-Q34qw/exec';
 // 655: transporte da troca automatica. O POST com o token do
-// dashboard para a implantacao USER_ACCESSING do atualizador nao
-// executa (a pagina de autorizacao responde no lugar do JSON:
-// o token e de outro projeto GCP). A troca automatica usa a
-// implantacao USER_DEPLOYING do atualizador, que recebe o token
-// do proprio projeto no corpo, valida e usa so para trocar o
-// pin aprovado deste projeto.
+// dashboard para a implantacao USER_ACCESSING do atualizador nem
+// sempre executa (sem autorizacao previa do atualizador, a pagina
+// de autorizacao responde no lugar do JSON: o token e de outro
+// projeto GCP). A reserva e a implantacao USER_DEPLOYING do
+// atualizador, que recebe o token do proprio projeto no corpo,
+// valida e usa so para trocar o pin aprovado deste projeto.
+// 684 (fronteira do token): ScriptApp.getOAuthToken() nao aceita
+// pedir escopo menor nem vida mais curta — o token sai com TODOS
+// os escopos do manifesto do dashboard (planilha, Drive, e-mail,
+// script.projects etc.) e vale ~1h, o padrao do Google. Nao ha
+// como o atualizador receber um token "so de troca" emitido pelo
+// Apps Script. Por isso a ordem em trocarViaAtualizador637_ e:
+// primeiro USER_ACCESSING com o token so no cabecalho (quem valida
+// e a plataforma do Google; o codigo do atualizador nunca le esse
+// token e executa com os 3 escopos minimos dele); o token no
+// corpo, legivel pelo codigo do atualizador, so vai se a primeira
+// via comprovadamente nao executou. Quando vai, vai por HTTPS
+// para o endereco fixo do atualizador, nunca e gravado nem
+// registrado dos dois lados e e limpo ao fim da execucao la.
+// Remover escopos do manifesto para estreitar o token quebraria
+// funcoes do proprio dashboard (e exigiria reautorizacao de todos)
+// sem tirar planilha/Drive do token: nao e reducao segura.
 var UPGRADE_TOKEN_URL_655 = '__UPGRADE_TOKEN_URL_655__';
 // 655 (rota sem cota): projeto de cota da Apps Script API usado
 // SO como reserva. A ordem e sempre: primeiro SEM o cabecalho
@@ -14926,29 +15106,12 @@ function deploymentId659_() {
  * porque o atualizador nao tem escopo de planilhas e nao
  * conseguiria le-los (prova viva 2026-12-20).
  */
-/**
- * 659 (rodada12): a URL de retorno e a URL de conteudo da
- * propria pagina do dashboard (location.href, host
- * *.googleusercontent.com), capturada pelo cliente e
- * validada aqui e no atualizador. Navegar a moldura para
- * ela equivale a recarregar o dashboard e serve a versao
- * nova — sem passar pelo /exec do script.google.com, cuja
- * navegacao na moldura interna o Google recusa
- * ("refused to connect", rodada11). Sem URL de conteudo
- * valida, o retorno cai para a URL /exec (comportamento
- * antigo).
- */
-function retornoConteudo659_(u) {
-  var s = String(u || '').split('#')[0];
-  if (s.indexOf('https://') !== 0) return '';
-  var host = s.slice(8).split('/')[0];
-  if (host !== 'googleusercontent.com' && host.slice(-22) !== '.googleusercontent.com') return '';
-  if (/[\s"'<>]/.test(s)) return '';
-  return s;
-}
-
-function prepararAuto659(intent659, retornoConteudo659) {
+function prepararAuto659(intent659) {
   try {
+    // 685: preparar grava nonce/marcador e devolve o nonce —
+    // so o dono (chamadores internos: aplicarAuto659 e
+    // desfazerAutoUpdate600, ja guardados como dono web).
+    exigirDonoWeb_();
     var mig = migrado562_();
     if (!mig.migrado) return { ok: false, motivo: 'classico' };
     // 659 (rodada8): o rollback em projeto padrao tem o mesmo
@@ -14979,122 +15142,29 @@ function prepararAuto659(intent659, retornoConteudo659) {
     if (!ssid || !sid || !dep || typeof UPGRADE_HOSTED_URL_ === 'undefined' || !UPGRADE_HOSTED_URL_) return { ok: false, motivo: 'sem-identidade' };
     var nonce = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
     props_().setProperty(AUTO659_NONCE_PROP_, JSON.stringify({ h: sha256Hex659_(nonce), exp: Date.now() + 10 * 60 * 1000, sid: sid, para: latest }));
-    // 659 (rodada5/12): o dashboard confere o nonce
-    // (conferirAuto659 grava a confirmacao no atualizador) e
-    // navega a propria moldura para o atualizador (desenho
-    // das rodadas 8-11: a pagina carrega e a troca conclui).
-    // O marcador abaixo garante o registro da tentativa
-    // pela reconciliacao no servidor, sem depender da aba.
-    // 659 (rodada8): o marcador carrega de/dePin/paraPin e o
-    // hash do nonce para a reconciliacao no servidor
-    // registrar a tentativa sem depender do retorno da aba
-    // (na rodada8 a troca concluiu, a aba nao voltou e nada
-    // foi registrado).
+    // 659/688: o marcador garante o registro da tentativa
+    // pela reconciliacao no servidor, sem depender da aba, e
+    // carrega de/dePin/paraPin e o hash do nonce. Sem URL de
+    // navegacao: a aplicacao e servidor-a-servidor
+    // (aplicarAuto659 -> auto659srv autenticado); o caminho de
+    // navegacao legado (mode=auto659) foi removido no 688.
     props_().setProperty(AUTO659_RETORNO_PROP_, JSON.stringify({ para: latest, de: APP.VERSION, dePin: migrado562_().pin, paraPin: paraPin659p, intent: rollback659 ? 'rollback' : 'subida', h: sha256Hex659_(nonce), ts: Date.now(), exp: Date.now() + 60 * 60 * 1000 }));
-    var retorno659 = retornoConteudo659_(retornoConteudo659);
-    if (!retorno659) {
-      try { retorno659 = String(ScriptApp.getService().getUrl() || '').split('?')[0]; } catch (eRet659) {}
-    }
-    // 659 (rodada12): volta ao desenho de navegacao das
-    // rodadas 8-11 (a pagina do atualizador carrega na
-    // moldura e a troca conclui; o embutido da rodada11
-    // falhou na rodada12 — o iframe aninhado nao entrega o
-    // started de forma confiavel neste navegador). So a
-    // volta muda: o retorno e a URL de conteudo
-    // googleusercontent do dashboard (retornoConteudo659_),
-    // validada tambem no atualizador. Navegar a moldura
-    // para ela recarrega o dashboard ja na versao nova.
-    var url = String(UPGRADE_HOSTED_URL_) + '?mode=auto659&topo=1' + (rollback659 ? '&intent=rollback' : '') + '&scriptId=' + encodeURIComponent(sid) + '&deploymentId=' + encodeURIComponent(dep) + '&ssid=' + encodeURIComponent(ssid) + '&nonce=' + encodeURIComponent(nonce) + '&retorno=' + encodeURIComponent(retorno659);
     var urlManual = String(UPGRADE_HOSTED_URL_) + '?scriptId=' + encodeURIComponent(sid) + '&deploymentId=' + encodeURIComponent(dep);
-    return { ok: true, de: APP.VERSION, para: latest, url: url, urlManual: urlManual, nonce: nonce };
+    return { ok: true, de: APP.VERSION, para: latest, urlManual: urlManual, nonce: nonce };
   } catch (eP659) { return { ok: false, motivo: detalhe655_(eP659) }; }
 }
 
-/**
- * 659: confere e consome o nonce da aplicacao ao abrir (uso
- * unico). Hash divergente nao consome (um nonce errado nao
- * pode derrubar o pendente); hash certo consome mesmo
- * expirado.
- */
-function conferirNonceAuto659_(nonce, consumir) {
-  try {
-    var raw = props_().getProperty(AUTO659_NONCE_PROP_);
-    if (!raw) return { ok: false, motivo: 'nonce-ausente' };
-    var dados = JSON.parse(String(raw || '{}'));
-    if (!nonce || sha256Hex659_(String(nonce)) !== String(dados.h || '')) return { ok: false, motivo: 'nonce-divergente' };
-    if (!(Number(dados.exp || 0) > Date.now())) {
-      try { props_().deleteProperty(AUTO659_NONCE_PROP_); } catch (eDel659x) {}
-      return { ok: false, motivo: 'nonce-expirado' };
-    }
-    // 659 (rodada6): so consome depois que a confirmacao foi
-    // gravada no atualizador. Consumir antes deixava a
-    // tentativa morta se o POST da confirmacao falhasse ou
-    // se a navegacao nao acontecesse — sem caminho de volta.
-    if (consumir !== false) { try { props_().deleteProperty(AUTO659_NONCE_PROP_); } catch (eDel659) {} }
-    return { ok: true, para: String(dados.para || '') };
-  } catch (eN659) { return { ok: false, motivo: 'nonce-nao-conferiu' }; }
-}
-
-/**
- * 659: pagina de conferencia do nonce (?auto659check=1),
- * embutida pela pagina do atualizador. Confere e consome o
- * nonce; se conferir, envia a confirmacao ao atualizador
- * (implantacao por token, modo auto659confirm — so o hash
- * fica guardado la) e avisa o resultado por postMessage.
- * Sem a confirmacao, o atualizador nao troca nada.
- */
+// 688: intencao/pin de origem do marcador, devolvidos ao
+// atualizador no callback autenticado (conferirNonceSrv659_).
+// A pagina de conferencia por navegacao e a confirmacao sem
+// autenticacao ao atualizador eram legado pre-4.6.47 e foram
+// removidas.
 function intentMarcador659_() {
   try { var m659i = JSON.parse(String(props_().getProperty(AUTO659_RETORNO_PROP_) || 'null')); return m659i && String(m659i.intent || '') === 'rollback' ? 'rollback' : 'subida'; } catch (eIM659) { return 'subida'; }
 }
 
 function dePinMarcador659_() {
   try { var m659d = JSON.parse(String(props_().getProperty(AUTO659_RETORNO_PROP_) || 'null')); return Number((m659d && m659d.dePin) || 0); } catch (eDM659) { return 0; }
-}
-
-function confirmarAuto659_(nonce) {
-  var resultado = conferirNonceAuto659_(nonce, false);
-  if (resultado.ok) {
-    var confirmado = false;
-    try {
-      var urlTok = (typeof UPGRADE_TOKEN_URL_655 !== 'undefined') ? String(UPGRADE_TOKEN_URL_655 || '') : '';
-      // a guarda usa o prefixo (nao o token inteiro): o build
-      // substitui o token em todo o arquivo, inclusive dentro
-      // de literais — com o token inteiro aqui, a guarda
-      // passaria a comparar com a propria URL e nunca rodaria.
-      if (urlTok && urlTok.indexOf('__UPGRADE') !== 0) {
-        var resp = UrlFetchApp.fetch(urlTok + '?mode=auto659confirm', {
-          method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-          payload: JSON.stringify({ scriptId: ScriptApp.getScriptId(), deploymentId: deploymentId659_(), nonce: String(nonce || ''), intent: intentMarcador659_(), dePin: dePinMarcador659_() })
-        });
-        if (resp.getResponseCode() === 200) confirmado = JSON.parse(resp.getContentText()).ok === true;
-      }
-    } catch (eConf659) { confirmado = false; }
-    if (confirmado) {
-      try { props_().deleteProperty(AUTO659_NONCE_PROP_); } catch (eDel659c) {}
-    } else {
-      resultado = { ok: false, motivo: 'confirmacao-falhou' };
-    }
-  }
-  return resultado;
-}
-
-/**
- * 659 (rodada3, prova viva 2026-12-20): conferencia chamada
- * pelo proprio dashboard aberto (google.script.run), sem o
- * iframe aninhado ?auto659check=1. Na rodada3 o sinal de
- * carregamento do atualizador nao chegou na janela de 25 s
- * (carregamento aninhado lento) e a conferencia por iframe
- * aninhado e o elo mais fragil da cadeia; o dashboard ja
- * esta autenticado e rodando, entao ele confere o nonce no
- * servidor e entrega o resultado ao atualizador por
- * postMessage. A pagina ?auto659check=1 continua existindo
- * por compatibilidade.
- */
-function conferirAuto659(nonce) {
-  try {
-    var r = confirmarAuto659_(String(nonce || ''));
-    return { ok: r.ok === true, motivo: String(r.motivo || '') };
-  } catch (eCA659) { return { ok: false, motivo: 'confirmacao-falhou' }; }
 }
 
 /**
@@ -15173,8 +15243,17 @@ function aplicarAuto659(intent659, nonce659) {
       // atualizador o usa somente no callback de
       // conferencia a este painel (o token do atualizador
       // nao tem escopo userinfo e o painel MYSELF nao o
-      // aceita — prova viva 2026-12-20). Token nunca
-      // gravado nem registrado dos dois lados.
+      // aceita — prova viva 2026-12-20) e como reserva de
+      // cota se a API estiver desativada no projeto dele.
+      // 684: aqui o token no corpo e fronteira do desenho,
+      // nao descuido: o codigo do atualizador nao consegue
+      // ler o cabecalho Authorization (o Apps Script nao o
+      // expoe ao doPost), e o callback precisa de um token
+      // que o painel MYSELF aceite — so o do proprio painel.
+      // Sem ele, a subida manual e o Desfazer servidor-a-
+      // servidor nao conferem o nonce e nao trocam. Escopo e
+      // vida util nao da para reduzir (ver UPGRADE_TOKEN_URL_655).
+      // Token nunca gravado nem registrado dos dois lados.
       var tokenSrv659 = ScriptApp.getOAuthToken();
       var resp = UrlFetchApp.fetch(String(UPGRADE_HOSTED_URL_) + '?mode=auto659srv', {
         method: 'post', contentType: 'application/json', muteHttpExceptions: true,
@@ -15220,42 +15299,6 @@ function htmlDashboard659() {
   if (!execUrl) { try { execUrl = String(ScriptApp.getService().getUrl() || '').split('?')[0]; } catch (eUrl659) {} }
   var html = HtmlService.createHtmlOutputFromFile('Dashboard').getContent();
   return { ok: true, versao: APP.VERSION, execUrl: execUrl, html: html };
-}
-
-function paginaCheckAuto659_(nonce, param) {
-  var resultado = confirmarAuto659_(nonce);
-  // 659 (rodada6): conferencia por navegacao de topo. Quando o
-  // dashboard nao conseguiu confirmar antes de navegar
-  // (timeout do cliente), o atualizador navega para ca; esta
-  // pagina confere e devolve a aba ao atualizador (voltar
-  // validado como URL /exec do Apps Script — sem redirect
-  // aberto), que tenta a troca com a confirmacao gravada.
-  var voltar659 = String((param && param.voltar) || '');
-  // 659 (rodada10): a regex antiga nunca casava com a URL
-  // canonica /macros/s/<id>/exec (exigia /s/ logo apos o
-  // dominio) — esta pagina caia sempre na variante
-  // postMessage. Aceita /macros/s/, /a/macros/<dominio>/s/
-  // e /s/, com query.
-  if (String((param && param.topo) || '') === '1' && /^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)?s\/[A-Za-z0-9_-]+\/(exec|dev)(\?[^#]*)?$/.test(voltar659)) {
-    // 659 (rodada8): volta pelo mecanismo provado
-    // (window.location.href na propria moldura) com link
-    // visivel de reserva — location.replace nao navegou.
-    // 659 (rodada9): link de reserva visivel desde o inicio
-    // — na rodada9 o retorno travou e o botao dependente de
-    // timer nao apareceu.
-    // 659 (rodada10): meta refresh de 8 s como terceira via
-    // (funciona mesmo sem JS).
-    var voltarHref659 = voltar659.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-    var htmlTopo = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="refresh" content="8;url=' + voltarHref659 + '"><title>Confirmando</title></head><body><p>Confirmando a atualização…</p><p><a id="voltar659" href="' + voltarHref659 + '" target="_top" style="display:inline-block;padding:10px 18px;border:1px solid #888;border-radius:999px;color:inherit;text-decoration:none;font-size:13px">Continuar a atualização</a></p><script>'
-      + 'try{window.location.href=' + JSON.stringify(voltar659) + ';}catch(eV659){}'
-      + 'setTimeout(function(){try{window.top.location.href=' + JSON.stringify(voltar659) + ';}catch(eT659){}},4000);'
-      + '</' + 'script></body></html>';
-    return HtmlService.createHtmlOutput(htmlTopo).setTitle('Confirmando').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-  }
-  var html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Confirmando</title></head><body><script>'
-    + 'try{var m={type:"sl-auto659-check",ok:' + (resultado.ok ? 'true' : 'false') + ',motivo:' + JSON.stringify(String(resultado.motivo || '')) + ',nonce:' + JSON.stringify(String(nonce || '')) + '};var alvos=[],w=window;for(var i=0;i<6;i++){try{if(!w.parent||w.parent===w)break;w=w.parent;if(alvos.indexOf(w)<0)alvos.push(w)}catch(eA){break}}try{if(window.top&&alvos.indexOf(window.top)<0)alvos.push(window.top)}catch(eT){}alvos.forEach(function(a){try{a.postMessage(m,"*")}catch(eP){}})}catch(eP2){}'
-    + '</' + 'script></body></html>';
-  return HtmlService.createHtmlOutput(html).setTitle('Confirmando').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 /**
@@ -15433,6 +15476,11 @@ function reconciliarManual659_() {
 /** 659: registra o resultado da aplicacao ao abrir no log detalhado. */
 function registrarAuto659(ok, motivo, para, de) {
   try {
+    // 685: registro consome marcador, arma/desarma Desfazer e
+    // grava cooldown/supressao — dono/gatilho passam
+    // (reconciliacao no doGet do dono, aplicarAuto659 guardado);
+    // editor compartilhado nao forja registro nem cooldown.
+    exigirDono_();
     var paraS = String(para || '');
     // 659 (rodada8): idempotente — a mesma tentativa pode ser
     // registrada pela reconciliacao, pelo retorno da aba e
@@ -15760,7 +15808,10 @@ function fingerprintLoader653_(files) {
   var code = '', man = '';
   (files || []).forEach(function (f) { if (f.name === 'Code') code = f.source || ''; if (f.name === 'appsscript') man = f.source || ''; });
   if (!code || !man) return '';
-  code = code.replace(/\r\n/g, '\n').replace(/var LOADER_PIN = \d+;/, 'var LOADER_PIN = __MASK553_PIN__;').replace(/\s+$/, '') + '\n';
+  // 686: mesmo canon do atualizador — URL do atualizador
+  // embutida no loader mascarada (troca de implantacao/host do
+  // atualizador nao e geracao nova de loader).
+  code = code.replace(/\r\n/g, '\n').replace(/var LOADER_PIN = \d+;/, 'var LOADER_PIN = __MASK553_PIN__;').replace(/https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/g, '__MASK686_UPDATER__').replace(/\s+$/, '') + '\n';
   try {
     var m = JSON.parse(man);
     ((m.dependencies && m.dependencies.libraries) || []).forEach(function (l) { if (l.userSymbol === 'SLCore') { l.version = '__MASK553_PIN__'; l.libraryId = '__MASK553_LIB__'; } });
@@ -15926,34 +15977,20 @@ function conferirSaudeViaVersao636_(versaoEsperada) {
 var ULTIMAS_TENTATIVAS_UPD655_ = [];
 function trocarViaAtualizador637_(scriptId, dePin, rollback637) {
   ULTIMAS_TENTATIVAS_UPD655_ = [];
-  // 655: primeiro o transporte por token (implantacao
-  // USER_DEPLOYING do atualizador); o POST USER_ACCESSING antigo
-  // fica como segunda tentativa para projetos ja autorizados.
+  // 684: primeiro o USER_ACCESSING com o token SO no cabecalho —
+  // quem valida e a plataforma do Google, o codigo do atualizador
+  // nunca le esse token e a troca roda com os 3 escopos minimos
+  // dele. O transporte por token no corpo (legivel pelo codigo do
+  // atualizador, com todos os escopos do dashboard) vira reserva:
+  // so entra se a primeira via comprovadamente NAO executou
+  // (resposta sem o JSON {ok:...} do atualizador, ex.: pagina de
+  // autorizacao de quem ainda nao autorizou o atualizador).
+  // Recusa executada (JSON com ok:false) nao cai para a reserva —
+  // repetir a troca por outra via apos uma recusa real mascararia
+  // o motivo. Excecao de rede tambem nao cai: o estado da troca
+  // seria incerto (mesma regra do transporte antigo).
   var depHint637 = '';
   try { depHint637 = String(props_().getProperty(SL_DEPLOYMENT_PROP_636) || ''); } catch (eH637) {}
-  var erros655 = [];
-  if (typeof UPGRADE_TOKEN_URL_655 !== 'undefined' && UPGRADE_TOKEN_URL_655 && UPGRADE_TOKEN_URL_655.indexOf('__UPGRADE') !== 0) {
-    try {
-      var resp655 = UrlFetchApp.fetch(UPGRADE_TOKEN_URL_655 + '?mode=autoSwapToken655', {
-        method: 'post',
-        contentType: 'application/json',
-        payload: JSON.stringify({ scriptId: scriptId, deploymentId: depHint637, dePin: dePin, rollback: rollback637 === true, token: ScriptApp.getOAuthToken() }),
-        muteHttpExceptions: true
-      });
-      var code655 = resp655.getResponseCode();
-      var j655 = null;
-      try { j655 = JSON.parse(resp655.getContentText()); } catch (eJ655) {}
-      if (code655 >= 200 && code655 < 300 && j655) {
-        if (Array.isArray(j655.tentativasCota655)) ULTIMAS_TENTATIVAS_UPD655_ = j655.tentativasCota655;
-        if (!j655.ok) throw new Error(String(j655.motivo || 'atualizador recusou a troca'));
-        return j655;
-      }
-      erros655.push('transporte-token respondeu ' + code655);
-    } catch (eT655) {
-      if (eT655 && eT655.message && String(eT655.message).indexOf('transporte-token') !== 0 && String(eT655.message).indexOf('atualizador recusou') !== 0) throw eT655;
-      erros655.push(detalhe655_(eT655));
-    }
-  }
   var resp637 = UrlFetchApp.fetch(UPGRADE_HOSTED_URL_ + '?mode=autoSwap636', {
     method: 'post',
     contentType: 'application/json',
@@ -15964,10 +16001,30 @@ function trocarViaAtualizador637_(scriptId, dePin, rollback637) {
   var code637 = resp637.getResponseCode();
   var j637 = null;
   try { j637 = JSON.parse(resp637.getContentText()); } catch (eJ637) {}
-  if (code637 < 200 || code637 >= 300 || !j637) throw new Error('atualizador respondeu ' + code637 + (erros655.length ? ' (' + erros655.join('; ') + ')' : ''));
-  if (Array.isArray(j637.tentativasCota655)) ULTIMAS_TENTATIVAS_UPD655_ = j637.tentativasCota655;
-  if (!j637.ok) throw new Error(String(j637.motivo || 'atualizador recusou a troca'));
-  return j637;
+  if (j637 && typeof j637.ok === 'boolean') {
+    if (Array.isArray(j637.tentativasCota655)) ULTIMAS_TENTATIVAS_UPD655_ = j637.tentativasCota655;
+    if (!j637.ok) throw new Error(String(j637.motivo || 'atualizador recusou a troca'));
+    return j637;
+  }
+  // Nao executou: reserva pelo transporte por token (655).
+  if (typeof UPGRADE_TOKEN_URL_655 !== 'undefined' && UPGRADE_TOKEN_URL_655 && UPGRADE_TOKEN_URL_655.indexOf('__UPGRADE') !== 0) {
+    var resp655 = UrlFetchApp.fetch(UPGRADE_TOKEN_URL_655 + '?mode=autoSwapToken655', {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({ scriptId: scriptId, deploymentId: depHint637, dePin: dePin, rollback: rollback637 === true, token: ScriptApp.getOAuthToken() }),
+      muteHttpExceptions: true
+    });
+    var code655 = resp655.getResponseCode();
+    var j655 = null;
+    try { j655 = JSON.parse(resp655.getContentText()); } catch (eJ655) {}
+    if (j655 && typeof j655.ok === 'boolean') {
+      if (Array.isArray(j655.tentativasCota655)) ULTIMAS_TENTATIVAS_UPD655_ = j655.tentativasCota655;
+      if (!j655.ok) throw new Error(String(j655.motivo || 'atualizador recusou a troca'));
+      return j655;
+    }
+    throw new Error('atualizador respondeu ' + code637 + ' (transporte-token respondeu ' + code655 + ')');
+  }
+  throw new Error('atualizador respondeu ' + code637);
 }
 
 function atualizarAutomaticoNoturno600() {
@@ -16178,7 +16235,7 @@ function executarAtualizacaoAutomatica640_(origem640) {
   } finally { try { lock.releaseLock(); } catch (eF600) {} }
 }
 
-function desfazerAutoUpdate600(retornoConteudo659) {
+function desfazerAutoUpdate600() {
   exigirDonoWeb_();
   var prevRaw = props_().getProperty(AUTO600_PREV_PROP_);
   if (!prevRaw) throw new Error('Não há atualização automática para desfazer.');
@@ -16879,6 +16936,50 @@ function parteDeployment222_(force) {
 }
 
 /** 222: parte "planilha" da verificação (Drive), com cache próprio. */
+/** 681: compartilhamento das pastas de backup (automática + manual).
+ *  Os zips guardam TODOS os dados financeiros; a pasta podia estar
+ *  compartilhada com a planilha privada e nada avisava. Leitura pura:
+ *  nunca cria a pasta (pastaBackup_ criaria). Pasta ainda inexistente
+ *  = confirmado sem risco; erro de leitura = não confirmado (201). */
+function statusPastasBackup681_() {
+  var pastas = [], vistos = {}, erroAuto = '', auto = null;
+  function add(pasta, rotulo) {
+    if (!pasta) return;
+    try { var id = pasta.getId(); if (vistos[id]) return; vistos[id] = true; } catch (eId) {}
+    pastas.push(statusDriveItem_(pasta, rotulo));
+  }
+  try {
+    var pai = null;
+    try {
+      var pais = DriveApp.getFileById(getSpreadsheet_().getId()).getParents();
+      if (pais.hasNext()) pai = pais.next();
+    } catch (ePai) {}
+    if (!pai) pai = DriveApp.getRootFolder();
+    var it = pai.getFoldersByName(BACKUP.PASTA);
+    if (it.hasNext()) auto = it.next();
+  } catch (eAuto) { erroAuto = String(eAuto && eAuto.message || eAuto || ''); }
+  if (auto) add(auto, 'Pasta de backup');
+  try {
+    var manualId = props_().getProperty('BACKUP_MANUAL_FOLDER');
+    if (manualId) add(DriveApp.getFolderById(manualId), 'Pasta de backup manual');
+  } catch (eManual) { /* pasta manual sumiu/ilegível: não trava a confirmação */ }
+  var risco = false, confirmado = !erroAuto, pessoas = 0, editores = 0, leitores = 0;
+  pastas.forEach(function (x) {
+    if (x.risco) risco = true;
+    if (!x.confirmado) confirmado = false;
+    pessoas += Number(x.pessoas || 0);
+    editores += Number(x.editores || 0);
+    leitores += Number(x.leitores || 0);
+  });
+  return {
+    rotulo: 'Pasta de backup', existe: pastas.length > 0,
+    access: pastas.length ? pastas[0].access : 'PRIVATE',
+    permission: pastas.length ? pastas[0].permission : '',
+    editores: editores, leitores: leitores, pessoas: pessoas,
+    risco: risco, confirmado: confirmado, erro: erroAuto, pastas: pastas
+  };
+}
+
 function partePlanilha222_(force) {
   var cache = CacheService.getScriptCache();
   if (force === true) {
@@ -16895,17 +16996,26 @@ function partePlanilha222_(force) {
   // planilha e foi removido.
   var planilha = null;
   try { planilha = statusDriveItem_(DriveApp.getFileById(getSpreadsheet_().getId()), 'Planilha'); } catch (ePl) { planilha = { rotulo: 'Planilha', risco: false, confirmado: false, erro: String(ePl && ePl.message || ePl || '') }; }
+  // 681: a pasta de backup entra na mesma leitura (zips com todos os dados).
+  var backup = null;
+  try { backup = statusPastasBackup681_(); } catch (eBk) { backup = { rotulo: 'Pasta de backup', risco: false, confirmado: false, erro: String(eBk && eBk.message || eBk || ''), pastas: [] }; }
+  var problemasPlan = [];
+  if (planilha && planilha.risco) problemasPlan.push('A planilha está compartilhada além de você.');
+  if (backup && backup.risco) problemasPlan.push('A pasta de backup está compartilhada além de você — os arquivos de backup guardam todos os seus dados.');
   var res = {
     ok: true, monitorAtivo: true, parte: 'planilha',
     adiar633: lerAdiarCompartilhamento633_(),
     checkedAt: new Date().toISOString(),
-    problema: (planilha && planilha.risco) ? 'A planilha está compartilhada além de você.' : null,
+    problema: problemasPlan.length ? problemasPlan.join(' ') : null,
     planilha: planilha,
+    backup: backup,
     tempos222: { totalMs: Date.now() - t0, modo: 'drive' }
   };
   // 578: mesmo cuidado da parte deployment — planilha sem confirmacao
   // (erro transitorio do Drive) nao fica 600s no cache.
-  if (planilha && planilha.confirmado && !planilha.erro) { try { cache.put(chaveCache597_(SHARING_PLAN_CACHE_KEY_222), JSON.stringify(res), 600); } catch (ePutPlan) {} }
+  if (planilha && planilha.confirmado && !planilha.erro) {
+    if (backup && backup.confirmado) { try { cache.put(chaveCache597_(SHARING_PLAN_CACHE_KEY_222), JSON.stringify(res), 600); } catch (ePutPlan) {} }
+  }
   return res;
 }
 
@@ -16926,6 +17036,7 @@ function getSharingStatus(force, parte) {
       risco: false, nivel: 'desativado', problemas: [],
       deployment: { access: '', executeAs: '', fonte: 'desativado', confirmado: false, risco: false, anonimo: false, apiMotivo: '', probeHttp: 0, url: hostServiceUrl213_(), editorUrl: scriptIdDes ? ('https://script.google.com/home/projects/' + scriptIdDes + '/edit') : '' },
       planilha: { rotulo: 'Planilha', access: '', permission: '', editores: 0, leitores: 0, pessoas: 0, risco: false, herdadoDe: '', url: '', erro: '', confirmado: false, desativado: true, nomeArquivo: '', pastaUrl: 'https://drive.google.com/drive/my-drive', pastaNome: '' },
+      backup: null,
       projeto: null
     };
   }
@@ -16956,10 +17067,11 @@ function getSharingStatus(force, parte) {
     adiar633: lerAdiarCompartilhamento633_(),
     checkedAt: new Date().toISOString(),
     risco: risco,
-    nivel: risco ? 'critico' : ((dep.confirmado && planilha && planilha.confirmado) ? 'ok' : 'desconhecido'),
+    nivel: risco ? 'critico' : ((dep.confirmado && planilha && planilha.confirmado && planParte.backup && planParte.backup.confirmado) ? 'ok' : 'desconhecido'),
     problemas: problemas,
     deployment: dep,
     planilha: planilha,
+    backup: planParte.backup || null,
     projeto: null,
     tempos222: { deploymentMs: depParte.tempos222 ? depParte.tempos222.totalMs : 0, planilhaMs: planParte.tempos222 ? planParte.tempos222.totalMs : 0, modo: depParte.tempos222 ? depParte.tempos222.modo : '' }
   };
@@ -17119,6 +17231,7 @@ function resolverPastaBackupInfo(valor) {
 
 /** Janela de verificação/restauração. */
 function abrirBackup() {
+  exigirDono_();
   var lista = backupsDisponiveis_();
   var corte = new Date();
   corte.setDate(corte.getDate() - BACKUP.DIAS);
@@ -17127,15 +17240,18 @@ function abrirBackup() {
 
   var linhas = lista.map(function (b) {
     var kb = Math.round((b.tamanho || 0) / 1024);
+    // 681: dia/id só entram no onclick com charset validado e escapados.
+    var diaSeguro = /^\d{4}-\d{2}-\d{2}$/.test(String(b.dia || '')) ? String(b.dia) : '';
+    var idSeguro = /^[A-Za-z0-9_-]+$/.test(String(b.id || '')) ? String(b.id) : '';
     return '<tr>'
-      + '<td style="padding:8px 10px;border-bottom:1px solid #eef2f7;font-weight:600">' + b.dia
+      + '<td style="padding:8px 10px;border-bottom:1px solid #eef2f7;font-weight:600">' + escapeHtml_(b.dia)
       + (b.dia === hoje ? ' <span style="font-size:9px;color:#0f9d6e">hoje</span>' : '')
       + (b.tipo === 'seguranca' ? ' <span style="font-size:9px;color:#6b7280">segurança</span>' : (b.temporario ? ' <span style="font-size:9px;color:#b45309">anterior</span>' : ''))
       + ' <span style="font-size:9px;color:#8b98ab">' + escapeHtml_(b.hora || '') + '</span></td>'
       + '<td style="padding:8px 10px;border-bottom:1px solid #eef2f7;color:#6b7280;text-align:right">' + kb + ' KB</td>'
       + '<td style="padding:8px 10px;border-bottom:1px solid #eef2f7;text-align:right;white-space:nowrap">'
-      + '<button onclick="validar(\'' + b.dia + '\',\'' + b.id + '\')" style="border:1px solid #e5e7eb;background:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-size:11px;cursor:pointer;margin-right:6px">Validar</button>'
-      + '<button onclick="restaurar(\'' + b.dia + '\',\'' + b.id + '\')" style="border:1px solid #e5e7eb;background:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-size:11px;cursor:pointer">Restaurar</button>'
+      + '<button onclick="validar(\'' + escapeHtml_(diaSeguro) + '\',\'' + escapeHtml_(idSeguro) + '\')" style="border:1px solid #e5e7eb;background:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-size:11px;cursor:pointer;margin-right:6px">Validar</button>'
+      + '<button onclick="restaurar(\'' + escapeHtml_(diaSeguro) + '\',\'' + escapeHtml_(idSeguro) + '\')" style="border:1px solid #e5e7eb;background:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-size:11px;cursor:pointer">Restaurar</button>'
       + '</td></tr>';
   }).join('');
 
@@ -17240,6 +17356,18 @@ function arquivoBackupValido_(arquivo, pasta) {
   } catch (e) { return false; }
 }
 
+/** 681: célula de texto com prefixo de fórmula volta como TEXTO.
+ *  O backup grava valores (getValues): uma célula de texto "=IMPORTXML…"
+ *  (apostrofada na planilha) volta no dados.json como string começando
+ *  com "=", e setValues a regravaria como fórmula viva. Prefixar o
+ *  apóstrofo preserva o texto original (0/0) e nunca cria fórmula.
+ *  Números (incl. negativos) e datas não são strings e passam intactos;
+ *  o backup não guarda fórmulas legítimas (getValues devolve o valor). */
+function escaparCelulaRestore681_(v) {
+  if (typeof v !== 'string') return v;
+  return /^\s*[=+\-@]/.test(v) ? "'" + v : v;
+}
+
 /** Aplica as abas do backup (whitelist). Usado no restore e no rollback. */
 function aplicarRestoreAbas_(ss, dados, tzOrigem677) {
   var restauradas = [], ignoradas = [];
@@ -17262,7 +17390,7 @@ function aplicarRestoreAbas_(ss, dados, tzOrigem677) {
     aba.getRange(1, 1, linhas, colunas).setValues(valores.map(function (l) {
       var linha = l.slice();
       while (linha.length < colunas) linha.push('');
-      return linha.map(function (celula) { return reidratarData_(celula, tzPlanilha644, tzOrigem677); });
+      return linha.map(function (celula) { return escaparCelulaRestore681_(reidratarData_(celula, tzPlanilha644, tzOrigem677)); });
     }));
     restauradas.push(nomeAba);
   });
@@ -17632,6 +17760,10 @@ function restaurarBackup_(dia, fileId) {
   if (!arquivoBackupValido_(alvo, pasta)) {
     return { ok: false, mensagem: 'O arquivo indicado não é um backup do sistema na pasta Backup.' };
   }
+  // 681: tamanho conferido ANTES de descompactar.
+  if (alvo.getSize() > 50 * 1024 * 1024) {
+    return { ok: false, mensagem: 'Backup grande demais para restaurar com segurança (limite de 50 MB). Nada foi alterado.' };
+  }
 
   // 1) valida ANTES de mexer em qualquer coisa
   var checagem = validarBackup(dia, alvo.getId());
@@ -17789,11 +17921,17 @@ function validarBackup(dia, fileId) {
   }
 
   var kb = Math.round(arquivo.getSize() / 1024);
+  // 681: tamanho conferido ANTES de descompactar.
+  if (arquivo.getSize() > 50 * 1024 * 1024) {
+    return { ok: false, html: '<b style="color:#b42318">Backup grande demais</b><br>Limite de 50 MB para validar/restaurar com segurança.' };
+  }
   var arquivos;
   try {
     arquivos = Utilities.unzip(arquivo.getBlob());
   } catch (e) {
-    return { ok: false, html: '<b style="color:#b42318">O zip está corrompido</b><br>' + e.message };
+    // 685: e.message do unzip pode carregar nome de arquivo do
+    // zip (dado do backup) — escapado antes do innerHTML.
+    return { ok: false, html: '<b style="color:#b42318">O zip está corrompido</b><br>' + escapeHtml_(String((e && e.message) || e || '')) };
   }
   var conteudoReal = validarConteudoBackup_(arquivo.getBlob());
 
@@ -17871,10 +18009,16 @@ function validarBackup(dia, fileId) {
     + linha(temProps, 'Propriedades', plural_(chaves, 'chave', 'chaves'))
     + linha(codigo.length > 0, 'Código', plural_(codigo.length, 'arquivo', 'arquivos'))
     + '</table>'
+    // 685: problemas/avisos carregam dado do backup (nome de aba,
+    // chave de propriedades, erro do zip via validarConteudoBackup_)
+    // e este html vai para innerHTML no cliente — escapar cada item
+    // aqui. O report.problems/warnings segue texto cru de proposito:
+    // renderBackupReport no cliente ja escapa com esc() (escapar
+    // dos dois lados duplicaria a entidade na tela).
     + (problemas.length
-        ? '<div style="margin-top:12px;padding:9px 11px;background:#fef2f2;border:1px solid #fbd5d5;border-radius:9px;color:#b42318;line-height:1.5">' + problemas.join('<br>') + '</div>'
+        ? '<div style="margin-top:12px;padding:9px 11px;background:#fef2f2;border:1px solid #fbd5d5;border-radius:9px;color:#b42318;line-height:1.5">' + problemas.map(function (x685) { return escapeHtml_(x685); }).join('<br>') + '</div>'
         : '<div style="margin-top:12px;padding:9px 11px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:9px;color:#065f46">Backup íntegro — pode restaurar com segurança.</div>'
-          + (avisos.length ? '<div style="margin-top:8px;padding:9px 11px;background:#fffbeb;border:1px solid #fde68a;border-radius:9px;color:#92400e;line-height:1.5">' + avisos.join('<br>') + '</div>' : ''))
+          + (avisos.length ? '<div style="margin-top:8px;padding:9px 11px;background:#fffbeb;border:1px solid #fde68a;border-radius:9px;color:#92400e;line-height:1.5">' + avisos.map(function (x685) { return escapeHtml_(x685); }).join('<br>') + '</div>' : ''))
     + '</div>';
 
   var report = {
@@ -18794,6 +18938,7 @@ function benchAgendarJob_(atrasoSeg) {
 function benchJobSegundoPlano() { return benchJobSegundoPlano_(); }
 
 function benchJobSegundoPlano_() {
+  exigirDono_();
   var lock = null;
   try {
     lock = LockService.getScriptLock();
@@ -18944,6 +19089,7 @@ function benchExecutarAutomacao_() {
  * o cache do dia fica pronto antes da manhã.
  */
 function benchAtualizarDiario() {
+  exigirDono_();
   var t0d = Date.now();
   var ss = getSpreadsheet_();
   var sh = ss.getSheetByName(BENCH_SHEET_);

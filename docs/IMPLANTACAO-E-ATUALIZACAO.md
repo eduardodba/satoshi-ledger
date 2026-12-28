@@ -44,8 +44,11 @@ O que cada lado enxerga:
 
 - **Você** vê tudo: planilha, projeto, dashboard, backups.
 - **O mantenedor** publica a biblioteca e o manifesto. Ele não recebe a sua
-  planilha, os seus dados nem o seu token, e não sabe quantas pessoas usam o
-  dashboard — não há contagem de usuários.
+  planilha nem os seus dados, e não sabe quantas pessoas usam o
+  dashboard — não há contagem de usuários. Sobre o token de acesso que o
+  Google emite para o seu dashboard, veja a seção Segurança abaixo: na
+  página do atualizador ele não chega ao código do mantenedor; em dois
+  caminhos de reserva ele é enviado ao atualizador, só para a troca.
 - **O público** vê o código-fonte e o manifesto no GitHub. Nenhum dado de
   usuário vai para lá.
 
@@ -202,8 +205,21 @@ funcionando na biblioteca anterior até atualizar.
   acesso real (Apps Script API + Drive) e avisa se algo abrir.
 - O atualizador roda **como você** (USER_ACCESSING), com três permissões
   mínimas (`script.projects`, `script.deployments`,
-  `script.external_request`). O mantenedor não recebe seu token, sua
-  planilha nem seus dados.
+  `script.external_request`). Nesse caminho — a página do atualizador e a
+  troca servidor-a-servidor quando você já autorizou o atualizador — o
+  token do seu dashboard vai só no cabeçalho da chamada, quem valida é o
+  Google, e o código do mantenedor nunca lê esse token.
+- Dois caminhos precisam do token dentro da chamada, legível pelo código
+  do atualizador: a conferência do nonce na subida manual/Desfazer
+  servidor-a-servidor (o atualizador chama o seu painel de volta, e o
+  painel **Somente eu** só aceita o token do próprio painel) e a reserva
+  de troca para quem ainda não autorizou o atualizador. Nesses casos o
+  token vai por HTTPS só para o endereço fixo do atualizador, é usado só
+  naquela troca/conferência, nunca é gravado nem registrado e é limpo ao
+  fim da execução. Ele vale cerca de 1 hora e carrega as permissões do
+  manifesto do dashboard porque o Apps Script não emite token com
+  permissão reduzida nem vida mais curta — essa é a fronteira do desenho,
+  e o código do atualizador é público para conferir esse uso.
 - A biblioteca é somente leitura para os usuários e não guarda dados de
   ninguém: ela só contém código.
 - Atualizar nunca abre o seu acesso: o acesso é conferido antes e depois de

@@ -6,6 +6,7 @@
  * aporte (204). Esta função só delega para a fonte única.
  */
 function gravarHistoricoMensal() {
+  exigirDono_(); // 681: escrita so do dono (menu compartilhado)
   rebuildMonthlyHistory_(getSpreadsheet_());
   Logger.log("Histórico Mensal atualizado com sucesso.");
 }

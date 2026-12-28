@@ -1012,6 +1012,7 @@
 
     /* Bases de custo — celular: régua com pontos alternados + grade */
     .cr-mob{display:none}
+    .cr-fonte688{margin-top:8px;text-align:right;font-size:8.5px;line-height:1.4;color:var(--soft)}
     .cr-mob-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
     .cr-mob-title{font-size:8.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
     .cr-mob-note{font-size:8.5px;color:var(--soft);white-space:nowrap}
@@ -2119,6 +2120,7 @@
           </div>
           <div class="cr-stage" id="cohortGrid"></div>
           <div class="cr-mob" id="cohortMobile"></div>
+          <div class="cr-fonte688">Dados on-chain: Kote Charts</div>
         </article>
       </section>
 
@@ -2674,6 +2676,13 @@
   function compact(v,c=state.currency){if(c==='BTC')return z0_(n(v)/state.data.market.btcUsd,4).toFixed(4).replace('.',',');let val=c==='BRL'?n(v)*state.data.market.usdBrl:n(v),sym=c==='BRL'?'R$ ':'US$ ',a=Math.abs(val);return sym+(a>=1e6?z0_(val/1e6,1).toFixed(1).replace('.',',')+'M':a>=1e3?z0_(val/1e3,1).toFixed(1).replace('.',',')+'k':z0_(val,0).toFixed(0))}
   function compactDirect(v,c){if(c==='BTC')return z0_(n(v),4).toFixed(4).replace('.',',');let val=n(v),sym=c==='BRL'?'R$ ':'US$ ',a=Math.abs(val);return sym+(a>=1e6?z0_(val/1e6,1).toFixed(1).replace('.',',')+'M':a>=1e3?z0_(val/1e3,1).toFixed(1).replace('.',',')+'k':z0_(val,0).toFixed(0))}
   function esc(s){return String(s??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
+  // 684: chave fiscal interpolada em onclick dentro de innerHTML.
+  // esc() sozinho nao basta nesse contexto (a entidade &quot; e
+  // decodificada antes do JS rodar, virando aspas de verdade);
+  // a defesa e o charset, o mesmo que o servidor valida no id
+  // fiscal (681). Chave fora do padrao vira vazia: o botao nao
+  // acha o item, mas nada executa.
+  function chaveFiscalSegura684_(key){const k=String(key??'');return /^[A-Za-z0-9_-]{1,80}$/.test(k)?k:''}
   function halvingDateTxt(h){if(!h||!h.targetDate)return'';const d=new Date(h.targetDate);return Number.isNaN(d.getTime())?'':d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'})}
   function halvingLabel(h){if(!h||!Number.isFinite(Number(h.days)))return'Calculando halving…';const days=Number(h.days),count=Math.abs(days>0?Math.ceil(days):Math.floor(days)).toLocaleString('pt-BR');const est=h.source==='deterministic-date'?' · estimativa':'';if(days>0)return'Halving em ~'+count+' dias'+est;if(days<0)return'Halving há '+count+' dias'+est;return'Halving estimado para hoje'+est}
   function halvingDate(h){if(!h||!h.targetDate)return'';const date=new Date(h.targetDate);return Number.isNaN(date.getTime())?'':date.toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'})}
@@ -3677,8 +3686,8 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         // 188/N4: linha Aave gerenciada pelo emprestimo nao abre modal
         // editavel nem no caderno fiscal (o servidor ja barra salvar/
         // ocultar); mostra o selo Aave em vez dos botoes.
-        '<td class="a">'+(isAaveManagedTrade_(t)?'<span class="soft" title="Linha gerenciada pelo emprestimo Aave">Aave</span>':'<div class="acts"><button type="button" class="ibtn" onclick="editIrpfItem(&quot;'+t.key+'&quot;)" title="Ajustar valores fiscais">'+PEN_ICON+'</button>'+
-        '<button type="button" class="ibtn del" onclick="removeFiscalItem(&quot;'+t.key+'&quot;)" title="'+(t.fiscalOnly?('Excluir '+(buy?'compra':'venda')+' fiscal'):'Ocultar da visão fiscal')+'" aria-label="'+(t.fiscalOnly?('Excluir '+(buy?'compra':'venda')+' fiscal'):'Ocultar da visão fiscal')+'">'+TRASH_ICON+'</button></div>')+'</td></tr>';
+        '<td class="a">'+(isAaveManagedTrade_(t)?'<span class="soft" title="Linha gerenciada pelo emprestimo Aave">Aave</span>':'<div class="acts"><button type="button" class="ibtn" onclick="editIrpfItem(&quot;'+esc(chaveFiscalSegura684_(t.key))+'&quot;)" title="Ajustar valores fiscais">'+PEN_ICON+'</button>'+
+        '<button type="button" class="ibtn del" onclick="removeFiscalItem(&quot;'+esc(chaveFiscalSegura684_(t.key))+'&quot;)" title="'+(t.fiscalOnly?('Excluir '+(buy?'compra':'venda')+' fiscal'):'Ocultar da visão fiscal')+'" aria-label="'+(t.fiscalOnly?('Excluir '+(buy?'compra':'venda')+' fiscal'):'Ocultar da visão fiscal')+'">'+TRASH_ICON+'</button></div>')+'</td></tr>';
     }).join('');
     $('banditBody').innerHTML=missingWarn+fiscalNote+
       '<div class="bp-strip">'+
@@ -9783,10 +9792,10 @@ function filterTradeRange(rows){
   }
   // B20: alternar a privacidade re-renderiza os gráficos para os
   // tooltips ligarem/desligarem na hora (enabled:!state.privacy).
-  function togglePrivacy(){state.privacy=!state.privacy;document.body.classList.toggle('privacy',state.privacy);localStorage.setItem('satoshi-privacy',String(state.privacy));if(state.privacy){try{localStorage.removeItem('satoshi-resumo')}catch(ePriv){}}if(state.data){try{renderHero()}catch(eHero){}try{renderOnchain()}catch(eOc){}try{renderCharts()}catch(eCh){}try{renderDca()}catch(eDca){}try{renderAave()}catch(eAv){}if(state.fullChart)try{renderFullChart()}catch(eFull){}}applyPrivacyTitles()}
+  function togglePrivacy(){state.privacy=!state.privacy;document.body.classList.toggle('privacy',state.privacy);localStorage.setItem('satoshi-privacy',String(state.privacy));if(state.privacy){try{apagarResumo684_()}catch(ePriv){}}if(state.data){try{renderHero()}catch(eHero){}try{renderOnchain()}catch(eOc){}try{renderCharts()}catch(eCh){}try{renderDca()}catch(eDca){}try{renderAave()}catch(eAv){}if(state.fullChart)try{renderFullChart()}catch(eFull){}}applyPrivacyTitles()}
   // Reaplica um estado de privacidade capturado (ex.: antes do restore):
   // estado, localStorage, classe do body e títulos mascarados (144).
-  function reaplicarPrivacidade_(valor){state.privacy=!!valor;try{localStorage.setItem('satoshi-privacy',String(state.privacy))}catch(e){}document.body.classList.toggle('privacy',state.privacy);applyPrivacyTitles()}
+  function reaplicarPrivacidade_(valor){state.privacy=!!valor;try{localStorage.setItem('satoshi-privacy',String(state.privacy))}catch(e){}if(state.privacy){try{apagarResumo684_()}catch(ePriv684){}}document.body.classList.toggle('privacy',state.privacy);applyPrivacyTitles()}
 
   function setTradeFxHint(msg,cls){
     const h=$('tradeFxHint');if(!h)return;
@@ -11197,6 +11206,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.51',t:'Segurança reforçada e atualização mais confiável',b:['Revisão completa de segurança: o dashboard e o atualizador ganharam travas extras contra links maliciosos, arquivos de backup adulterados e acessos de quem não é o dono. Nada muda no seu uso e nenhum número seu é alterado.','Correção: atualizar duas vezes seguidas na mesma tela agora funciona até o fim — o botão para voltar à versão anterior não fica mais travado, e a conferência só declara sucesso quando a versão nova está realmente no ar.','O resumo que aparece ao reabrir o dashboard agora fica só na aba aberta e por pouco tempo, em vez de guardado no navegador. O relatório mensal por e-mail vai sempre para o dono, e a tela de Segurança também confere a pasta de backups.','Restaurar um backup ficou mais seguro: textos que parecem fórmula não viram fórmula na planilha, e arquivos grandes demais ou estranhos são recusados antes de qualquer alteração.','Os indicadores on-chain da régua de bases de custo agora mostram, de forma discreta, a fonte dos dados: Kote Charts.']},
     {v:'4.6.50',t:'Bases de custo agora com dado de ontem, não de uma semana atrás',b:['Os indicadores on-chain da régua de bases de custo (realized price, LTH, STH e MVRV) agora vêm de fontes atualizadas até ontem: antes, a fonte antiga entregava o dado com uma semana de atraso no plano gratuito.','Nada muda no seu uso e nenhum número seu é alterado: é só a referência de mercado que ficou atual. Se uma fonte nova falhar, o dashboard usa a outra e, em último caso, a fonte antiga ou a última leitura boa — a régua nunca fica vazia por causa disso.','Correção: restaurar um backup agora devolve as datas e os horários exatamente como estavam. Antes, cada restauração podia deslocar os horários registrados em algumas horas, e restaurar de novo deslocava mais um pouco. Restaurar também não muda mais os valores do histórico diário que já estavam certos, e fazer backup não falha mais em painéis onde o Google não deixa ler o código do programa.','Correção: depois de atualizar tocando em "Atualizar agora", o botão para voltar à versão anterior volta a aparecer e a atualização entra no registro da aba Atualizações. Antes, em alguns painéis, o botão não aparecia e o registro ficava vazio.']},
     {v:'4.6.49',t:'Menu da planilha e permissões corrigidos',b:['Correção: os itens "Padronizar abas" e "Enviar relatório mensal por email" do menu da planilha voltam a funcionar — eles chamavam funções que não estavam no carregador do painel. A revisão conferiu todas as funções do programa: nenhuma outra estava faltando.','Correção: se a permissão de acesso à planilha se perder, o dashboard agora explica como reautorizar em vez de mostrar o erro cru do Google, e a atualização restaura todas as permissões necessárias.']},
     {v:'4.6.48',t:'Comparativo de índices rápido já na primeira vez',b:['Correção: na primeira vez em que o gráfico de comparação com CDI, Ibovespa, IPCA, IFIX e S&P 500 é preparado — por exemplo, logo depois de instalar ou de atualizar —, ele agora fica pronto em poucos minutos. Em alguns painéis, essa primeira preparação podia levar quase uma hora.','Nada muda nos valores: o comparativo continua mostrando os mesmos números, e depois da primeira vez ele já abre pronto, preparado em segundo plano como antes.']},
@@ -14105,6 +14115,17 @@ function renderUpgradeAlert633_(r,manual633){
     if(migrado586||r586.hostedAvailable||r586.hostedUpdaterUrl||r586.updaterUrl){abrirAtualizador495(btn);return;}
     aplicarUpgradeUI();
   }
+  // 684: origem do postMessage do atualizador por HOST EXATO.
+  // Antes era substring (indexOf): https://script.google.com.evil.com
+  // e https://evil-googleusercontent.com passavam e podiam forjar
+  // "atualizador pronto"/"atualizado" nesta tela. So https e so
+  // script.google.com, googleusercontent.com ou subdominio dele
+  // (a pagina do atualizador roda num subdominio googleusercontent).
+  function origemAtualizador684_(origin){
+    try{const u=new URL(String(origin||''));if(u.protocol!=='https:')return false;
+      return u.hostname==='script.google.com'||u.hostname==='googleusercontent.com'||u.hostname.endsWith('.googleusercontent.com');
+    }catch(eOrig684){return false}
+  }
   function abrirAtualizador495(btn){
     if(document.getElementById('updOverlay495'))return; // clique duplo
     var btnTxt495=btn?btn.textContent:'';
@@ -14135,7 +14156,7 @@ function renderUpgradeAlert633_(r,manual633){
       restaurarBtn495();
       toast(msg,'error');
     }
-    function onMsg495(ev){ var d=ev&&ev.data; if(!d||typeof d!=='object')return; var o=String(ev.origin||''); if(o.indexOf('script.google.com')<0&&o.indexOf('googleusercontent.com')<0)return; if(d.type==='sl-updater-ready'){ready495=true; if(statusEl495)statusEl495.textContent='Atualizador pronto — siga as instruções na janela.'; if(win){try{win.close()}catch(eC){} win=null;} try{ev.source.postMessage({type:'sl-updater-ack',theme:tema},ev.origin||'*')}catch(eA){}} else if(d.type==='sl-upgrade-done'){done495=true; ready495=true; if(d.version)alvo495=String(d.version); if(statusEl495)statusEl495.textContent='Atualizado com sucesso. Feche esta janela para recarregar o dashboard.'; try{ev.source.postMessage({type:'sl-updater-ack',theme:tema},ev.origin||'*')}catch(eA2){}} }
+    function onMsg495(ev){ var d=ev&&ev.data; if(!d||typeof d!=='object')return; if(!origemAtualizador684_(ev.origin))return; if(d.type==='sl-updater-ready'){ready495=true; if(statusEl495)statusEl495.textContent='Atualizador pronto — siga as instruções na janela.'; if(win){try{win.close()}catch(eC){} win=null;} try{ev.source.postMessage({type:'sl-updater-ack',theme:tema},ev.origin||'*')}catch(eA){}} else if(d.type==='sl-upgrade-done'){done495=true; ready495=true; if(d.version)alvo495=String(d.version); if(statusEl495)statusEl495.textContent='Atualizado com sucesso. Feche esta janela para recarregar o dashboard.'; try{ev.source.postMessage({type:'sl-updater-ack',theme:tema},ev.origin||'*')}catch(eA2){}} }
     window.addEventListener('message',onMsg495);
     // 503: o iframe carregou (atualizador OU tela de autorização
     // do Google) → a pré-aberta não é mais necessária: fecha já,
@@ -14789,10 +14810,25 @@ function renderUpgradeAlert633_(r,manual633){
   // enquanto os dados reais chegam. Nunca com privacidade ligada (nem
   // grava nem pinta valores) e só no mesmo contexto (moeda/investidor).
   // O DCA nunca vem do cache (regra 176: sem janela transitória).
+  // 684: o resumo guarda valores financeiros em texto claro (hero,
+  // KPIs, meta, investidor). Antes vivia no localStorage SEM prazo:
+  // ficava no perfil do navegador por tempo indeterminado, legível
+  // por quem abrisse o mesmo perfil depois. Agora vive no
+  // sessionStorage (morre ao fechar a aba; recarregar e voltar da
+  // atualização na mesma aba continuam pintando) e expira em 30 min.
+  // A chave antiga do localStorage é apagada na primeira abertura e
+  // em toda gravação — nunca é pintada. Abertura em aba nova não
+  // pinta resumo: o splash segura a tela até os dados reais (185),
+  // como já acontecia atrás dele.
+  const RESUMO_TTL684_=30*60*1000;
+  function apagarResumo684_(){
+    try{sessionStorage.removeItem('satoshi-resumo')}catch(eAp684a){}
+    try{localStorage.removeItem('satoshi-resumo')}catch(eAp684b){}
+  }
   function salvarResumo_(){
     try{
       if(!state.data){return;}
-      if(state.privacy){localStorage.removeItem('satoshi-resumo');return;}
+      if(state.privacy){apagarResumo684_();return;}
       const txt=function(id){const el=$(id);return el?el.textContent:''};
       const html=function(id){const el=$(id);return el?el.innerHTML:''};
       const fill=$('goalFill');
@@ -14800,14 +14836,20 @@ function renderUpgradeAlert633_(r,manual633){
         hero:txt('heroValue'),heroPnlPct:txt('heroPnlPct'),heroMetrics:html('heroMetrics'),
         goalCurrent:txt('goalCurrent'),goalPct:txt('goalPct'),goalRemaining:txt('goalRemaining'),goalTitle:txt('goalTitle'),goalComposition:html('goalComposition'),goalFill:fill?fill.getAttribute('d'):'',
         kpis:html('kpiGrid'),live:txt('livePrice')};
-      localStorage.setItem('satoshi-resumo',JSON.stringify(resumo));
+      sessionStorage.setItem('satoshi-resumo',JSON.stringify(resumo));
+      try{localStorage.removeItem('satoshi-resumo')}catch(eLegado684){}
     }catch(eResumo){}
   }
   function pintarResumoCache_(){
     try{
-      if(state.privacy){localStorage.removeItem('satoshi-resumo');return false;}
-      const raw=localStorage.getItem('satoshi-resumo');if(!raw)return false;
+      // 684: legado em texto claro no localStorage nunca pinta; apaga.
+      try{localStorage.removeItem('satoshi-resumo')}catch(eLegado684b){}
+      if(state.privacy){apagarResumo684_();return false;}
+      const raw=sessionStorage.getItem('satoshi-resumo');if(!raw)return false;
       const r=JSON.parse(raw);
+      // 684: vencido (ou sem carimbo confiável) apaga e não pinta.
+      const idade684=Date.now()-Number(r&&r.when||0);
+      if(!(idade684>=0&&idade684<=RESUMO_TTL684_)){apagarResumo684_();return false;}
       if(!r||r.currency!==state.currency||r.investor!==state.investor||!r.hero)return false;
       const setTxt=function(id,v){const el=$(id);if(el&&v!==undefined)el.textContent=v};
       const setHtml=function(id,v){const el=$(id);if(el&&v)el.innerHTML=v};

@@ -421,12 +421,40 @@ function enviarEmailAviso_(assunto, html) {
   MailApp.sendEmail({ to: destino, subject: assunto, htmlBody: html, name: 'Satoshi Ledger' });
   return { ok: true, para: destino };
 }
-function donoDaConta_() { return Session.getActiveUser().getEmail(); }
-function assertDestinoPermitido_(destino) { if (!destino) throw new Error('E-mail do dono da conta não identificado.'); }
+/** 681: destino de relatório/aviso é SEMPRE o dono — nunca quem chamou.
+ *  Antes era Session.getActiveUser(): um editor/leitor compartilhado
+ *  clicando no menu recebia o relatório financeiro no próprio e-mail,
+ *  e no gatilho (sem sessão ativa) o destino vinha vazio e o e-mail
+ *  morria no assert. Ordem: EMAIL_DESTINO configurado, dono da
+ *  planilha no Drive, executor (gatilho roda como o dono), sessão. */
+function donoDaConta_() {
+  var destino = '';
+  try { destino = String(props_().getProperty(EMAIL_MENSAL.PROP_DESTINO) || '').trim().toLowerCase(); } catch (e) {}
+  if (destino) return destino;
+  var dono = '';
+  try { dono = emailDonoPlanilha681_(); } catch (e2) {}
+  if (dono) return dono;
+  try {
+    var executor = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase();
+    if (executor) return executor;
+  } catch (e3) {}
+  return Session.getActiveUser().getEmail();
+}
+function assertDestinoPermitido_(destino) {
+  if (!destino) throw new Error('E-mail do dono da conta não identificado.');
+  var dono = '';
+  try {
+    dono = String(props_().getProperty(EMAIL_MENSAL.PROP_DESTINO) || '').trim().toLowerCase() || emailDonoPlanilha681_();
+  } catch (e) {}
+  if (dono && String(destino).trim().toLowerCase() !== dono) {
+    throw new Error('Destino de e-mail recusado: relatório e avisos só vão para o dono da planilha.');
+  }
+}
 function mesFechadoAnterior_() { var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return Utilities.formatDate(d, getTimeZone_(), 'yyyy-MM'); }
 
 /** Relatório mensal: e-mail + Telegram. */
 function enviarEmailRelatorioMensal(mes, forcarTeste, canaisOverride) {
+  exigirDono_();
   var alvo = mes || mesFechadoAnterior_();
   var dados = dadosDoMes_(alvo);
   if (!dados.ok) throw new Error(dados.erro);
@@ -449,8 +477,12 @@ function enviarEmailRelatorioMensal(mes, forcarTeste, canaisOverride) {
   if (!forcarTeste && (feito.email || feito.telegram)) PropertiesService.getScriptProperties().setProperty(EMAIL_MENSAL.PROP_ULTIMO_ENVIO, alvo);
   return { ok: feito.email || feito.telegram, mes: alvo, assunto: assunto, canais: feito, erros: erros };
 }
-function enviarEmailRelatorioMensalTeste() { var r = enviarEmailRelatorioMensal(); Logger.log(JSON.stringify(r)); return r; }
+function enviarEmailRelatorioMensalTeste() {
+  exigirDono_();
+  var r = enviarEmailRelatorioMensal(); Logger.log(JSON.stringify(r)); return r;
+}
 function enviarEmailRelatorioMensalSePreciso() {
+  exigirDono_();
   var alvo = mesFechadoAnterior_();
   var ultimo = PropertiesService.getScriptProperties().getProperty(EMAIL_MENSAL.PROP_ULTIMO_ENVIO);
   if (ultimo === alvo) return { ok: true, pulado: true, motivo: 'já enviado', mes: alvo };

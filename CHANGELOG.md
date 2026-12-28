@@ -1,3 +1,11 @@
+## 4.6.51 — Segurança reforçada e atualização mais confiável
+
+- Revisão completa de segurança: o dashboard e o atualizador ganharam travas extras contra links maliciosos, arquivos de backup adulterados e acessos de quem não é o dono. Nada muda no seu uso e nenhum número seu é alterado.
+- Correção: atualizar duas vezes seguidas na mesma tela agora funciona até o fim — o botão para voltar à versão anterior não fica mais travado, e a conferência só declara sucesso quando a versão nova está realmente no ar.
+- O resumo que aparece ao reabrir o dashboard agora fica só na aba aberta e por pouco tempo, em vez de guardado no navegador. O relatório mensal por e-mail vai sempre para o dono, e a tela de Segurança também confere a pasta de backups.
+- Restaurar um backup ficou mais seguro: textos que parecem fórmula não viram fórmula na planilha, e arquivos grandes demais ou estranhos são recusados antes de qualquer alteração.
+- Os indicadores on-chain da régua de bases de custo agora mostram, de forma discreta, a fonte dos dados: Kote Charts.
+
 ## 4.6.50 — Bases de custo agora com dado de ontem, não de uma semana atrás
 
 - Os indicadores on-chain da régua de bases de custo (realized price, LTH, STH e MVRV) agora vêm de fontes atualizadas até ontem: antes, a fonte antiga entregava o dado com uma semana de atraso no plano gratuito.
