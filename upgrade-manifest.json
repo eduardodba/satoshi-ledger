@@ -1,9 +1,12 @@
 {
-  "libraryHash": "c4d8b4d3b981ade84942e78ef18933249b6bf857510c3875c4746f96757e7b22",
+  "libraryHash": "57ff4b6ed19022ef4ea01561b15d16e47e2cec886885968d8441f51c38b6d568",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 57,
-  "loaderFingerprint": "3bc3849eadee0e9b6a4de816a6d4dcdb4b642413f57221102e5806922488c342",
+  "libraryVersion": 58,
+  "loaderFingerprint": "b9ab7ec52aa5138410f8f2afacf1a35ba76bb40a9891155b88a4fa1b6a6b56a8",
   "loaderFingerprintsAnteriores": [
+    "336b1656cc9e321cf33a68c47a665775c7706246c6e47b9a235649fe6ba53a1a",
+    "dc4fd6f249c8e832405dbd545d70d503f5b4ca9a7b023757eaeefe555824df1c",
+    "3bc3849eadee0e9b6a4de816a6d4dcdb4b642413f57221102e5806922488c342",
     "e38dc3d71965e58d0ba938b33b6a970a0f350ed197b5066ba19c9854802fb02a",
     "555e41b5fcf2835760517f9205d6fbf38e6cff502c5e8f8b755b38bcc1f4d409",
     "8025dfde11502367f42ff0d49f6384d4584a7d7e13491469a480d0fd84572805",
@@ -11,7 +14,7 @@
     "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
     "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc"
   ],
-  "notes": "Os indicadores on-chain da régua de bases de custo (realized price, LTH, STH e MVRV) agora vêm de fontes atualizadas até ontem: antes, a fonte antiga entregava o dado com uma semana de atraso no plano gratuito.",
-  "publishedAt": "2026-12-27",
-  "version": "4.6.50"
+  "notes": "Revisão completa de segurança: o dashboard e o atualizador ganharam travas extras contra links maliciosos, arquivos de backup adulterados e acessos de quem não é o dono. Nada muda no seu uso e nenhum número seu é alterado.",
+  "publishedAt": "2026-12-28",
+  "version": "4.6.51"
 }
