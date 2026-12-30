@@ -1,7 +1,7 @@
 {
-  "libraryHash": "57ff4b6ed19022ef4ea01561b15d16e47e2cec886885968d8441f51c38b6d568",
+  "libraryHash": "6d33388802df0e55055395ffb78edc6c27091b9ab660f9b365c22ac63c19ac69",
   "libraryId": "1UknP2vHVMF4MbQvsQJ-hv1S2TzfdXpySS0r6raRmksCsQEu-xoZeB-4E",
-  "libraryVersion": 58,
+  "libraryVersion": 59,
   "loaderFingerprint": "b9ab7ec52aa5138410f8f2afacf1a35ba76bb40a9891155b88a4fa1b6a6b56a8",
   "loaderFingerprintsAnteriores": [
     "336b1656cc9e321cf33a68c47a665775c7706246c6e47b9a235649fe6ba53a1a",
@@ -14,7 +14,7 @@
     "da31cd01657edccc11dd07a3e58464157847e2e03cf4a2e1f008240301483f0e",
     "370790c075e78ab694a8712319ecb01ee71fd4be39a8043b4d16578cf64c21dc"
   ],
-  "notes": "Revisão completa de segurança: o dashboard e o atualizador ganharam travas extras contra links maliciosos, arquivos de backup adulterados e acessos de quem não é o dono. Nada muda no seu uso e nenhum número seu é alterado.",
-  "publishedAt": "2026-12-28",
-  "version": "4.6.51"
+  "notes": "No gráfico \"Crescimento com contexto\", os aportes não são mais marcados com bolinhas verdes. As linhas do IPCA e do S&P 500 ganharam cores novas e traço sólido, sem pontilhado, para não confundir com as outras curvas.",
+  "publishedAt": "2026-12-29",
+  "version": "4.6.52"
 }
