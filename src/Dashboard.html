@@ -1327,6 +1327,9 @@
     .privacy .hero-value.private{filter:blur(24px)!important;-webkit-filter:blur(24px)!important;opacity:.72}
     /* Nos gráficos não dá para borrar número a número no canvas, então borramos o gráfico inteiro. */
     .privacy .chart-box canvas{filter:blur(10px)!important;-webkit-filter:blur(10px)!important;pointer-events:none}
+    /* 692: no modo anônimo o comparativo continua visível, só com % */
+    .privacy #benchChartBox canvas,.privacy.bench-full-priv .chart-full-body canvas{filter:none!important;-webkit-filter:none!important;opacity:1!important;pointer-events:auto!important}
+    .privacy #benchChips .private{filter:none!important;-webkit-filter:none!important;pointer-events:auto!important}
     .mobile-nav{display:none}.mobile-add{display:none}.footer{text-align:center;color:var(--soft);font-size:9px;padding:10px}.source-note{font-size:8px;color:var(--soft);margin-top:10px}.hidden{display:none!important}
     @media(max-width:1320px){.kpi-grid{grid-template-columns:repeat(4,1fr)}}
     @media(max-width:1180px){.nav{display:none}.kpi-grid{grid-template-columns:repeat(4,1fr)}.onchain-grid{grid-template-columns:repeat(2,1fr)}.monthly-grid{grid-template-columns:repeat(4,1fr)}}
@@ -2042,7 +2045,7 @@
                 <button class="icon-btn" onclick="togglePrivacy()" title="Privacidade" aria-label="Privacidade"><svg id="privacyIcon" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         <button class="icon-btn" onclick="toggleTheme()" title="Tema" aria-label="Tema"><svg id="themeIcon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
       
-        <button class="bandit-btn" id="banditBtn" onclick="openBanditMode()" title="Modo bandido — compras para reportar na Receita" aria-label="Modo bandido"><svg class="bandit-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6c4.3 0 7.1 3 7.1 7v3c0 3.4-3.1 6.2-7.1 6.2s-7.1-2.8-7.1-6.2v-3c0-4 2.8-7 7.1-7Z" mask="url(#banditMask)"/></svg></button><button class="icon-btn rel-btn" id="relBtn" onclick="openReleaseNotes()" title="Sobre o projeto" aria-label="Sobre o projeto"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></svg></button><button class="primary-btn" onclick="openTradeModal()"><svg class="btn-svg" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Movimentação</button></div>
+        <button class="bandit-btn" id="banditBtn" onclick="openBanditMode()" title="Modo fiscal — compras para reportar na Receita" aria-label="Modo fiscal"><svg class="bandit-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6c4.3 0 7.1 3 7.1 7v3c0 3.4-3.1 6.2-7.1 6.2s-7.1-2.8-7.1-6.2v-3c0-4 2.8-7 7.1-7Z" mask="url(#banditMask)"/></svg></button><button class="icon-btn rel-btn" id="relBtn" onclick="openReleaseNotes()" title="Sobre o projeto" aria-label="Sobre o projeto"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></svg></button><button class="primary-btn" onclick="openTradeModal()"><svg class="btn-svg" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Movimentação</button></div>
     </header>
 
     <main>
@@ -2133,9 +2136,9 @@
             <button type="button" class="legend-toggle" data-bench-series="real" data-bench-label="Sua carteira" aria-pressed="true" onclick="toggleBench('real')"><i class="legend-line" style="background:#f7931a"></i><span class="legend-label">Sua carteira</span></button>
             <button type="button" class="legend-toggle" data-bench-series="cdiBruto" data-bench-label="CDI bruto" aria-pressed="true" onclick="toggleBench('cdiBruto')"><i class="legend-line" style="background:#20c997"></i><span class="legend-label">CDI bruto</span></button>
             <button type="button" class="legend-toggle" data-bench-series="ibov" data-bench-label="Ibovespa" aria-pressed="true" onclick="toggleBench('ibov')"><i class="legend-line" style="background:#4f8cff"></i><span class="legend-label">Ibovespa</span></button>
-            <button type="button" class="legend-toggle" data-bench-series="ipca" data-bench-label="IPCA" aria-pressed="true" onclick="toggleBench('ipca')"><i class="legend-line dashed"></i><span class="legend-label">IPCA</span></button>
+            <button type="button" class="legend-toggle" data-bench-series="ipca" data-bench-label="IPCA" aria-pressed="true" onclick="toggleBench('ipca')"><i class="legend-line" style="background:#94a3b8"></i><span class="legend-label">IPCA</span></button>
             <button type="button" class="legend-toggle" data-bench-series="ifix" data-bench-label="IFIX" aria-pressed="true" onclick="toggleBench('ifix')"><i class="legend-line" style="background:#b388ff"></i><span class="legend-label">IFIX</span></button>
-            <button type="button" class="legend-toggle" data-bench-series="spx" data-bench-label="S&amp;P 500" aria-pressed="true" onclick="toggleBench('spx')"><i class="legend-line" style="background:#facc15"></i><span class="legend-label">S&amp;P 500</span></button>
+            <button type="button" class="legend-toggle" data-bench-series="spx" data-bench-label="S&amp;P 500" aria-pressed="true" onclick="toggleBench('spx')"><i class="legend-line" style="background:#ec4899"></i><span class="legend-label">S&amp;P 500</span></button>
           </div>
           <div class="bench-skeleton on" id="benchSkeleton" aria-hidden="true"><div class="bench-skel-chart"></div><div class="bench-skel-chips"><div class="bench-skel-chip"></div><div class="bench-skel-chip"></div><div class="bench-skel-chip"></div><div class="bench-skel-chip"></div><div class="bench-skel-chip"></div></div></div>
           <div class="chart-box" id="benchChartBox" hidden><canvas id="benchChart" class="zoomable" data-chart-kind="bench" tabindex="0" role="button" aria-label="Expandir gráfico comparativo" onclick="openChartFull('bench')" title="Clique ou Enter para expandir"></canvas></div>
@@ -2189,7 +2192,7 @@
       <p><b>Espelhar meu timing</b> — as sombras acompanham a sua exposição: quando você vende para o caixa, a sombra sai do índice e o valor estaciona rendendo CDI; na recompra, volta ao índice pelo preço daquele dia. Assim, o ganho ou a perda de ficar fora do mercado aparece na comparação. A curva CDI é contínua por construção, porque o caixa estacionado rende CDI.</p>
       <p><b>Sempre investido</b> — venda e recompra internas não mexem nas sombras; só aportes novos e retiradas externas contam.</p>
       <h4>Como ler</h4>
-      <p>Toque, arraste ou passe o cursor sobre o gráfico para ver, na mesma data, os valores de todas as curvas ligadas e a variação de cada uma sobre o aportado líquido até aquele dia. Os pontos verdes são aportes, os vermelhos retiradas e os losangos vendas/recompras. Clique nas legendas ou nos cartões abaixo do gráfico para ligar e desligar curvas. Em dólar, tudo é convertido pela PTAX de cada data histórica. Os cartões abaixo do gráfico mostram o valor final de cada curva, a variação sobre o aportado líquido e a diferença para a sua carteira real. As séries de comparação ficam guardadas numa aba oculta chamada Benchmarks, na sua própria planilha, criada automaticamente no primeiro uso — nenhum dado existente é alterado. Passado não projeta futuro.</p>
+      <p>Toque, arraste ou passe o cursor sobre o gráfico para ver, na mesma data, os valores de todas as curvas ligadas e a variação de cada uma sobre o aportado líquido até aquele dia. Os pontos vermelhos são retiradas e os losangos vendas/recompras. Clique nas legendas ou nos cartões abaixo do gráfico para ligar e desligar curvas. Em dólar, tudo é convertido pela PTAX de cada data histórica. Os cartões abaixo do gráfico mostram o valor final de cada curva, a variação sobre o aportado líquido e a diferença para a sua carteira real. As séries de comparação ficam guardadas numa aba oculta chamada Benchmarks, na sua própria planilha, criada automaticamente no primeiro uso — nenhum dado existente é alterado. Passado não projeta futuro.</p>
     </div>
     <div class="modal-actions"><button class="primary-btn" onclick="closeModal('benchHelpModal')">Entendi</button></div>
   </div></div>
@@ -2339,7 +2342,7 @@
     <div id="analiseBody"></div>
     <div class="modal-actions"><button class="soft-btn" onclick="closeModal('analiseModal')">Fechar</button></div></div></div>
 
-  <div class="modal" id="banditModal" onclick="modalBackdrop(event,'banditModal')"><div class="modal-box" style="max-width:780px;width:94vw"><div class="modal-head"><h3>Modo bandido</h3><button class="close-btn" onclick="closeModal('banditModal')">×</button></div>
+  <div class="modal" id="banditModal" onclick="modalBackdrop(event,'banditModal')"><div class="modal-box" style="max-width:780px;width:94vw"><div class="modal-head"><h3>Modo fiscal</h3><button class="close-btn" onclick="closeModal('banditModal')">×</button></div>
     <p class="form-help" style="margin:0 0 14px" id="banditSub"></p>
     <div id="banditBody"></div>
     <div class="modal-actions"><button class="soft-btn" onclick="closeModal('banditModal')">Fechar</button></div></div></div>
@@ -2684,7 +2687,7 @@
   // acha o item, mas nada executa.
   function chaveFiscalSegura684_(key){const k=String(key??'');return /^[A-Za-z0-9_-]{1,80}$/.test(k)?k:''}
   function halvingDateTxt(h){if(!h||!h.targetDate)return'';const d=new Date(h.targetDate);return Number.isNaN(d.getTime())?'':d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'})}
-  function halvingLabel(h){if(!h||!Number.isFinite(Number(h.days)))return'Calculando halving…';const days=Number(h.days),count=Math.abs(days>0?Math.ceil(days):Math.floor(days)).toLocaleString('pt-BR');const est=h.source==='deterministic-date'?' · estimativa':'';if(days>0)return'Halving em ~'+count+' dias'+est;if(days<0)return'Halving há '+count+' dias'+est;return'Halving estimado para hoje'+est}
+  function halvingLabel(h){if(!h||!Number.isFinite(Number(h.days)))return'Calculando halving…';const days=Number(h.days),count=Math.abs(days>0?Math.ceil(days):Math.floor(days)).toLocaleString('pt-BR');const est=h.source==='deterministic-date'?' · estimativa':'';const pctCiclo=(h.blocksRemaining!==null&&h.blocksRemaining!==undefined&&Number.isFinite(Number(h.blocksRemaining)))?' · '+Math.max(0,Math.min(100,(210000-Number(h.blocksRemaining))/210000*100)).toFixed(1).replace('.',',')+'% do ciclo':'';if(days>0)return'Halving em ~'+count+' dias'+pctCiclo+est;if(days<0)return'Halving há '+count+' dias'+pctCiclo+est;return'Halving estimado para hoje'+pctCiclo+est}
   function halvingDate(h){if(!h||!h.targetDate)return'';const date=new Date(h.targetDate);return Number.isNaN(date.getTime())?'':date.toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'})}
   function explainerMarkup(id,label,explanation){return`<button type="button" class="card-info" aria-label="Explicar ${esc(label)}" aria-expanded="false" aria-controls="${esc(id)}">?</button><div class="card-explainer" id="${esc(id)}" role="tooltip" aria-hidden="true">${esc(explanation)}</div>`}
   function privateText(v){return `<span class="private">${v}</span>`}
@@ -3213,7 +3216,7 @@ cost=round2_(cost);costBrl=round2_(costBrl);gross=round2_(gross);grossBrl=round2
   }
 
 
-  // ---- Modo bandido: compras marcadas para reportar na Receita -----------------
+  // ---- Modo fiscal: compras marcadas para reportar na Receita -----------------
   const ICO_BTC='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="btcMini" cx="36%" cy="28%" r="78%"><stop offset="0" stop-color="#ffe9b8"/><stop offset=".45" stop-color="#f7a63a"/><stop offset="1" stop-color="#a95a00"/></radialGradient></defs><circle cx="12" cy="12" r="11" fill="url(#btcMini)"/><g transform="translate(6 6) scale(.1875)"><path d="M45.6 28.9c.6-4-2.5-6.2-6.6-7.6l1.4-5.4-3.3-.8-1.3 5.2c-.9-.2-1.7-.4-2.6-.6l1.3-5.2-3.3-.8-1.4 5.4c-.7-.2-1.4-.3-2.1-.5v0l-4.5-1.1-.9 3.5s2.4.6 2.4.6c1.3.3 1.6 1.2 1.5 1.9l-1.5 6.2c.1 0 .2.1.4.1l-.4-.1-2.2 8.7c-.2.4-.6 1-1.6.8 0 .1-2.4-.6-2.4-.6l-1.6 3.8 4.3 1.1c.8.2 1.6.4 2.3.6l-1.4 5.5 3.3.8 1.4-5.4c.9.2 1.8.5 2.6.7l-1.3 5.4 3.3.8 1.4-5.5c5.6 1.1 9.8.6 11.6-4.4 1.4-4.1-.1-6.4-3-8 2.2-.5 3.8-1.9 4.2-4.8Zm-7.6 10.6c-1 4.1-8 1.9-10.3 1.3l1.8-7.3c2.3.6 9.6 1.7 8.5 6ZM39 28.8c-.9 3.7-6.8 1.8-8.7 1.4l1.7-6.6c1.9.5 8 1.4 7 5.2Z" fill="#4a2a05"/></g></svg>';
 const ICO_VENDA='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34161a"/><path d="M7.5 16.5 16.5 7.5" stroke="#f87171" stroke-width="2.2" stroke-linecap="round"/><path d="M16.5 13.8v2.7h-2.7" stroke="#f87171" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M7.5 10.2V7.5h2.7" stroke="#f87171" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
 const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#B6509E"/><path d="M12 5.8c-2.9 0-5.2 2.3-5.2 5.2v5.6h1.9v-5.6c0-1.8 1.5-3.3 3.3-3.3s3.3 1.5 3.3 3.3v5.6h1.9v-5.6c0-2.9-2.3-5.2-5.2-5.2Z" fill="#fff"/><circle cx="9.7" cy="13" r="1" fill="#fff"/><circle cx="14.3" cy="13" r="1" fill="#fff"/></svg>';
@@ -6222,9 +6225,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     {k:'real',label:'Sua carteira',color:'#f7931a',width:2.6},
     {k:'cdiBruto',label:'CDI bruto',color:'#20c997',width:2,stepped:'after'},
     {k:'ibov',label:'Ibovespa',color:'#4f8cff',width:2},
-    {k:'ipca',label:'IPCA',color:'#9aa4b2',width:1.6,dash:[2,3],stepped:'after'},
+    {k:'ipca',label:'IPCA',color:'#94a3b8',width:2.2,stepped:'after'},
     {k:'ifix',label:'IFIX',color:'#b388ff',width:2},
-    {k:'spx',label:'S&P 500',color:'#facc15',width:2}
+    {k:'spx',label:'S&P 500',color:'#ec4899',width:2}
   ];
   function benchVis_(){if(!state.benchVis)state.benchVis={real:true,cdiBruto:true,ibov:true,ipca:true,ifix:true,spx:true};return state.benchVis}
   // Linha-guia vertical da leitura compartilhada: marca a data lida e os
@@ -6323,7 +6326,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     benchSkeleton_(false);var boxBench=$('benchChartBox');if(boxBench)boxBench.hidden=false;
     var h=(state.view&&state.view.history)||[];
     if(!h.length)return;
-    var modo=benchModo_();
+    var modo=benchModo_();var privBench=!!state.privacy;try{document.body.classList.toggle('bench-full-priv',privBench&&!!target)}catch(eBP){}
     var datasBench=state.bench.datas||[];
     var ptaxBench=benchPtaxCarry_(state.bench.ptax);
     var P={idxAt:function(iso){return benchIdxAt_(datasBench,iso)},ptax:ptaxBench};
@@ -6387,11 +6390,11 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       else if(ev.tipo==='retirada')ptsRetirada.push({x:i,y:y});
       else if(modo==='espelho')ptsTiming.push({x:i,y:y});
     });
-    if(ptsAporte.length)datasets.push({label:'Aporte',benchMarker:true,data:ptsAporte,borderColor:'#20c997',backgroundColor:'#20c997',pointRadius:3.5,showLine:false});
     if(ptsTiming.length)datasets.push({label:'Venda/recompra',benchMarker:true,data:ptsTiming,borderColor:'#9aa4b2',backgroundColor:'transparent',pointRadius:3.5,pointStyle:'rectRot',showLine:false});
     if(ptsRetirada.length)datasets.push({label:'Retirada',benchMarker:true,data:ptsRetirada,borderColor:'#fb6476',backgroundColor:'#fb6476',pointRadius:4,showLine:false});
+    if(privBench){datasets.forEach(function(ds){ds.data=ds.data.map(function(pt){var base=aportadoAte[pt.x];return{x:pt.x,y:(base>0&&pt.y!==null&&isFinite(pt.y))?(pt.y/base-1)*100:null}})})}
     var opts=baseChartOptions(),c=chartColors();
-    opts.scales.y.ticks.callback=function(v){return compactDirect(v,curr)};
+    opts.scales.y.ticks.callback=function(v){return privBench?(Number(v).toFixed(0).replace('.',',')+'%'):compactDirect(v,curr)};
     var vals=[];datasets.forEach(function(ds){if(ds.showLine!==false)ds.data.forEach(function(p){if(p.y!==null&&isFinite(p.y))vals.push(p.y)})});
     if(vals.length){var ax=niceAxis_(Math.min.apply(null,vals),Math.max.apply(null,vals));opts.scales.y.min=ax.min;opts.scales.y.max=ax.max;opts.scales.y.ticks.stepSize=ax.step;opts.scales.y.beginAtZero=false;opts.scales.y.grace='0%'}
     opts.scales.y.ticks.maxTicksLimit=6;opts.scales.y.ticks.font={size:9};opts.scales.y.ticks.padding=6;
@@ -6406,7 +6409,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
     opts.hover={mode:'index',axis:'x',intersect:false};
     var ordemBench={};BENCH_SERIES_.forEach(function(s,i){ordemBench[s.k]=i});
     var idxTooltip=function(items){return items&&items.length?Math.max(0,Math.min(h.length-1,Math.round(items[0].parsed.x))):0};
-    opts.plugins.tooltip.mode='index';opts.plugins.tooltip.intersect=false;opts.plugins.tooltip.position='nearest';
+    opts.plugins.tooltip.enabled=true;opts.plugins.tooltip.mode='index';opts.plugins.tooltip.intersect=false;opts.plugins.tooltip.position='nearest';
     opts.plugins.tooltip.displayColors=true;opts.plugins.tooltip.usePointStyle=true;
     opts.plugins.tooltip.boxWidth=9;opts.plugins.tooltip.boxHeight=9;opts.plugins.tooltip.boxPadding=4;
     opts.plugins.tooltip.padding=12;opts.plugins.tooltip.cornerRadius=12;opts.plugins.tooltip.caretPadding=8;
@@ -6422,20 +6425,21 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       label:function(ctx){
         var i=Math.max(0,Math.min(h.length-1,Math.round(ctx.parsed.x)));
         var base=aportadoAte[i];
+        if(privBench)return ctx.dataset.label+': '+pct(ctx.parsed.y,1);
         var varTxt=(base>0&&isFinite(ctx.parsed.y))?' ('+pct((ctx.parsed.y/base-1)*100,1)+')':'';
         return ctx.dataset.label+': '+directMoney(ctx.parsed.y,curr)+varTxt;
       },
       footer:function(items){
         var base=aportadoAte[idxTooltip(items)];
-        return base>0?('Aportado líquido até aqui: '+directMoney(base,curr)):'';
+        return privBench?'':(base>0?('Aportado líquido até aqui: '+directMoney(base,curr)):'');
       }
     };
     var _bk=target?'full':'bench';
     state.charts[_bk]=grafico561_(_bk,canvas,{type:'line',data:{labels:h.map(function(d){return fmtDate(d.date)}),datasets:datasets},options:opts,plugins:[BENCH_GUIDE_PLUGIN_]});
-    if(target){var _ch=state.charts[_bk];_ch.$dates=h.map(function(d){return fmtDate(d.date)});_ch.$datesIso=h.map(function(d){return String(d.date).slice(0,10)});_ch.$tipo='valor';_ch.$rulerDataset=0;_ch.$rulerCurrency=curr;try{ligarRegua_(_ch)}catch(eR){}}
+    if(target){var _ch=state.charts[_bk];_ch.$dates=h.map(function(d){return fmtDate(d.date)});_ch.$datesIso=h.map(function(d){return String(d.date).slice(0,10)});_ch.$tipo='valor';_ch.$benchPct=privBench;_ch.$rulerDataset=0;_ch.$rulerCurrency=curr;try{ligarRegua_(_ch)}catch(eR){}}
     syncBenchLegend_();
     document.querySelectorAll('#benchModo .seg-btn').forEach(function(b){b.classList.toggle('active',b.dataset.modo===modo)});
-    var sub=$('benchSub');if(sub)sub.textContent='Mesmos aportes, outro destino · valores em '+(curr==='BRL'?'R$':(curr==='USD'?'US$ (PTAX de cada data)':'BTC'))+' · patrimônio total da carteira';
+    var sub=$('benchSub');if(sub)sub.textContent=privBench?'Mesmos aportes, outro destino · somente porcentagens (variação sobre o aportado líquido)':'Mesmos aportes, outro destino · valores em '+(curr==='BRL'?'R$':(curr==='USD'?'US$ (PTAX de cada data)':'BTC'))+' · patrimônio total da carteira';
     // chips: valor final + variação vs aportado externo líquido (na moeda exibida)
     var lastI=h.length-1;
     var aportado=0;
@@ -6460,9 +6464,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         if(s.k==='real')vsReal='<div class="bench-chip-vs">patrimônio total hoje</div>';
         else if(realFinal!==null){
           var dif=v-realFinal;
-          vsReal='<div class="bench-chip-vs">vs carteira: <b class="private '+(dif>=0?'up':'down')+'">'+(dif>=0?'+':'−')+directMoney(Math.abs(dif),curr)+(realFinal>0?(' ('+(dif>=0?'+':'')+((dif/realFinal)*100).toFixed(1).replace('.',',')+'%)'):'')+'</b></div>';
+          vsReal=privBench?('<div class="bench-chip-vs">vs carteira: <b class="'+(dif>=0?'up':'down')+'">'+(realFinal>0?((dif>=0?'+':'')+((dif/realFinal)*100).toFixed(1).replace('.',',')+'%'):'—')+'</b></div>'):('<div class="bench-chip-vs">vs carteira: <b class="private '+(dif>=0?'up':'down')+'">'+(dif>=0?'+':'−')+directMoney(Math.abs(dif),curr)+(realFinal>0?(' ('+(dif>=0?'+':'')+((dif/realFinal)*100).toFixed(1).replace('.',',')+'%)'):'')+'</b></div>');
         }
-        return '<div class="bench-chip'+(ligada?'':' off')+'" data-bench-chip="'+s.k+'" data-bench-label="'+s.label+'" role="button" tabindex="0" aria-pressed="'+(ligada?'true':'false')+'" aria-label="'+(ligada?'Ocultar ':'Mostrar ')+s.label+' no gráfico" title="Clique para '+(ligada?'ocultar ':'mostrar ')+s.label+'" onclick="toggleBench(\''+s.k+'\')" onkeydown="benchChipKey_(event,\''+s.k+'\')"><div class="bench-chip-head"><span class="bench-chip-name"><i style="background:'+s.color+'"></i>'+s.label+'</span>'+badgeDe(v,ligada)+'</div><div class="bench-chip-val private">'+directMoney(v,curr)+'</div>'+vsReal+'</div>';
+        return '<div class="bench-chip'+(ligada?'':' off')+'" data-bench-chip="'+s.k+'" data-bench-label="'+s.label+'" role="button" tabindex="0" aria-pressed="'+(ligada?'true':'false')+'" aria-label="'+(ligada?'Ocultar ':'Mostrar ')+s.label+' no gráfico" title="Clique para '+(ligada?'ocultar ':'mostrar ')+s.label+'" onclick="toggleBench(\''+s.k+'\')" onkeydown="benchChipKey_(event,\''+s.k+'\')"><div class="bench-chip-head"><span class="bench-chip-name"><i style="background:'+s.color+'"></i>'+s.label+'</span>'+badgeDe(v,ligada)+'</div><div class="bench-chip-val'+(privBench?'':' private')+'">'+(privBench?(aportado>0?pct((v/aportado-1)*100,1):'—'):directMoney(v,curr))+'</div>'+vsReal+'</div>';
       };
       // Layout definitivo: carteira em destaque (largura toda) + os 5
       // índices numa única linha no PC (grade de 2 colunas no celular).
@@ -6473,9 +6477,9 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         var difReal=aportado>0?realFinal-aportado:null;
         html+='<div class="bench-chip bench-destaque'+(ligadaReal?'':' off')+'" data-bench-chip="real" data-bench-label="'+sReal.label+'" role="button" tabindex="0" aria-pressed="'+(ligadaReal?'true':'false')+'" aria-label="'+(ligadaReal?'Ocultar ':'Mostrar ')+sReal.label+' no gráfico" title="Clique para '+(ligadaReal?'ocultar ':'mostrar ')+sReal.label+'" onclick="toggleBench(\'real\')" onkeydown="benchChipKey_(event,\'real\')">'
           +'<div class="bench-chip-head"><span class="bench-chip-name"><i style="background:'+sReal.color+'"></i>'+sReal.label+'</span>'+badgeDe(realFinal,ligadaReal)+'</div>'
-          +'<div class="bench-destaque-main"><div class="bench-chip-val private">'+directMoney(realFinal,curr)+'</div>'
-          +'<div class="bench-destaque-stats"><div><span>Aportado líquido</span><b class="private">'+directMoney(aportado,curr)+'</b></div>'
-          +'<div><span>Ganho/perda</span>'+(difReal===null?'<b>—</b>':'<b class="private '+(difReal>=0?'up':'down')+'">'+(difReal>=0?'+':'−')+directMoney(Math.abs(difReal),curr)+' ('+pct((difReal/aportado)*100,1)+')</b>')+'</div></div></div>'
+          +'<div class="bench-destaque-main"><div class="bench-chip-val'+(privBench?'':' private')+'">'+(privBench?(aportado>0?pct((realFinal/aportado-1)*100,1):'—'):directMoney(realFinal,curr))+'</div>'
+          +'<div class="bench-destaque-stats"><div><span>Aportado líquido</span><b'+(privBench?'':' class="private"')+'>'+(privBench?'—':directMoney(aportado,curr))+'</b></div>'
+          +'<div><span>Ganho/perda</span>'+(difReal===null?'<b>—</b>':(privBench?'<b class="'+(difReal>=0?'up':'down')+'">'+pct((difReal/aportado)*100,1)+'</b>':'<b class="private '+(difReal>=0?'up':'down')+'">'+(difReal>=0?'+':'−')+directMoney(Math.abs(difReal),curr)+' ('+pct((difReal/aportado)*100,1)+')</b>'))+'</div></div></div>'
           +'<div class="bench-chip-vs">patrimônio total hoje</div></div>';
       }
       html+='<div class="bench-indices">';
@@ -8846,13 +8850,13 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       const varr = variacaoRegua_(chart, i1, i2);
       if(varr){
         const cur = chart.$rulerCurrency || state.currency;
-        const fmt = (v)=> directMoney(v, cur); // série já está na moeda exibida; money() converteria USD→BRL de novo
+        const fmt = chart.$benchPct ? (v)=> pct(v,1) : (v)=> directMoney(v, cur); // série já está na moeda exibida; money() converteria USD→BRL de novo
         const sinal = (v)=> (v >= 0 ? '+' : '−');
         const linhas = [
           { t:dataDoPonto_(chart, varr.iA) + '  →  ' + dataDoPonto_(chart, varr.iB), tom:'neutro' },
           { t:varr.p === null ? '— sem base percentual' : (varr.p === 0 ? '0,00%' : sinal(varr.d) + Math.abs(varr.p).toFixed(2).replace('.',',') + '%'), tom:varr.p === null ? 'neutro' : (varr.positivo ? 'pos' : 'neg') }
         ];
-        if(varr.extra){
+        if(chart.$benchPct){/* 692: só % no modo anônimo */}else if(varr.extra){
           linhas.push({ t:'Valor: ' + sinal(varr.d) + fmt(Math.abs(varr.d)), tom:varr.positivo ? 'pos' : 'neg' });
           linhas.push({ t:'Aportado no trecho: ' + sinal(varr.extra.aportado) + fmt(Math.abs(varr.extra.aportado)), tom:'neutro' });
           linhas.push({ t:'Líquido: ' + sinal(varr.extra.liquido) + fmt(Math.abs(varr.extra.liquido)), tom:varr.extra.liquido >= 0 ? 'pos' : 'neg' });
@@ -8962,7 +8966,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
               const ds = ch.data.datasets[e.datasetIndex];
               const p = ds.data[i];
               const v = p && typeof p === 'object' ? n(p.y) : n(p);
-              return (ds.label ? ds.label + ' ' : '') + directMoney(v, ch.$rulerCurrency || state.currency);
+              return (ds.label ? ds.label + ' ' : '') + (ch.$benchPct ? pct(v,1) : directMoney(v, ch.$rulerCurrency || state.currency));
             });
             live.textContent = dataDoPonto_(ch, i) + ': ' + partes.join('; ') + '.';
           }
@@ -8996,7 +9000,7 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
         const v = p && typeof p === 'object' ? n(p.y) : n(p);
         // 224 (D6): o anúncio nomeia a série medida (BTC, Preço médio,
         // Patrimônio…) — valor sem rótulo confundia as séries.
-        let txt = dataDoPonto_(ch, i) + ': ' + (ds && ds.label ? ds.label + ' ' : '') + directMoney(v, ch.$rulerCurrency || state.currency);
+        let txt = dataDoPonto_(ch, i) + ': ' + (ds && ds.label ? ds.label + ' ' : '') + (ch.$benchPct ? pct(v,1) : directMoney(v, ch.$rulerCurrency || state.currency));
         if(R.d1 !== null && R.d2 !== null){
           const i1 = (ch.$datesIso || []).indexOf(R.d1), i2 = (ch.$datesIso || []).indexOf(R.d2);
           const varr = (i1 >= 0 && i2 >= 0) ? variacaoRegua_(ch, i1, i2) : null;
@@ -11206,6 +11210,7 @@ function filterTradeRange(rows){
   // lista. A lista abaixo é o fallback offline/sem rede: mantenha-a
   // espelhando as versões recentes a cada publicação.
   const NOVIDADES=[
+    {v:'4.6.52',t:'Comparativo mais limpo e modo anônimo em porcentagens',b:['No gráfico "Crescimento com contexto", os aportes não são mais marcados com bolinhas verdes. As linhas do IPCA e do S&P 500 ganharam cores novas e traço sólido, sem pontilhado, para não confundir com as outras curvas.','No modo anônimo, o gráfico de comparação e os cartões dele continuam visíveis, mostrando só porcentagens em vez dos valores.','O modo de compras para reportar na Receita passou a se chamar "modo fiscal", com o mesmo ícone.','Perto da informação do próximo halving, agora aparece quantos por cento do ciclo já foram completados (100% é a data do halving).']},
     {v:'4.6.51',t:'Segurança reforçada e atualização mais confiável',b:['Revisão completa de segurança: o dashboard e o atualizador ganharam travas extras contra links maliciosos, arquivos de backup adulterados e acessos de quem não é o dono. Nada muda no seu uso e nenhum número seu é alterado.','Correção: atualizar duas vezes seguidas na mesma tela agora funciona até o fim — o botão para voltar à versão anterior não fica mais travado, e a conferência só declara sucesso quando a versão nova está realmente no ar.','O resumo que aparece ao reabrir o dashboard agora fica só na aba aberta e por pouco tempo, em vez de guardado no navegador. O relatório mensal por e-mail vai sempre para o dono, e a tela de Segurança também confere a pasta de backups.','Restaurar um backup ficou mais seguro: textos que parecem fórmula não viram fórmula na planilha, e arquivos grandes demais ou estranhos são recusados antes de qualquer alteração.','Os indicadores on-chain da régua de bases de custo agora mostram, de forma discreta, a fonte dos dados: Kote Charts.']},
     {v:'4.6.50',t:'Bases de custo agora com dado de ontem, não de uma semana atrás',b:['Os indicadores on-chain da régua de bases de custo (realized price, LTH, STH e MVRV) agora vêm de fontes atualizadas até ontem: antes, a fonte antiga entregava o dado com uma semana de atraso no plano gratuito.','Nada muda no seu uso e nenhum número seu é alterado: é só a referência de mercado que ficou atual. Se uma fonte nova falhar, o dashboard usa a outra e, em último caso, a fonte antiga ou a última leitura boa — a régua nunca fica vazia por causa disso.','Correção: restaurar um backup agora devolve as datas e os horários exatamente como estavam. Antes, cada restauração podia deslocar os horários registrados em algumas horas, e restaurar de novo deslocava mais um pouco. Restaurar também não muda mais os valores do histórico diário que já estavam certos, e fazer backup não falha mais em painéis onde o Google não deixa ler o código do programa.','Correção: depois de atualizar tocando em "Atualizar agora", o botão para voltar à versão anterior volta a aparecer e a atualização entra no registro da aba Atualizações. Antes, em alguns painéis, o botão não aparecia e o registro ficava vazio.']},
     {v:'4.6.49',t:'Menu da planilha e permissões corrigidos',b:['Correção: os itens "Padronizar abas" e "Enviar relatório mensal por email" do menu da planilha voltam a funcionar — eles chamavam funções que não estavam no carregador do painel. A revisão conferiu todas as funções do programa: nenhuma outra estava faltando.','Correção: se a permissão de acesso à planilha se perder, o dashboard agora explica como reautorizar em vez de mostrar o erro cru do Google, e a atualização restaura todas as permissões necessárias.']},

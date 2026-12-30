@@ -1,3 +1,10 @@
+## 4.6.52 — Comparativo mais limpo e modo anônimo em porcentagens
+
+- No gráfico "Crescimento com contexto", os aportes não são mais marcados com bolinhas verdes. As linhas do IPCA e do S&P 500 ganharam cores novas e traço sólido, sem pontilhado, para não confundir com as outras curvas.
+- No modo anônimo, o gráfico de comparação e os cartões dele continuam visíveis, mostrando só porcentagens em vez dos valores.
+- O modo de compras para reportar na Receita passou a se chamar "modo fiscal", com o mesmo ícone.
+- Perto da informação do próximo halving, agora aparece quantos por cento do ciclo já foram completados (100% é a data do halving).
+
 ## 4.6.51 — Segurança reforçada e atualização mais confiável
 
 - Revisão completa de segurança: o dashboard e o atualizador ganharam travas extras contra links maliciosos, arquivos de backup adulterados e acessos de quem não é o dono. Nada muda no seu uso e nenhum número seu é alterado.

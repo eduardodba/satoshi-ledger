@@ -118,7 +118,7 @@ function preencherFxFaltantes_(ss) {
 }
 
 var APP = Object.freeze({
-  VERSION: '4.6.51',
+  VERSION: '4.6.52',
   SHEETS: {
     IRPF: 'IRPF',
     CONTRIBUTIONS: 'Aportes',
@@ -12018,7 +12018,7 @@ function adjustCoin(payload) {
 }
 
 // ---------------------------------------------------------------------------
-// Modo bandido: caderno fiscal SEPARADO do ledger.
+// Modo fiscal: caderno fiscal SEPARADO do ledger.
 // Guardamos aqui os ajustes feitos na visão fiscal (valor, cotação, quantidade,
 // data, observação) e as linhas ocultadas. Nada disso entra em calculatePosition_,
 // calculateCash_ ou em qualquer outro cálculo da carteira.
@@ -14225,7 +14225,7 @@ function limparLinhaChangelog_(s) {
  * Retorna no máximo `limite` entradas, da mais recente para a mais antiga.
  */
 function parseChangelogNovidades_(md, limite) {
-  var max = Math.max(1, Math.min(31, parseInt(limite, 10) || 10)); // 652: teto 31 (a 4.6.21 precisa continuar visivel no historico; +1 na 4.6.51)
+  var max = Math.max(1, Math.min(32, parseInt(limite, 10) || 10)); // 652: teto 32 (a 4.6.21 precisa continuar visivel no historico; +1 na 4.6.52)
   var entradas = [];
   var atual = null;
   var linhas = String(md || '').split(/\r?\n/);
