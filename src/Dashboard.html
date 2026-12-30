@@ -6435,7 +6435,14 @@ const ICO_AAVE='<svg class="tb-ico" viewBox="0 0 24 24" aria-hidden="true"><rect
       }
     };
     var _bk=target?'full':'bench';
+    // 692b: reaproveitar a instância (561) mantém os callbacks antigos de
+    // eixo/tooltip — ao ligar o anônimo os dados viravam % mas o eixo e o
+    // tooltip seguiam em R$ (vazamento provado na prova visual). Troca de
+    // privacidade ou de moeda destrói e recria o gráfico com opções novas.
+    var _antigo692=state.charts[_bk];
+    if(_antigo692&&(_antigo692.$benchPct!==privBench||_antigo692.$benchCurr!==curr))destroyChart(_bk);
     state.charts[_bk]=grafico561_(_bk,canvas,{type:'line',data:{labels:h.map(function(d){return fmtDate(d.date)}),datasets:datasets},options:opts,plugins:[BENCH_GUIDE_PLUGIN_]});
+    state.charts[_bk].$benchPct=privBench;state.charts[_bk].$benchCurr=curr;
     if(target){var _ch=state.charts[_bk];_ch.$dates=h.map(function(d){return fmtDate(d.date)});_ch.$datesIso=h.map(function(d){return String(d.date).slice(0,10)});_ch.$tipo='valor';_ch.$benchPct=privBench;_ch.$rulerDataset=0;_ch.$rulerCurrency=curr;try{ligarRegua_(_ch)}catch(eR){}}
     syncBenchLegend_();
     document.querySelectorAll('#benchModo .seg-btn').forEach(function(b){b.classList.toggle('active',b.dataset.modo===modo)});
@@ -9796,10 +9803,10 @@ function filterTradeRange(rows){
   }
   // B20: alternar a privacidade re-renderiza os gráficos para os
   // tooltips ligarem/desligarem na hora (enabled:!state.privacy).
-  function togglePrivacy(){state.privacy=!state.privacy;document.body.classList.toggle('privacy',state.privacy);localStorage.setItem('satoshi-privacy',String(state.privacy));if(state.privacy){try{apagarResumo684_()}catch(ePriv){}}if(state.data){try{renderHero()}catch(eHero){}try{renderOnchain()}catch(eOc){}try{renderCharts()}catch(eCh){}try{renderDca()}catch(eDca){}try{renderAave()}catch(eAv){}if(state.fullChart)try{renderFullChart()}catch(eFull){}}applyPrivacyTitles()}
+  function togglePrivacy(){state.privacy=!state.privacy;document.body.classList.toggle('privacy',state.privacy);localStorage.setItem('satoshi-privacy',String(state.privacy));if(state.privacy){try{apagarResumo684_()}catch(ePriv){}}if(state.data){try{renderHero()}catch(eHero){}try{renderOnchain()}catch(eOc){}try{renderCharts()}catch(eCh){}try{renderBenchChart()}catch(eBench692){}try{renderDca()}catch(eDca){}try{renderAave()}catch(eAv){}if(state.fullChart)try{renderFullChart()}catch(eFull){}}applyPrivacyTitles()}
   // Reaplica um estado de privacidade capturado (ex.: antes do restore):
   // estado, localStorage, classe do body e títulos mascarados (144).
-  function reaplicarPrivacidade_(valor){state.privacy=!!valor;try{localStorage.setItem('satoshi-privacy',String(state.privacy))}catch(e){}if(state.privacy){try{apagarResumo684_()}catch(ePriv684){}}document.body.classList.toggle('privacy',state.privacy);applyPrivacyTitles()}
+  function reaplicarPrivacidade_(valor){state.privacy=!!valor;try{localStorage.setItem('satoshi-privacy',String(state.privacy))}catch(e){}if(state.privacy){try{apagarResumo684_()}catch(ePriv684){}}document.body.classList.toggle('privacy',state.privacy);if(state.data){try{renderBenchChart()}catch(eBench692b){}if(state.fullChart==='bench')try{renderFullChart()}catch(eFull692){}}applyPrivacyTitles()}
 
   function setTradeFxHint(msg,cls){
     const h=$('tradeFxHint');if(!h)return;
